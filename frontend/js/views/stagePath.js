@@ -356,7 +356,7 @@ function drawCorners(context, vertices, frame) {
   }
 }
 
-/** 每次前进在这段路线外侧（远离路线中心的一侧）标序号，方便和“前进了几次”的预测对数。 */
+/** 每次前进在这段路线外侧（远离路线中心的一侧）标序号，方便和“前进了几次”对照。 */
 function drawMoveNumbers(context, vertices, frame) {
   const segments = vertices.length - 1;
   if (segments < 1 || segments > 12) return;

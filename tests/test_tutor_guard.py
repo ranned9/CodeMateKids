@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from backend.tutor.engine import LEARNER_CHOICES, TUTOR_ACTIONS, decide
 from backend.tutor.guard import validate_response
 
 GOOD = {
@@ -68,7 +69,7 @@ def test_hint_api_returns_mock_and_first_level(client) -> None:
         "point_to_block",
         "show_execution",
         "analogy",
-        "partial_example",
+
         "break_down",
         "explain",
         "offer_variant",
@@ -76,6 +77,27 @@ def test_hint_api_returns_mock_and_first_level(client) -> None:
     assert len(data["message"]) <= 120
     assert data["nextStep"]
     assert data["uncertainty"]
+
+
+def test_example_choice_is_accepted_and_downgraded(client) -> None:
+    response = client.post(
+        "/api/v1/tutor/hints",
+        json={"taskId": "main", "learnerChoice": "example", "programValid": True},
+    )
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["action"] in TUTOR_ACTIONS
+    assert data["action"] != "partial_example"
+    for token in ("换个例子", "局部示例", "举个别的例子"):
+        assert token not in data["message"]
+
+
+def test_highest_hint_uses_break_down_without_example() -> None:
+    decision = decide({"learner_choice": "more_hint", "highest_hint": 2, "program_summary": "重复 2 次"})
+    assert decision.level == 3
+    assert decision.action == "break_down"
+    assert "partial_example" not in TUTOR_ACTIONS
+    assert "example" not in LEARNER_CHOICES
 
 
 def test_repeated_hint_changes_representation(client) -> None:

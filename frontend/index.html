@@ -103,14 +103,7 @@
       <div id="course-content">
         <p class="muted">正在读取课程…</p>
       </div>
-      <div class="task-more">
-        <button type="button" class="chip-button" id="task-list-trigger" data-panel-trigger="taskList" aria-controls="task-list-panel" aria-expanded="false">其他任务</button>
-        <button type="button" class="chip-button" data-panel-trigger="learningObjectives" aria-controls="learning-objectives-panel" aria-expanded="false">学习目标</button>
-        <button type="button" class="chip-button" data-panel-trigger="otherThemes" aria-controls="other-themes-panel" aria-expanded="false">后续主题</button>
-      </div>
-      <div class="sub-panel" id="task-list-panel" data-panel="taskList" hidden></div>
-      <div class="sub-panel" id="learning-objectives-panel" data-panel="learningObjectives" hidden></div>
-      <div class="sub-panel" id="other-themes-panel" data-panel="otherThemes" hidden></div>
+
     </section>
 
     <section class="panel editor-panel" aria-label="积木工作区">
@@ -156,24 +149,8 @@
             <div class="result-details-body">
               <div id="result-detail-content"></div>
               <div class="result-output" id="live-output" hidden></div>
-              <div class="prediction-compare" id="prediction-compare" hidden>
-                <div class="compare-title">预测和结果</div>
-                <div class="compare-grid">
-                  <span>你的预测</span><strong id="compare-prediction">—</strong>
-                  <span>实际观察</span><strong id="compare-actual">—</strong>
-                  <span>是否一致</span><strong id="compare-match">—</strong>
-                </div>
-              </div>
             </div>
           </details>
-        </div>
-        <div class="prediction-box" id="prediction-box">
-          <label for="prediction-input" id="prediction-label">先猜一猜角色会动几次？</label>
-          <div class="prediction-row">
-            <input type="number" id="prediction-input" aria-labelledby="prediction-label" min="0" max="1000" inputmode="numeric" value="">
-            <button type="button" class="primary-button" id="prediction-submit">提交预测</button>
-          </div>
-          <p class="hint-text" id="prediction-feedback"></p>
         </div>
         <div class="control-row">
           <button type="button" class="primary-button run-main" id="run-button">运行</button>
@@ -181,7 +158,7 @@
           <button type="button" class="danger-button" id="stop-button" disabled>停止</button>
         </div>
         <div class="control-row control-row-quiet">
-          <p class="hint-text" id="run-hint">先完成预测，就可以运行啦。</p>
+          <p class="hint-text" id="run-hint">搭好积木后，点运行看看实际结果。</p>
           <button type="button" class="ghost-button quiet-button" id="reset-button">重置本题画布</button>
         </div>
         <button type="button" class="ghost-button" id="run-locate" hidden>定位积木</button>
@@ -223,7 +200,7 @@
           </div>
           <div class="tutor-quick" id="tutor-quick" aria-label="常用问题">
             <button type="button" class="quick-chip" data-quick="给我一点提示">给我一点提示</button>
-            <button type="button" class="quick-chip" data-quick="换个例子讲讲">换个例子</button>
+
             <button type="button" class="quick-chip" data-quick="下一步做什么？">下一步做什么？</button>
           </div>
           <form class="tutor-composer" id="tutor-chat-form">
@@ -270,8 +247,7 @@
           </div>
           <div class="tutor-actions" id="tutor-more" data-panel="tutorMore" hidden>
             <button type="button" class="ghost-button" data-choice="more_hint">更多提示</button>
-            <button type="button" class="ghost-button" data-choice="example">换个例子</button>
-            <button type="button" class="ghost-button" data-choice="skip">先跳过</button>
+
           </div>
           <div class="tutor-detail" id="tutor-detail" data-panel="tutorEvidence" hidden></div>
         </div>
@@ -297,7 +273,7 @@
       <div id="summary-content"></div>
       <div class="summary-actions">
         <button type="button" class="primary-button" id="summary-variant">再练一次变式</button>
-        <button type="button" class="ghost-button" id="summary-skipped">看看跳过的任务</button>
+
         <button type="button" class="ghost-button" id="summary-close" autofocus>回到课堂</button>
         <button type="button" class="ghost-button" id="summary-finish">结束演示</button>
       </div>

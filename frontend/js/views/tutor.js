@@ -1,6 +1,5 @@
-/** 辅导区：异步归属、纯文本渲染与跳过去重。 */
+/** 辅导区：异步归属与纯文本渲染。 */
 import { API } from "../api.js";
-import { createSkipRecorder } from "../core/asyncGuard.js";
 import { captureLearningContext, isLearningContextCurrent } from "../core/viewContext.js";
 import { buildProgram } from "../editor/model.js";
 import { nextActionLabel } from "../ux/enums.js";
@@ -15,7 +14,7 @@ export const ACTION_LABEL = {
   point_to_block: "指向积木",
   show_execution: "看看执行过程",
   analogy: "换个说法",
-  partial_example: "局部示例",
+
   break_down: "拆成小步骤",
   explain: "讲解",
   offer_variant: "换一个练习",
@@ -24,7 +23,7 @@ export const ACTION_LABEL = {
 };
 
 const EVIDENCE_LABEL = {
-  answer: "你的预测",
+
   run_result: "运行结果",
   edit_trace: "修改过程",
   hint_usage: "用过的提示",
@@ -36,7 +35,7 @@ export function createTutor({ elements, state, editor, toast, onChange, onLocate
   let latestRequest = 0;
   let displayedReply = null;
   let pendingContext = null;
-  const recordSkip = createSkipRecorder((taskId) => api.feedback(taskId, "skip"));
+
 
   function updateContext() {
     if (pendingContext && !isLearningContextCurrent(state, pendingContext)) {
@@ -68,7 +67,7 @@ export function createTutor({ elements, state, editor, toast, onChange, onLocate
       toast("小老师正在回答上一条，请稍等。");
       return;
     }
-    if (["validating", "running", "cancelling"].includes(state.phase) && choice !== "skip") {
+    if (["validating", "running", "cancelling"].includes(state.phase)) {
       toast("等这次运行结束，再请小老师一起看。");
       return;
     }
@@ -81,7 +80,7 @@ export function createTutor({ elements, state, editor, toast, onChange, onLocate
     const programSummary = editor.summary();
     const programValid = editor.state.invalidBlockIds.size === 0;
     const lastRunStatus = state.lastRunStatus;
-    const shouldSkip = choice === "skip";
+
     const scope = workspaceLearningScope(state, ctx.taskId);
     const replyTo = choice === "none" && displayedReply?.awaitingAnswer && isLearningContextCurrent(state, displayedReply.context)
       ? displayedReply : null;
@@ -106,10 +105,7 @@ export function createTutor({ elements, state, editor, toast, onChange, onLocate
         lastRunStatus,
         ...(learningContext ? { learningContext } : {}),
       });
-      if (shouldSkip) {
-        await recordSkip(ctx.taskId);
-        if (state.contentVersion === ctx.contentVersion) state.skippedTaskIds?.add(ctx.taskId);
-      }
+
       if (!current()) {
         return;
       }
@@ -148,9 +144,7 @@ export function createTutor({ elements, state, editor, toast, onChange, onLocate
         awaitingAnswer: payload?.awaitingAnswer === true, turnId: payload?.turnId, question: data.message,
       };
       updateContext();
-      if (shouldSkip) {
-        toast("任务先留在这里，想回来时随时回来。");
-      }
+
       onChange?.("hint");
     } catch (error) {
       if (!current()) {

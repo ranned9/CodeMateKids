@@ -12,8 +12,6 @@ export function createRunViewContext({
   taskId = "",
   pageVersion = 0,
   programRevision = 0,
-  predictionValue = null,
-  predictionSource = "initial",
   fingerprint = "",
 } = {}) {
   return Object.freeze({
@@ -21,8 +19,6 @@ export function createRunViewContext({
     taskId,
     pageVersion,
     programRevision,
-    predictionValue,
-    predictionSource,
     fingerprint,
   });
 }

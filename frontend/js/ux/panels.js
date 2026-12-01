@@ -3,9 +3,7 @@
 export const PANEL_IDS = [
   "startupDetails",
   "taskDetails",
-  "taskList",
-  "learningObjectives",
-  "otherThemes",
+
   "codePreview",
   "resultDetails",
   "result",
@@ -20,7 +18,7 @@ const NAV_GROUP = "nav";
 const FEEDBACK_GROUP = "feedback";
 
 export function groupFor(panelId, mode = "wide") {
-  if (panelId === "taskList" || panelId === "learningObjectives" || panelId === "otherThemes" || panelId === "systemInfo") {
+  if (panelId === "systemInfo") {
     return NAV_GROUP;
   }
   if ((panelId === "result" || panelId === "tutor") && (mode === "editorFirst" || mode === "simple")) {

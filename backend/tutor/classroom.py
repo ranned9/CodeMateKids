@@ -17,7 +17,7 @@ HELP_LEVELS = {
     "show_execution": 2,
     "analogy": 2,
     "break_down": 3,
-    "partial_example": 3,
+
     "edit_block": 2,
 }
 
@@ -62,7 +62,7 @@ _SOCIAL_REPLIES = (
 )
 _LESSON_WORDS = re.compile(
     r"积木|重复次数|循环|(?:向前|前进)|步数|几步|转弯|转个弯|海龟|正方形|"
-    r"运行|程序|编程|预测|回放|画布|这题|题目|任务|卡住|没反应|没成功|做不出来|"
+    r"运行|程序|编程|回放|画布|这题|题目|任务|卡住|没反应|没成功|做不出来|"
     r"给.{0,3}提示|怎么算|(?:哪|哪个|什么)数字|再举个例子"
 )
 _LESSON_FOLLOWUP = re.compile(
@@ -129,7 +129,6 @@ def observation_signal(message: str) -> str | None:
 
 def teaching_approach(observations: list[dict]) -> str | None:
     independent_tasks = set()
-    correct_prediction = False
     recent_signal = None
     assisted = False
     for event in sorted(observations, key=lambda item: item["observedAt"], reverse=True):
@@ -140,12 +139,9 @@ def teaching_approach(observations: list[dict]) -> str | None:
             continue
         if details["outcome"] == "succeeded" and details["support"] == "none" and recent_signal != "confused_counts":
             independent_tasks.add(event["taskId"])
-            correct_prediction |= details.get("predictionCorrect") is True
-            if correct_prediction and len(independent_tasks) >= 2:
+            if len(independent_tasks) >= 2:
                 return "independent"
         elif not independent_tasks:
-            if details["pattern"] == "prediction_mismatch" and recent_signal is None:
-                recent_signal = "confused_counts"
             assisted |= details["support"] == "assisted"
     if recent_signal == "confused_counts":
         return "check_counts"
@@ -225,13 +221,13 @@ def _teaching_reply(message: str, context: dict) -> Reply:
                          "show_execution", "verifiedReplay")
         return _count_reply("moves", facts)
     if signal == "distinguished_counts":
-        return _ask("你已经把动作次数和距离分开数了。试着预测一下这次会执行几回前进？")
+        return _ask("你已经把动作次数和距离分开数了。点运行看看这次会执行几回前进。")
 
     if re.search(r"这样|现在呢|改好了|可以了吗", message):
         if not context["program_valid"]:
             return _ask("当前的积木还有一处连接或参数问题。你刚才改的是哪块积木？")
         if structure.get("loop_body_has_move"):
-            message = "现在前进积木已经放进重复积木里了。你猜它会执行几次？"
+            message = "现在前进积木已经放进重复积木里了。点运行看看它会执行几次。"
             if context["outcome"] == "goal_met":
                 return Reply("这次运行达到目标了。你能说说循环里的动作是怎么重复的吗？",
                              "ask_question", awaiting=True)
@@ -261,7 +257,7 @@ def _teaching_reply(message: str, context: dict) -> Reply:
                      "analogy")
     if re.search(r"(没|不|没有)动|没反应", message):
         if not context["run_id"]:
-            return _ask("你已经点过运行了，还是在猜它会怎么动？我们可以一起看看开始积木后面接了什么。")
+            return _ask("你已经点过运行了吗？我们可以一起看看开始积木后面接了什么。")
         if facts.get("moves") == 0:
             return Reply("这次运行没有执行前进。可以看看前进积木有没有接到开始积木或循环里。", "hint")
         return _ask("你说的是点运行后的舞台，还是想问某块积木会做什么？")
@@ -276,11 +272,11 @@ def _teaching_reply(message: str, context: dict) -> Reply:
     if memory == "check_counts" and pattern in ("not_run", "prediction_mismatch", "unknown"):
         if direct:
             return Reply("每执行一次「向前走」，海龟就走一步。数一数循环里会执行几次前进。", "explain")
-        return _ask("每次前进走一步。你能从重复积木猜出海龟会走几步吗？")
+        return _ask("每次前进走一步。点运行看看海龟实际会走几步。")
     if memory == "independent" and pattern in ("not_run", "goal_met") and not direct:
-        return _ask("你可以先用自己的方法预测，再用运行检查。你打算先核对哪个数字？")
+        return _ask("你可以先看看积木，再用运行检查。你打算先核对哪个数字？")
     if memory == "supported_practice" and pattern == "not_run" and not direct:
-        return _ask("上次你试出了结果。这次先看看哪组动作会反复执行，你猜会发生什么？")
+        return _ask("上次你试出了结果。这次先看看哪组动作会反复执行，再点运行看看实际结果。")
     if pattern == "square_loop_structure":
         return Reply("海龟的路线已经走对了。再看看哪些动作可以放进同一个重复积木，一起反复做。", "explain")
     if pattern == "action_outside_loop" and context["block_targets"]:
@@ -309,7 +305,7 @@ def _contextual_hint(context: dict, previous_text: str) -> Reply:
         action = hint["action"]
         if action == "show_execution" and action in context["actions"]:
             return Reply(hint["promptText"], action, "verifiedReplay")
-        if action not in ("explain", "hint", "analogy", "break_down", "partial_example"):
+        if action not in ("explain", "hint", "analogy", "break_down"):
             action = "hint"
         return Reply(hint["promptText"], action)
 

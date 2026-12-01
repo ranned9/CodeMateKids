@@ -79,11 +79,8 @@ def build_learning(
         result = run_result or {}
         status = str(result.get("status") or "") or None
         objects = result.get("objects") or []
-        prediction = prediction or {}
-        match = str(prediction.get("match") or PredictionMatch.NONE.value)
-        if match not in {item.value for item in PredictionMatch}:
-            match = PredictionMatch.NONE.value
-        value = prediction.get("value")
+        match = PredictionMatch.NONE.value
+
         roots = program_roots(program, runnable_only=True) if program is not None else []
         report = structure if structure is not None else structure_facts(roots, task)
         replay = (
@@ -101,7 +98,7 @@ def build_learning(
             objects=objects,
             task=task,
             prediction_match=match,
-            prediction_value=int(value) if isinstance(value, (int, float)) else None,
+            prediction_value=None,
             structure=teaching_structure,
         )
         if facts.goalKind == "square" and facts.routeMet and not facts.structureMet:

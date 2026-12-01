@@ -78,7 +78,7 @@ python scripts\check_sis.py --probe
 
 使用 DeepSeek 官方服务时，基础地址填 `https://api.deepseek.com`，模型名可填 `deepseek-flash`。适配器为官方域名使用 `max_tokens` 并关闭思考模式。当本地 DNS 只返回代理虚拟地址时，项目通过 Cloudflare 公共 DNS 查找 IPv4 公网地址，再按原域名验证 TLS 证书。 [DeepSeek 官方接入](https://api-docs.deepseek.com/) · [DeepSeek 请求参数](https://api-docs.deepseek.com/api/create-chat-completion/)
 
-点「测试连接」，通过后点「启用模型」。连接测试验证模型返回可解析的 JSON，课堂回复另外核对事实及教学动作。进入「小海龟走六步」，用重复积木让角色前进两次并运行，再点轻提示。该条回复应显示「真实模型」，并引用本次运行的事实。
+点「测试连接」，通过后点「启用模型」。连接测试验证模型返回可解析的 JSON，课堂回复另外核对事实及教学动作。进入「让角色走四步」，用重复积木让角色前进两次并运行，再点轻提示。该条回复应显示「真实模型」，并引用本次运行的事实。
 
 「测试连接」通过后，地址、模型名和密钥自动保存到 `logs/model-config.local.json`，网页提示「密钥已保存」。即使还没点「启用模型」，重启后也能直接启用。已启用的模型会在重启后继续使用，切回「使用演示回复」也会保留配置。同一 API 地址重新测试时，密钥栏可留空以复用已保存的密钥。该文件存的是明文，Git 已忽略。使用 `CMK_LOG_DIR` 时，文件位于指定目录中。
 

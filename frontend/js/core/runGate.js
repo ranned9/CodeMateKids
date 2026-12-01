@@ -1,4 +1,4 @@
-/** 运行栅栏：读取后端 runCapability，叠加任务/只读/预测/本地校验；失败给出可执行原因码。 */
+/** 运行栅栏：读取后端 runCapability，叠加任务/只读/恢复/本地校验；失败给出可执行原因码。 */
 import { runnableRoots, validateTree, workspaceStacks } from "../editor/model.js";
 
 const FALLBACK_WORKER_REASON = "运行环境没有准备好，可以点重新检查。";
@@ -45,12 +45,7 @@ export function evaluateRunGate({ state, taskId = state.activeTaskId, root = sta
   if (state.runRecovery) {
     return block(state.runRecovery, "RUN_RECOVERY");
   }
-  if (state.predictionPending?.has(taskId)) {
-    return block("正在记下你的猜想，稍等一下。", "PREDICTION_PENDING");
-  }
-  if (!state.prediction.has(taskId)) {
-    return block("先猜一猜角色会动几次。", "NEED_PREDICTION");
-  }
+
   if (!workspaceStacks(root).length) {
     return block("先拖一个积木到画布上。", "EMPTY_WORKSPACE");
   }

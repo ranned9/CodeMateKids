@@ -25,13 +25,20 @@ walk(target);
 const pattern = /(^|[^\w$.])void\s+([A-Za-z_$][\w$]*)\s*;/;
 let hits = 0;
 for (const file of files) {
-  const lines = readFileSync(file, "utf-8").split(/\r?\n/);
+  const source = readFileSync(file, "utf-8");
+  const lines = source.split(/\r?\n/);
   lines.forEach((line, index) => {
     if (pattern.test(line)) {
       hits += 1;
       process.stderr.write(`${path.relative(root, file)}:${index + 1}: ${line.trim()}\n`);
     }
   });
+  for (const token of ["skippedTaskIds", "skippedTasks", "skipTask", "createSkipRecorder", "task-list-panel", "task-list-trigger", "summary-skipped"]) {
+    if (source.includes(token)) {
+      hits += 1;
+      process.stderr.write(`${path.relative(root, file)}: forbidden token "${token}" must be removed\n`);
+    }
+  }
 }
 
 const REQUIRED_IDS = [
@@ -46,11 +53,7 @@ const REQUIRED_IDS = [
   "run-state-chip",
   "course-panel",
   "course-content",
-  "prediction-box",
-  "prediction-label",
-  "prediction-input",
-  "prediction-submit",
-  "prediction-feedback",
+
   "toolbox",
   "toolbox-list",
   "block-canvas",
@@ -65,10 +68,7 @@ const REQUIRED_IDS = [
   "stage-path",
   "object-meta",
   "result-content",
-  "prediction-compare",
-  "compare-prediction",
-  "compare-actual",
-  "compare-match",
+
   "live-output",
   "tutor-message",
   "tutor-detail",
@@ -81,7 +81,7 @@ const REQUIRED_IDS = [
   "summary-panel",
   "summary-content",
   "summary-variant",
-  "summary-skipped",
+
   "summary-finish",
   "toast",
   "save-project",
@@ -117,6 +117,31 @@ for (const [id, count] of idCounts) {
   if (count > 1) {
     hits += 1;
     process.stderr.write(`frontend/index.html: duplicated id "${id}" (${count})\n`);
+  }
+}
+
+const FORBIDDEN_IDS = ["task-list-trigger", "task-list-panel", "learning-objectives-panel", "other-themes-panel", "summary-skipped"];
+for (const id of FORBIDDEN_IDS) {
+  if (idCounts.has(id)) {
+    hits += 1;
+    process.stderr.write(`frontend/index.html: forbidden id "${id}" must be removed\n`);
+  }
+}
+const FORBIDDEN_TOKENS = [
+  'data-panel-trigger="taskList"',
+  'data-panel-trigger="learningObjectives"',
+  'data-panel-trigger="otherThemes"',
+  'data-choice="skip"',
+  "其他任务",
+  "后续主题",
+  "先跳过",
+  "看看跳过的任务",
+  "先跳过的任务",
+];
+for (const token of FORBIDDEN_TOKENS) {
+  if (html.includes(token)) {
+    hits += 1;
+    process.stderr.write(`frontend/index.html: forbidden token "${token}" must be removed\n`);
   }
 }
 

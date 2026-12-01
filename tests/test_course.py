@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import json
+import shutil
 
 from fastapi.testclient import TestClient
 
@@ -27,12 +28,12 @@ def test_course_shape_and_single_theme(client) -> None:
     assert data["course"]["courseId"] == "demo-loop"
     assert data["course"]["reviewStatus"] == "reviewed"
     assert 1 <= len(data["course"]["learningObjectives"]) <= 3
-    assert [task["taskId"] for task in data["tasks"]] == ["main", "variant", "transfer-square", "branch-crossroad"]
-    assert data["tasks"][1]["nextTaskId"] == "transfer-square"
-    assert data["tasks"][2]["nextTaskId"] == "branch-crossroad"
+    assert [task["taskId"] for task in data["tasks"]] == ["main", "transfer-square", "branch-crossroad"]
+    assert data["tasks"][0]["nextTaskId"] == "transfer-square"
+    assert data["tasks"][1]["nextTaskId"] == "branch-crossroad"
     assert all(task["enterable"] for task in data["tasks"])
-    assert all(task["initialProgram"]["root"] is None for task in data["tasks"][:3])
-    assert data["tasks"][3]["initialProgram"]["root"]["next"]["kind"] == "control.repeat"
+    assert all(task["initialProgram"]["root"] is None for task in data["tasks"][:2])
+    assert data["tasks"][2]["initialProgram"]["root"]["next"]["kind"] == "control.repeat"
     assert {theme["status"] for theme in data["otherThemes"]} == {"coming_soon"}
 
 
@@ -84,11 +85,11 @@ def test_configured_pack_owns_course_identity_and_task_progression(settings, tmp
         assert other.get("/api/v1/session/summary").json()["data"]["nextTaskId"] == "try-next"
 
 
-def test_run_blocked_without_prediction(client) -> None:
+def test_run_allowed_without_prediction(client) -> None:
     program = _valid_program(client)
     body = {
         "protocolVersion": 1,
-        "requestId": "run-need-prediction",
+        "requestId": "run-no-prediction",
         "cancelToken": "token-1",
         "target": {"language": "python", "version": "3.12"},
         "program": program,
@@ -97,8 +98,10 @@ def test_run_blocked_without_prediction(client) -> None:
         "mode": "demo",
     }
     response = client.post("/api/v1/runs", json=body)
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "PREDICTION_REQUIRED"
+    assert response.status_code == 200
+    frames, result = drain(client, "run-no-prediction")
+    assert sum(name == "result" for name, _ in frames) == 1
+    assert result["status"] == "completed"
 
 
 def test_prediction_validation_and_unlock(client, app) -> None:
@@ -154,3 +157,19 @@ def test_common_errors_and_hint_ladder_complete(client) -> None:
         levels = [item["level"] for item in task["hintLadder"]]
         assert levels == sorted(levels)
         assert len(task["successCriteria"]) >= 1
+
+def test_course_without_prediction_question_loads_and_runs(settings, tmp_path) -> None:
+    pack = tmp_path / "no-prediction-question"
+    shutil.copytree(ROOT / "content" / "demo-loop", pack)
+    course = json.loads((pack / "course.json").read_text(encoding="utf-8"))
+    for task in course["tasks"]:
+        task.pop("predictionQuestion", None)
+    (pack / "course.json").write_text(json.dumps(course, ensure_ascii=False), encoding="utf-8")
+    with TestClient(create_app(replace(settings, course_dir=pack))) as other:
+        data = other.get("/api/v1/course/demo-loop").json()["data"]
+        assert all(task["predictionQuestion"] == "" for task in data["tasks"])
+        response = submit(other, simple_program("main"), "run-no-prediction-field")
+        assert response.status_code == 200
+        frames, result = drain(other, "run-no-prediction-field")
+        assert sum(name == "result" for name, _ in frames) == 1
+        assert result["status"] == "completed"

@@ -161,17 +161,17 @@ def _hint(client, scope, payload, run_id=None, choice="hint", seen=()) -> dict:
 def _distance_program(times, steps, outside=False) -> dict:
     move = node("b-move", "motion.move", {"steps": steps})
     repeat = node("b-repeat", "control.repeat", {"times": times}, [] if outside else [move], move if outside else None)
-    return program(node("b-start", "event.start", {}, nxt=repeat), "variant")
+    return program(node("b-start", "event.start", {}, nxt=repeat), "main")
 
 
 def test_api_tutors_with_current_run_and_updates_after_edit(client, app) -> None:
-    scope = _learning_scope(client, "variant")
-    attempt = _distance_program(2, 2)
+    scope = _learning_scope(client, "main")
+    attempt = _distance_program(2, 1)
     prediction = _predict(client, scope, attempt, 2)
     run = _run(client, scope, attempt, "run-lesson-first", prediction)
     assert run["learning"]["pattern"] == "loop_count_mismatch"
-    assert run["learning"]["predictionMatch"] == "exact"
-    assert [(action["round"], action["totalSteps"]) for action in run["learning"]["replay"]["actions"]] == [(1, 2), (2, 4)]
+    assert run["learning"]["predictionMatch"] == "none"
+    assert [(action["round"], action["totalSteps"]) for action in run["learning"]["replay"]["actions"]] == [(1, 1), (2, 2)]
 
     first = _hint(client, scope, attempt, run["requestId"])
     assert first["answerLevel"] == 1 and first["action"] == "ask_question"
@@ -181,25 +181,25 @@ def test_api_tutors_with_current_run_and_updates_after_edit(client, app) -> None
     assert more["learning"]["nextAction"] == "replay" and more["answerLevel"] == 2
 
     updated = deepcopy(attempt)
-    updated["root"]["next"]["inputs"]["times"] = 3
+    updated["root"]["next"]["inputs"]["times"] = 4
     stale = _hint(client, scope, updated, run["requestId"])
     assert stale["learning"]["pattern"] == "not_run" and stale["learning"]["runRequestId"] is None
     finished = _run(client, scope, updated, "run-lesson-carried", prediction, [more["requestId"]])
     assert finished["success"] is True
-    assert finished["learning"]["predictionMatch"] == "carried"
-    assert any(item["sourceType"] == "edit_trace" for item in app.state.session.evidence_for("variant"))
-    assert sum(item["requestId"] == first["requestId"] for item in app.state.session.evidence_for("variant")) == 1
-    new_prediction = _predict(client, scope, updated, 6)
+    assert finished["learning"]["predictionMatch"] == "none"
+    assert any(item["sourceType"] == "edit_trace" for item in app.state.session.evidence_for("main"))
+    assert sum(item["requestId"] == first["requestId"] for item in app.state.session.evidence_for("main")) == 1
+    new_prediction = _predict(client, scope, updated, 4)
     finished = _run(client, scope, updated, "run-lesson-exact", new_prediction)
-    assert finished["learning"]["pattern"] == "prediction_mismatch"
+    assert finished["learning"]["pattern"] == "goal_met"
 
 
 @pytest.mark.parametrize("times,steps,outside,pattern", [
-    (2, 4, True, "action_outside_loop"),
-    (6, 4, False, "move_steps_mismatch"),
+    (2, 2, True, "action_outside_loop"),
+    (4, 3, False, "move_steps_mismatch"),
 ])
 def test_api_distinguishes_other_loop_errors(client, times, steps, outside, pattern) -> None:
-    scope = _learning_scope(client, "variant")
+    scope = _learning_scope(client, "main")
     attempt = _distance_program(times, steps, outside)
     prediction = _predict(client, scope, attempt, 1)
     result = _run(client, scope, attempt, "run-loop-case", prediction)
@@ -255,8 +255,8 @@ def test_api_square_fractional_turn_does_not_claim_the_route_is_correct(client) 
 
 
 def test_model_wording_cannot_replace_decision_or_invent_numeric_facts(client, app, monkeypatch) -> None:
-    scope = _learning_scope(client, "variant")
-    attempt = _distance_program(2, 2)
+    scope = _learning_scope(client, "main")
+    attempt = _distance_program(2, 1)
     result = _run(client, scope, attempt, "run-model-facts", _predict(client, scope, attempt, 2))
     from backend.tutor.model_config import ModelConfigStore
     app.state.settings = replace(app.state.settings, tutor_mode="model", model_endpoint="https://provider.example/tutor", model_key="test-key")
@@ -278,7 +278,7 @@ def test_model_wording_cannot_replace_decision_or_invent_numeric_facts(client, a
     monkeypatch.setattr("backend.api.routers.tutor.call_model", model)
     rejected = _hint(client, scope, attempt, result["requestId"])
     assert rejected["mode"] == "mock" and rejected["fallbackReason"] == "guard:unsupported_number"
-    model_text = "这次走了 4 步。再走一轮会怎样？"
+    model_text = "这次走了 2 步。再走一轮会怎样？"
     accepted = _hint(client, scope, attempt, result["requestId"])
     assert accepted["mode"] == "model"
     assert accepted["learning"] == rejected["learning"]
@@ -340,7 +340,7 @@ def test_web_model_config_drives_classroom_reply_and_fallback(client, app) -> No
         return _completion("{{moves}}，{{actualSteps}}。再走一轮会怎样？", "看看重复次数。", ("moves", "actualSteps"))
 
     _enable_web_model(client, app, transport)
-    scope = _learning_scope(client, "variant")
+    scope = _learning_scope(client, "main")
     attempt = _distance_program(2, 2)
     result = _run(client, scope, attempt, "run-web-model", _predict(client, scope, attempt, 2))
     reply = _browser_hint(client, app, scope, attempt, result["requestId"], "turn-web")
@@ -354,6 +354,18 @@ def test_web_model_config_drives_classroom_reply_and_fallback(client, app) -> No
     reply = _browser_hint(client, app, scope, attempt, result["requestId"], "turn-disabled")
     assert reply["mode"] == "mock" and not reply.get("fallbackReason")
     assert len(upstream) == 5
+
+
+def test_run_results_identical_with_and_without_prediction_id(client) -> None:
+    attempt = _distance_program(2, 1)
+    with_scope = _learning_scope(client, "main", "ws-parity-with")
+    without_scope = _learning_scope(client, "main", "ws-parity-without")
+    with_id = _run(client, with_scope, attempt, "run-with-prediction", _predict(client, with_scope, attempt, 2))
+    without_id = _run(client, without_scope, attempt, "run-without-prediction", None)
+    assert with_id["success"] == without_id["success"]
+    assert with_id["learning"]["predictionMatch"] == "none"
+    assert without_id["learning"]["predictionMatch"] == "none"
+    assert with_id["learning"]["pattern"] == without_id["learning"]["pattern"]
 
 
 def test_web_agent_changes_action_for_two_learner_answers(client, app) -> None:
@@ -377,8 +389,8 @@ def test_web_agent_changes_action_for_two_learner_answers(client, app) -> None:
 
     _enable_web_model(client, app, transport)
     for index, (answer, action) in enumerate((("我把每一步都算成一次移动。", "show_execution"), ("我以为这里是 4。", "point_to_block"))):
-        scope = _learning_scope(client, "variant", f"agent-ws-{index}")
-        attempt = _distance_program(2, 2)
+        scope = _learning_scope(client, "main", f"agent-ws-{index}")
+        attempt = _distance_program(2, 1)
         result = _run(client, scope, attempt, f"run-agent-{index}", _predict(client, scope, attempt, 4))
         run_id = result["requestId"]
         question = _browser_hint(client, app, scope, attempt, run_id, "turn-question")

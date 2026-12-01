@@ -25,6 +25,7 @@ from backend.api.dto import (
 from backend.tutor.model import build_model_request
 from backend.app import create_app
 from backend.service.course import validate_course
+from tests.helpers import drain, simple_program, submit
 from tests.helpers_schema import validate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -148,7 +149,7 @@ def test_old_summary_shape_unchanged(tmp_path, settings) -> None:
         assert key in data
 
 
-def test_old_run_request_still_blocks_without_prediction(client) -> None:
+def test_old_run_request_allowed_without_prediction(client) -> None:
     course = client.get("/api/v1/course/demo-loop").json()["data"]
     main = next(task for task in course["tasks"] if task["taskId"] == "main")
     body = {
@@ -162,8 +163,7 @@ def test_old_run_request_still_blocks_without_prediction(client) -> None:
         "mode": "demo",
     }
     response = client.post("/api/v1/runs", json=body)
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "PREDICTION_REQUIRED"
+    assert response.status_code == 200
 
 
 def test_course_schema_accepts_legacy_two_task_pack() -> None:
@@ -242,3 +242,31 @@ def test_tutor_response_accepts_optional_fact_ids() -> None:
     assert validate(response, schema["$defs"]["tutorResponse"], schema) == []
     response["factIdsUsed"] = ["fact-1"]
     assert validate(response, schema["$defs"]["tutorResponse"], schema) == []
+
+def test_legacy_example_content_pack_loads_and_runs(settings, tmp_path) -> None:
+    pack = tmp_path / "legacy-example-pack"
+    shutil.copytree(ROOT / "content" / "demo-loop", pack)
+    course = _course()
+    course["tasks"][1]["hintLadder"][2]["action"] = "partial_example"
+    (pack / "course.json").write_text(json.dumps(course, ensure_ascii=False), encoding="utf-8")
+    replies = _json("content/demo-loop/tutor.replies.json")
+    replies["replies"].extend([
+        {
+            "taskId": "main", "errorPattern": "default", "learnerChoice": "example", "level": 1,
+            "action": "analogy", "message": "旧示例回复", "nextStep": "旧示例下一步", "uncertainty": "旧示例不确定",
+        },
+        {
+            "taskId": "main", "errorPattern": "default", "learnerChoice": "more_hint", "level": 3,
+            "action": "partial_example", "message": "旧局部示例", "nextStep": "旧局部下一步", "uncertainty": "旧局部不确定",
+        },
+    ])
+    (pack / "tutor.replies.json").write_text(json.dumps(replies, ensure_ascii=False), encoding="utf-8")
+    with TestClient(create_app(replace(settings, course_dir=pack))) as legacy:
+        data = legacy.get("/api/v1/course/demo-loop").json()["data"]
+        assert len(data["tasks"]) == 3
+        assert all(task["enterable"] for task in data["tasks"])
+        assert all(item["action"] != "partial_example" for task in data["tasks"] for item in task["hintLadder"])
+        response = submit(legacy, simple_program("main"), "run-legacy-example")
+        assert response.status_code == 200
+        _, result = drain(legacy, "run-legacy-example")
+        assert result["status"] == "completed"

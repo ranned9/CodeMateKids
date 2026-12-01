@@ -67,43 +67,38 @@ const data = {
 const summary = summaryModule.buildResultSummary({
   data,
   task: mainTask,
-  predictionValue: 0,
-  predictionSource: "initial",
   ownership: "current",
 });
 assert.equal(summary.moves, 3);
 assert.equal(summary.actualSteps, 3);
 assert.equal(summary.targetSteps, 4);
 assert.equal(summary.gap, 1);
-assert.match(summary.compareLine, /0 次/);
-assert.match(summary.compareLine, /3 次/);
+assert.equal(summary.compareLine, "这次角色动了 3 次。");
 assert.match(summary.goalLine, /还差 1 步/);
 assert.equal(summary.nextAction, "hint");
+assert.equal("consistent" in summary, false, "结果摘要不得再输出预测一致性格");
+assert.equal("predictionSource" in summary, false, "结果摘要不得再输出预测来源");
 
 const missingMoves = summaryModule.buildResultSummary({
   data: { status: "completed", success: false, objects: [{ id: "stage", steps: 4 }] },
   task: mainTask,
-  predictionValue: 4,
   ownership: "current",
 });
 assert.equal(missingMoves.moves, null, "缺 moves 不得补零");
-assert.equal(missingMoves.consistent, "unknown");
 assert.doesNotMatch(missingMoves.compareLine, /4 次/);
 
 const stale = summaryModule.buildResultSummary({
   data,
   task: mainTask,
-  predictionValue: 3,
   ownership: "stale",
 });
 assert.equal(stale.staleLabel, "上次运行 · 积木已修改");
 assert.equal(stale.nextAction, "rerun");
-assert.match(stale.compareLine, /猜对啦/);
+assert.equal(stale.compareLine, "这次角色动了 3 次。");
 
 const variantDone = summaryModule.buildResultSummary({
   data: { status: "completed", success: true, objects: [{ id: "stage", steps: 6, moves: 6 }] },
   task: variantTask,
-  predictionValue: 6,
   ownership: "current",
 });
 assert.equal(variantDone.nextAction, "summary");
@@ -113,7 +108,6 @@ assert.match(variantDone.goalLine, /正好到达目标/);
 const overflow = summaryModule.buildResultSummary({
   data: { status: "completed", success: true, objects: [{ id: "stage", steps: 8, moves: 8 }] },
   task: variantTask,
-  predictionValue: 6,
   ownership: "current",
 });
 assert.equal(overflow.gap, 2);
@@ -196,14 +190,22 @@ assert.equal(
 );
 assert.equal(
   classroomModule.deriveClassroomState({ startup: { status: "ready" }, task: { enterable: true }, phase: "editing" }).state,
-  "needs-prediction",
+  "ready",
+);
+assert.equal(
+  classroomModule.deriveClassroomState({
+    startup: { status: "ready" },
+    task: { enterable: true },
+    phase: "editing",
+    gate: { allowed: false, reason: "先把积木接好。", blockId: "b-9" },
+  }).state,
+  "needs-fix",
 );
 const needsFix = classroomModule.deriveClassroomState({
   startup: { status: "ready" },
   task: { enterable: true },
   phase: "editing",
-  predictionValue: 4,
-  gate: { allowed: false, reason: "先把数字填上。", blockId: "b-9" },
+  gate: { allowed: false, reason: "先把积木接好。", blockId: "b-9" },
 });
 assert.equal(needsFix.state, "needs-fix");
 assert.equal(needsFix.blockId, "b-9");

@@ -40,9 +40,9 @@ def test_t03_move_steps_mismatch() -> None:
     assert classify(facts) == Pattern.MOVE_STEPS_MISMATCH.value
 
 
-def test_t04_prediction_mismatch_when_goal_met_and_prediction_conflicts() -> None:
+def test_prediction_conflict_never_used_for_diagnosis() -> None:
     facts = _facts(actualSteps=6, moves=3, repeatTimes=3, routeMet=True, predictionMatch="exact", predictionValue=6)
-    assert classify(facts) == Pattern.PREDICTION_MISMATCH.value, "Q-AI-04 建议值，标注待定稿"
+    assert classify(facts) == Pattern.GOAL_MET.value
 
 
 def test_goal_met_without_conflict() -> None:

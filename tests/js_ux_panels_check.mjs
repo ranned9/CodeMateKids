@@ -98,13 +98,13 @@ const panelElements = {
   result: new FakeElement("result-panel"),
   tutor: new FakeElement("tutor-panel"),
   systemInfo: new FakeElement("system-info"),
-  taskList: new FakeElement("task-list-panel"),
+  codePreview: new FakeElement("code-preview-panel"),
 };
 const triggers = {
   result: new FakeElement("result-trigger", "button"),
   tutor: new FakeElement("tutor-trigger", "button"),
   systemInfo: new FakeElement("system-info-trigger", "button"),
-  taskList: new FakeElement("task-list-trigger", "button"),
+  codePreview: new FakeElement("code-preview-trigger", "button"),
 };
 const focus = focusModule.createFocusScope({ doc: fakeDocument, fallbackAnchorId: "canvas-toolbar" });
 fakeDocument.ids.set("canvas-toolbar", new FakeElement("canvas-toolbar"));
@@ -120,12 +120,15 @@ assert.equal(controller.open("unknownPanel"), false);
 assert.equal(controller.open("systemInfo"), true);
 assert.equal(panelElements.systemInfo.hidden, false);
 assert.equal(triggers.systemInfo.getAttribute("aria-expanded"), "true");
-controller.open("taskList");
-assert.equal(controller.isOpen("systemInfo"), false, "导航互斥组先关后开");
-assert.equal(controller.isOpen("taskList"), true);
-controller.close("taskList");
-assert.equal(triggers.taskList.getAttribute("aria-expanded"), "false");
-assert.equal(fakeDocument.activeElement, triggers.taskList, "关闭后焦点回到触发控件");
+assert.equal(panelsModule.groupFor("systemInfo"), "nav");
+assert.equal(panelsModule.groupFor("taskList"), null, "已删除面板不再归组");
+assert.equal(panelsModule.PANEL_IDS.includes("taskList"), false);
+controller.open("codePreview");
+assert.equal(controller.isOpen("systemInfo"), true, "无分组面板不关闭导航");
+assert.equal(controller.isOpen("codePreview"), true);
+controller.close("codePreview");
+assert.equal(triggers.codePreview.getAttribute("aria-expanded"), "false");
+assert.equal(fakeDocument.activeElement, triggers.codePreview, "关闭后焦点回到触发控件");
 
 controller.applyMode("simple");
 assert.equal(controller.getState().mode, "simple");

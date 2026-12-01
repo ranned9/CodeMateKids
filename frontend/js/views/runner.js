@@ -17,7 +17,7 @@ import { renderResult, resetObjectView, updateObjectView } from "./result.js";
 import { readClassroomDraft } from "../workflows/classroom-drafts.js";
 import { prepareWorkspaceChange } from "../workflows/workspace-change.js";
 import { LOOP_OBSERVATION, repeatedMoveInLoop } from "../ux/loopEvidence.js";
-import { predictionSourceFor } from "../ux/prediction.js";
+
 import { buildLearningContext, workspaceLearningScope } from "../ux/learningContext.js";
 
 const POLL_INTERVAL_MS = 200;
@@ -195,7 +195,7 @@ export function createRunner({
     const learningScope = workspaceLearningScope(state, task.taskId);
     const learningContext = learningScope ? buildLearningContext({
       scope: learningScope,
-      predictionId: state.predictionIds?.get(task.taskId),
+
       seenHintIds: state.seenHintIds || [],
       workspaceSource: state.artifactSource,
     }) : undefined;
@@ -204,8 +204,7 @@ export function createRunner({
       taskId: ctx.taskId,
       pageVersion: ctx.pageVersion,
       programRevision: state.programRevision,
-      predictionValue: state.prediction.get(ctx.taskId) ?? null,
-      predictionSource: predictionSourceFor(state, ctx.taskId),
+
       fingerprint: programFingerprint(root),
     });
     currentRun = {

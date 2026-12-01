@@ -1,4 +1,4 @@
-/** 页面归属、工作区切换条件与跳过反馈重试。 */
+/** 页面归属与工作区切换条件。 */
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
@@ -8,7 +8,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const asUrl = (relative) => pathToFileURL(path.join(root, relative)).href;
 
 const view = await import(asUrl("frontend/js/core/viewContext.js"));
-const { createSkipRecorder } = await import(asUrl("frontend/js/core/asyncGuard.js"));
 const { prepareWorkspaceChange } = await import(asUrl("frontend/js/workflows/workspace-change.js"));
 
 const state = { activeTaskId: "main", pageVersion: 0 };
@@ -57,18 +56,5 @@ assert.equal(await prepareWorkspaceChange({
   leaveRunContext() { assert.fail("过期操作不应改变课堂"); },
 }), "superseded");
 
-let sent = 0;
-const recordSkip = createSkipRecorder(async (taskId) => {
-  sent += 1;
-  if (sent === 1) throw new Error("failed");
-  return taskId;
-});
-const first = recordSkip("main");
-assert.equal(recordSkip("main"), first);
-await assert.rejects(first);
-assert.equal(await recordSkip("main"), "main");
-assert.equal(await recordSkip("main"), "main");
-assert.equal(await recordSkip("variant"), "variant");
-assert.equal(sent, 3);
 
 console.log("JS-VIEW-CONTEXT-CHECK PASSED");

@@ -25,12 +25,10 @@ export const state = {
   predictionIds: new Map(),
   seenHintIds: [],
   learningRunRequestId: null,
-  skippedTaskIds: new Set(),
+
   runIssue: "",
   lessonObservation: "",
-  prediction: new Map(),
-  predictionContext: new Map(),
-  predictionPending: new Map(),
+
   saveStateSaving: false,
   saveError: null,
   draftSavedRevision: null,
@@ -46,7 +44,7 @@ export const state = {
   contentVersion: null,
   runRecovery: null,
   readonlyReason: "",
-  skippedTasks: [],
+
   variantAvailable: false,
 };
 

@@ -100,6 +100,8 @@ button[aria-busy="true"] { cursor: progress; }
 /* 顶栏任务标签 */
 .task-tabs { display: flex; gap: 4px; padding: 4px; margin-right: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; min-width: 0; overflow-x: auto; }
 .task-tabs:empty { display: none; }
+nav.task-tabs[data-primary="true"] { outline: 3px solid var(--brand); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(31, 111, 139, 0.18); border-color: var(--brand); }
+nav.task-tabs[data-primary="true"]:focus-visible { outline-offset: 4px; }
 .task-tab { min-height: 34px; padding: 4px 16px; border-radius: 999px; color: var(--ink-soft); background: transparent; white-space: nowrap; }
 .task-tab:hover:not(:disabled):not([aria-current]) { background: var(--surface); color: var(--ink); }
 .task-tab[aria-current="step"] { background: var(--brand); color: #fff; font-weight: 700; cursor: default; }
@@ -219,7 +221,7 @@ button[aria-busy="true"] { cursor: progress; }
 
 .course-panel { grid-area: course; max-height: calc(100vh - var(--header-h) - 60px); overflow: auto; padding: var(--space-5) var(--space-4); }
 .course-panel > .panel-head { display: none; }
-.task-more { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+
 .editor-panel { grid-area: editor; display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
 .feedback-column { grid-area: feedback; display: grid; min-width: 0; gap: var(--space-3); }
 .result-panel { overflow-wrap: anywhere; }
@@ -238,13 +240,6 @@ button[aria-busy="true"] { cursor: progress; }
 #result-content > .muted { font-size: var(--font-small); }
 #result-details { margin-top: 6px; }
 
-/* 预测压成一行：问题一行小字，输入框、按钮、确认语同一行 */
-.control-panel .prediction-box { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 4px 8px; margin-top: 10px; padding-top: 10px; }
-.control-panel .prediction-box > label { grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); font-weight: 400; }
-.control-panel .prediction-row { display: contents; }
-.control-panel .prediction-row input { min-height: 36px; width: 60px; font-size: 18px; }
-.control-panel .prediction-row button { min-height: 36px; padding: 4px 12px; font-size: var(--font-small); }
-.control-panel .prediction-box > .hint-text { margin: 0; min-height: 0; font-size: var(--font-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 海龟老师展开：盖住舞台和运行区，收起后原样回来 */
 .feedback-column { position: relative; }
@@ -262,12 +257,9 @@ button[aria-busy="true"] { cursor: progress; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .slot-tabs { display: flex; gap: var(--space-2); }
 
-.task-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-3); }
 .slot-tabs[hidden] { display: none; }
 .startup-banner.entered { padding: 8px 12px; }
 .startup-banner.entered:not(.degraded):not(.fatal):not(.update-pending) { display: none; }
-.sub-panel { margin-top: var(--space-2); border-top: 1px dashed var(--line); padding-top: var(--space-2); max-height: 240px; overflow: auto; }
-.sub-panel[hidden] { display: none; }
 .panel-title { margin: 0 0 10px; font-size: var(--font-small); font-weight: 700; color: var(--brand); }
 
 .toolbox { border-right: 1px solid var(--line); padding: var(--space-3) var(--space-3) var(--space-3) 0; max-height: calc(var(--canvas-height) + var(--control-h-lg) + 24px); overflow: auto; }
@@ -608,12 +600,7 @@ button[aria-busy="true"] { cursor: progress; }
 .debug-speed select { min-height: var(--control-h); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; }
 .debug-status { margin: var(--space-2) 0 0; }
 .debug-panel button[aria-disabled="true"] { opacity: .55; cursor: default; }
-.prediction-box { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--font-body); }
-.prediction-box label { font-weight: 600; font-size: var(--font-small); }
-.prediction-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
-.prediction-row input { width: 76px; min-height: var(--control-h-lg); padding: 5px 8px; border: 2px solid var(--brand); border-radius: var(--radius-md); background: #fff; font: inherit; font-size: 20px; font-weight: 700; text-align: center; color: var(--ink); }
-.prediction-row input:disabled { border-color: var(--line-strong); background: var(--surface); }
-.prediction-box .hint-text { margin: 6px 0 0; }
+
 .hint-text { font-size: var(--font-small); color: var(--ink-soft); min-height: 18px; }
 .hint-text.bad { color: var(--danger); }
 .hint-text.ok { color: var(--ok); }
@@ -651,10 +638,6 @@ button[aria-busy="true"] { cursor: progress; }
 .error-box .next-step { margin-top: 4px; font-weight: 600; }
 .truncated-flag { color: var(--warn); font-weight: 700; }
 
-.prediction-compare { margin-top: 10px; background: #F2F7F4; border: 1px solid #D6E6DA; border-radius: 10px; padding: 10px; }
-.compare-title { font-size: var(--font-small); color: var(--ink-soft); margin-bottom: 6px; }
-.compare-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: var(--font-small); }
-.compare-grid strong { color: var(--ink); }
 
 .tutor-head { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
 .tutor-head .panel-title { margin: 0 auto 0 0; font-size: var(--font-body); color: var(--ink); }
@@ -829,8 +812,8 @@ dialog::backdrop { background: rgba(29, 43, 58, 0.45); }
 .task-reader-status:empty { margin: 0; }
 .task-tag { font-size: var(--font-caption); color: var(--ink-soft); background: #F1E7CF; padding: 2px 7px; border-radius: 999px; margin-left: 6px; }
 .task-card .blocked { color: var(--danger); }
-.theme-list { margin-top: 12px; font-size: 12px; color: var(--ink-soft); }
-.theme-list .theme-item { display: flex; justify-content: space-between; padding: 5px 0; border-top: 1px dashed var(--line); }
+.learning-objectives { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.learning-objectives h4 { margin: 0 0 6px; font-size: var(--font-small); font-weight: 700; color: var(--brand); }
 
 .viewport-notice {
   display: none;
@@ -894,17 +877,17 @@ dialog::backdrop { background: rgba(29, 43, 58, 0.45); }
     grid-template-columns: 1.2fr 1fr;
     column-gap: var(--space-3);
   }
-  .course-panel > .panel-head, .course-panel > .task-more, .course-panel > .sub-panel { grid-column: 1 / -1; }
+  .course-panel > .panel-head { grid-column: 1 / -1; }
   .course-panel { display: block; }
   .course-panel .task-card.active { grid-template-columns: minmax(0, 1fr) 200px; column-gap: var(--space-4); align-items: start; }
   .course-panel .task-card.active > * { grid-column: 1; }
   .course-panel .task-card.active > .task-goal { grid-column: 2; grid-row: 1 / span 4; }
-  .course-panel .task-more { margin-top: var(--space-3); }
+
   .control-panel > .control-row:not(.control-row-quiet) { flex-wrap: wrap; }
   #run-button.run-main { flex-basis: 100%; }
   .control-panel > .control-row-quiet { flex-wrap: wrap; }
   .control-panel > .control-row #debug-button, .control-panel > .control-row #stop-button { flex: 1; min-height: var(--control-h-lg); }
-  .course-panel .task-card, .course-panel .prediction-box { margin-top: 0; }
+  .course-panel .task-card { margin-top: 0; }
   #result-tabs { display: flex; }
   .brand-sub, .student-controls > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .app-header { gap: var(--space-2); }
@@ -994,9 +977,7 @@ dialog::backdrop { background: rgba(29, 43, 58, 0.45); }
 .tutor-composer-box { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; padding: 4px 6px 4px 10px; }
 .tutor-composer textarea { min-height: 38px; max-height: 96px; resize: none; }
 .tutor-chat { min-height: 0; }
-/* 已经猜过时，预测问题不再占一行 */
-.control-panel .prediction-box:has(> .hint-text.ok) > label { display: none; }
-.control-panel .prediction-box:has(> .hint-text.ok) { padding-top: 8px; margin-top: 8px; }
+
 /* 面板列宽不受长文本撑开（展开时的单行舞台状态） */
 .tutor-panel, .tutor-chat { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .tutor-head > * { min-width: 0; }

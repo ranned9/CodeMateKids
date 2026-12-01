@@ -1,4 +1,4 @@
-/** 结果摘要：目标派生与"预测对照 + 目标达成"两句话，缺数据不补零、不编造结论。 */
+/** 结果摘要：目标派生与"实际观察 + 目标达成"两句话，缺数据不补零、不编造结论。 */
 
 export function deriveTargetSteps(task) {
   const checks = (task?.successCriteria || []).filter(
@@ -23,29 +23,18 @@ export function deriveTargetSteps(task) {
 export function buildResultSummary({
   data = null,
   task = null,
-  predictionValue = null,
-  predictionSource = "initial",
   ownership = "current",
 } = {}) {
   const stage = (data?.objects || []).find((item) => item.id === "stage") || null;
   const moves = Number.isFinite(stage?.moves) ? stage.moves : null;
   const steps = Number.isFinite(stage?.steps) ? stage.steps : null;
   const targetSteps = deriveTargetSteps(task);
-  const hasPrediction = Number.isFinite(predictionValue);
-  const compareKnown = data?.status === "completed" && hasPrediction && moves != null;
 
-  let compareLine = moves == null
+  const compareLine = moves == null
     ? "这次没有记录动作次数。"
     : data?.status === "completed"
       ? `这次角色动了 ${moves} 次。`
       : `运行结束前记录到 ${moves} 次动作。`;
-  let consistent = "unknown";
-  if (compareKnown) {
-    consistent = predictionValue === moves ? "consistent" : "inconsistent";
-    const head = predictionSource === "carried" ? "沿用上次的猜想" : "你的猜想";
-    const tail = consistent === "consistent" ? "，猜对啦。" : "，和实际不一样。";
-    compareLine = `${head}是 ${predictionValue} 次，实际动了 ${moves} 次${tail}`;
-  }
 
   let goalLine = "这次先看看角色走到了哪里。";
   let gap = 0;
@@ -95,7 +84,6 @@ export function buildResultSummary({
   return {
     compareLine,
     goalLine,
-    consistent,
     reached,
     gap,
     targetSteps,
@@ -104,6 +92,5 @@ export function buildResultSummary({
     ownership,
     staleLabel: ownership === "stale" ? "上次运行 · 积木已修改" : "",
     nextAction,
-    predictionSource,
   };
 }

@@ -23,7 +23,7 @@ export function buildSummarySections(data = {}, facts = {}) {
           none: state.title ? `这一次，你独立完成了${exercise}。` : "这一次，你在没有用提示的情况下画出了正方形。",
           assisted: `这一次，你在小老师的提示下完成了${exercise}。`,
         }[state.support] || `这次完成了${exercise}，提示使用情况没有完整记录。`
-      : { skipped: `这次先跳过了${exercise}，随时可以回来。`, in_progress: `你已经开始尝试${exercise}。` }[state.status]
+      : { in_progress: `你已经开始尝试${exercise}。` }[state.status]
         || `可以试试${exercise}，先读一读任务目标。`;
     sections.push({ key: "transfer", title, text });
   }

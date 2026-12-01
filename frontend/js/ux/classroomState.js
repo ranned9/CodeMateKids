@@ -6,7 +6,7 @@ export const CLASSROOM_STATES = [
   "task-blocked",
   "readonly",
   "running",
-  "needs-prediction",
+
   "needs-fix",
   "result-current",
   "result-stale",
@@ -29,7 +29,7 @@ export function deriveClassroomState(input = {}) {
     readonly = false,
     phase = "idle",
     gate = null,
-    predictionValue = null,
+
     runRecovery = null,
     lastRunOwnership = null,
     errorBlockId = null,
@@ -46,10 +46,10 @@ export function deriveClassroomState(input = {}) {
     return result("readonly", "这个作品现在是只读的，可以看但不能改。", "open-project", { label: "打开其他作品" });
   }
   if (!task) {
-    return result("task-blocked", "先选一个任务再开始。", "task-list-trigger");
+    return result("task-blocked", "先选一个任务再开始。", "task-tabs");
   }
   if (!task.enterable) {
-    return result("task-blocked", task.blockedReason || "这个任务暂时不能运行。", "task-list-trigger");
+    return result("task-blocked", task.blockedReason || "这个任务暂时不能运行。", "task-tabs");
   }
   if (phase === "validating" || phase === "running" || phase === "cancelling" || phase === "abandoned") {
     const hint = phase === "validating" ? "正在提交，可以点停止。" :
@@ -59,15 +59,11 @@ export function deriveClassroomState(input = {}) {
   if (runRecovery) {
     return result("needs-fix", runRecovery, "stop-button");
   }
-  if (gate?.reasonCode === "PREDICTION_PENDING") {
-    return result("needs-prediction", gate.reason, null);
-  }
+
   if (["ENV_NOT_READY", "WORKER_NOT_READY", "WORKER_DEGRADED"].includes(gate?.reasonCode)) {
     return result("environment-blocked", gate.reason, "startup-retry");
   }
-  if (!Number.isFinite(predictionValue)) {
-    return result("needs-prediction", "先猜一猜角色会动几次。", "prediction-submit", { label: "提交预测" });
-  }
+
   if (gate && !gate.allowed) {
     return result("needs-fix", gate.reason || "先把缺的内容补上。", gate.blockId ? "run-locate" : null, {
       blockId: gate.blockId || null,
@@ -85,7 +81,7 @@ export function deriveClassroomState(input = {}) {
     });
   }
   if (lastRunOwnership === "current" && phase === "result") {
-    return result("result-current", "这一轮结果在这里，看看和小猜想的对照。", "run-button", { label: "再运行一次" });
+    return result("result-current", "这一轮结果在这里，看看这次的结果。", "run-button", { label: "再运行一次" });
   }
   if (phase === "error") {
     return result("needs-fix", "积木里有要修的地方，看看标出来的位置。", "run-button", {

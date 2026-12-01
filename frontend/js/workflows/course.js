@@ -24,10 +24,7 @@ export function createCourseWorkflow({
     state.course = course;
     state.tasks = tasks;
     if (courseChanged || state.contentVersion !== course.contentVersion) {
-      state.prediction?.clear();
-      state.predictionContext?.clear();
-      state.predictionPending?.clear();
-      state.skippedTaskIds?.clear();
+
       state.lessonObservation = "";
       state.mainCompletedHint = false;
     }

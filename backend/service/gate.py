@@ -1,4 +1,4 @@
-"""运行门禁单一真源：环境、worker、课程、任务与预测的统一判定。"""
+"""运行门禁单一真源：环境、worker、课程与任务的统一判定。"""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def evaluate_run_gate(
     report: dict[str, Any],
     task_id: str,
     task_enterable: bool,
-    has_prediction: bool,
+
 ) -> RunGateDecision:
     if _check_status(report, "os") == "failed":
         spec = get_error_spec("PYTHON_VERSION_MISMATCH")
@@ -47,9 +47,7 @@ def evaluate_run_gate(
     if not task_enterable:
         spec = get_error_spec("TASK_NOT_RUNNABLE")
         return RunGateDecision(False, "TASK_NOT_RUNNABLE", spec.message_for_child, f"task:{task_id}")
-    if not has_prediction:
-        spec = get_error_spec("PREDICTION_REQUIRED")
-        return RunGateDecision(False, "PREDICTION_REQUIRED", spec.message_for_child, "prediction")
+
     return RunGateDecision(True, None, "", "")
 
 

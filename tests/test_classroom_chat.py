@@ -368,9 +368,9 @@ def test_profiles_isolate_run_evidence_and_adapt_after_restart(client, app, sett
     helped = _student(client, app, "林林")
     independent = _student(client, app, "安安")
     main = _scope(client, "main", "same-workspace")
-    variant = _scope(client, "variant", "other-exercise")
+    other = _scope(client, "main", "other-exercise")
     main_program = _program("main", 2, 2)
-    variant_program = _program("variant", 3, 2)
+    other_program = _program("main", 2, 2)
 
     hint = _chat(client, app, main, main_program, "same-turn", "我把每一步都算成一次移动。", student=helped)
     assert hint["hintId"]
@@ -389,10 +389,16 @@ def test_profiles_isolate_run_evidence_and_adapt_after_restart(client, app, sett
     unpredicted = _post(client, app, "runs", {
         "requestId": "other-run", "cancelToken": "other-token", "taskId": "main",
         "target": main_program["target"], "courseRef": main_program["courseRef"], "program": main_program,
-    }, independent, status=409)
-    assert unpredicted["code"] == "PREDICTION_REQUIRED"
+    }, independent)
+    assert unpredicted["status"] == "accepted"
+    stream = client.get(
+        "/api/v1/runs/other-run/events", params={"studentId": independent}, headers=_browser_headers(app),
+    )
+    assert stream.status_code == 200
+    results = [json.loads(frame.split("data: ", 1)[1]) for frame in stream.text.split("\n\n") if "event: result\n" in frame]
+    assert len(results) == 1 and results[0]["success"] is True
     assert _run(client, app, independent, main, main_program, "solo-main", 2)["success"]
-    assert _run(client, app, independent, variant, variant_program, "solo-variant", 3)["success"]
+    assert _run(client, app, independent, other, other_program, "solo-other", 2)["success"]
 
     restarted = create_app(settings)
     with TestClient(restarted) as fresh:
@@ -400,12 +406,12 @@ def test_profiles_isolate_run_evidence_and_adapt_after_restart(client, app, sett
         assert {item["kind"] for item in before} == {"dialogue_signal", "hint_shown", "run_result"}
         assert all(item["details"]["support"] == "assisted" for item in before if item["kind"] == "run_result")
         assert all(item["details"]["support"] == "none" for item in _progress(fresh, restarted, independent))
-        next_scope = _scope(fresh, "variant", "same-workspace-after-restart")
+        next_scope = _scope(fresh, "main", "same-workspace-after-restart")
         prompt = "这个要怎么算？"
-        first = _chat(fresh, restarted, next_scope, variant_program, "turn-a", prompt, student=helped)
-        second = _chat(fresh, restarted, next_scope, variant_program, "turn-a", prompt, student=independent)
+        first = _chat(fresh, restarted, next_scope, other_program, "turn-a", prompt, student=helped)
+        second = _chat(fresh, restarted, next_scope, other_program, "turn-a", prompt, student=independent)
         assert "每次前进走一步" in first["message"]
-        assert "用自己的方法预测" in second["message"]
+        assert "数数它会执行几回" in second["message"]
 
 
 def test_storage_write_failure_still_returns_reply(client, app, monkeypatch):

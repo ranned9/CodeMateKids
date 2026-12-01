@@ -13,12 +13,11 @@ TUTOR_ACTIONS = (
     "point_to_block",
     "show_execution",
     "analogy",
-    "partial_example",
     "break_down",
     "explain",
     "offer_variant",
 )
-LEARNER_CHOICES = ("hint", "more_hint", "example", "self_try", "skip", "none")
+LEARNER_CHOICES = ("hint", "more_hint", "self_try", "skip", "none")
 ERROR_PATTERNS = all_patterns()
 MAX_DIAGNOSTICS = 100
 

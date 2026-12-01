@@ -22,7 +22,7 @@ from backend.service.gate import evaluate_run_gate
 from backend.service.program_digest import digest_program
 from backend.service.startup import check_startup
 from backend.service.teaching import (
-    build_learning, described_edit, edit_signatures, execution_failures, learning_key, match_prediction,
+    build_learning, described_edit, edit_signatures, execution_failures, learning_key,
     structure_facts, validate_snapshot,
 )
 from backend.session.store import SessionStore
@@ -140,7 +140,7 @@ class RunManager:
             startup,
             task_id,
             task_enterable,
-            session.has_prediction(task_id, bundle.content_version if key else None),
+
         )
         if not decision.allowed:
             raise ApiError(str(decision.code))
@@ -163,9 +163,7 @@ class RunManager:
         support = Support.UNKNOWN if (key or task.get("programCriteria") or task.get("executionCriteria")) else None
         hint_level = None
         if key:
-            prediction = match_prediction(
-                session.teaching.get_prediction(key, learning_context.get("predictionId")), digest,
-            )
+
             ids = learning_context.get("seenHintIds")
             session.confirm_teaching_hints(key, task_id, ids)
             confirmed = session.teaching.confirmed_level(key)
@@ -413,17 +411,13 @@ class RunManager:
             interpretation_text=interpretation,
             confidence=confidence,
             alternatives=["操作还不熟练", "可能没看清任务目标", "可能只是这次数错了"],
-            follow_up="核对目标和实际动作，调整一处后再预测和运行",
+            follow_up="核对目标和实际动作，调整一处后再运行看看",
             request_id=context.request_id,
             course_id=course_id,
             knowledge_point_id=next(iter(task.get("teaching", {}).get("knowledgePointIds", [])), "kp.loop"),
         )
         if context.session.student_id and context.learning_key:
             learning = result.get("learning") or {}
-            facts = learning.get("facts") or {}
-            match = learning.get("predictionMatch", "none")
-            prediction = facts.get("predictionValue")
-            moves = facts.get("moves")
             context.session.observe(
                 context.learning_key, task.get("teaching", {}).get("knowledgePointIds", []),
                 "run", context.request_id, "run_result",
@@ -433,10 +427,8 @@ class RunManager:
                     "pattern": learning.get("pattern"),
                     "structureMet": learning.get("structureMet"),
                     "support": context.support,
-                    "predictionMatch": match,
-                    "predictionCorrect": prediction == moves if (
-                        status == "completed" and match == "exact" and type(prediction) is int and type(moves) is int
-                    ) else None,
+                    "predictionMatch": "none",
+                    "predictionCorrect": None,
                 },
             )
             if not context.session.memory_available:

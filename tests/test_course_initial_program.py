@@ -57,7 +57,7 @@ def test_bad_field_type_fails_course(tmp_path) -> None:
 
 def test_course_ref_task_mismatch_fails_course(tmp_path) -> None:
     settings, root = _settings_for(tmp_path, "wrong-task")
-    _mutate(root, lambda program, course: program["courseRef"].update({"taskId": "variant"}))
+    _mutate(root, lambda program, course: program["courseRef"].update({"taskId": "transfer-square"}))
     with pytest.raises(ApiError) as exc:
         load_course(settings, refresh=True)
     assert "task=main" in getattr(exc.value, "detail", "")
@@ -104,11 +104,11 @@ def test_unrunnable_block_blocks_only_that_task(tmp_path) -> None:
     _mutate(root, mutate)
     bundle = load_course(settings, refresh=True)
     assert "main" in bundle.blocked
-    assert "variant" not in bundle.blocked
+    assert "transfer-square" not in bundle.blocked
     payload = course_payload(settings, "demo-loop", bundle)
     main_task = next(task for task in payload["tasks"] if task["taskId"] == "main")
-    variant_task = next(task for task in payload["tasks"] if task["taskId"] == "variant")
+    other_task = next(task for task in payload["tasks"] if task["taskId"] == "transfer-square")
     assert main_task["enterable"] is False
     assert main_task["blockedReason"]
-    assert variant_task["enterable"] is True
+    assert other_task["enterable"] is True
     assert payload["status"] == "blocked"

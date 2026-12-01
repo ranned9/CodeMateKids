@@ -62,10 +62,10 @@ ERROR_SPECS: dict[str, ErrorSpec] = {
         "concurrency", 409, "还有一轮运行没结束。可以稍后重试，或回到发起运行的页面点停止。", True
     ),
     "PREDICTION_INVALID": ErrorSpec(
-        "prediction", 422, "先猜一猜角色会动几次，填一个数字吧。", True
+        "prediction", 422, "这个数值需要在 0 到 1000 之间。", True
     ),
     "PREDICTION_REQUIRED": ErrorSpec(
-        "prediction_required", 409, "先完成预测，就可以运行啦。", True
+        "prediction_required", 409, "这个操作暂时不可用。", True
     ),
     "PROGRAM_MIGRATION_FAILED": ErrorSpec(
         "migration", 422, "这个作品需要更新后才能打开。", True

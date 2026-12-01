@@ -87,7 +87,7 @@ def build_messages(context: dict, decision, facts: dict[str, str], options: dict
         prompt += (
             "本次同时输出 action、targetRef 和 awaitingAnswer。只选可用动作及其目标。无目标时返回 null。"
             "只在向孩子提问且可以回复时将 awaitingAnswer 设为 true。"
-            "尚未得到解释而预测与实际动作次数不同时，先问孩子在数步数还是移动次数。"
+
             "孩子把每步算成一次时优先回放。孩子误读重复次数时优先定位循环输入。"
         )
         content["agent"] = options
@@ -205,9 +205,7 @@ def fact_phrases(context: dict) -> dict[str, str]:
         "repeatTimes": "积木设为重复 {} 次", "stepsPerMove": "每次前进 {} 步",
     }
     facts = {key: formats[key].format(value) for key, value in numeric_observations(context).items()}
-    prediction = context.get("facts", {}).get("predictionValue")
-    if type(prediction) is int:
-        facts["prediction"] = f"你猜海龟会前进 {prediction} 次"
+
     actions = (context.get("replay") or {}).get("actions", [])
     if actions and actions[0].get("kind") == "motion.move" and type(actions[0].get("steps")) is int:
         facts["firstMove"] = f"第一块前进积木执行时，海龟走了 {actions[0]['steps']} 步"
@@ -285,7 +283,7 @@ def classroom_messages(context: dict, message: str) -> list[dict[str, str]]:
     content = {
         "message": message,
         "objective": context["objective"],
-        "predictionQuestion": context["prediction_question"],
+
         "selectedBlockKind": context["selected_kind"],
         "hasCurrentRun": bool(context["run_id"]),
         "currentRunStatus": context["last_run_status"],
@@ -308,11 +306,11 @@ def classroom_messages(context: dict, message: str) -> list[dict[str, str]]:
         "结合前几轮对话、选中的积木和当前工作区理解没说全的问题。"
         "如果有几种解释，而且会影响答案，只问一句具体的澄清。孩子回答或调整积木后，接着原来的问题讲。"
         "只在有关时提课堂事实。旧对话里的运行结果只属于当时的积木，不能当成当前结果。"
-        "没有当前结果时，可以解释或预测，不能说已经走了几步。报告当前结果优先用 facts 中的事实，"
+        "没有当前结果时，可以解释积木结构，不能说已经走了几步。报告当前结果优先用 facts 中的事实，"
         "可以直接写，也可以用 {{actualSteps}} 这样的占位符插入完整短句。"
         "问怎么看实际步数时，可以指给学生看舞台下方的累计步数。路线和积木结构分别判断。"
         "check_counts 表示先核对步数和前进次数；independent 表示优先请孩子自己检查。"
-        "supported_practice 表示上次用过帮助，本轮先给机会预测，再根据回答给提示。"
+        "supported_practice 表示上次用过帮助，本轮先给机会自己尝试，再根据回答给提示。"
         "闲聊持续几轮且孩子没有在表达情绪或需要休息时，先回应，再用可选标记邀请他回到刚才的题。"
         "offTopic.invited 为 true 时等孩子自己回来。同一段闲聊只邀请一次。"
         "直接输出给孩子的文字。教学回复可在最后另起一行附 @课堂 {\"action\":\"explain\"} 等可选标记，"

@@ -120,7 +120,7 @@ Object.assign(state, {
   tasks: new Map([["main", { taskId: "main", enterable: true }]]),
   blocksByKind: new Map([["event.start", { runnable: true }]]),
   root: { blockId: "b-start", kind: "event.start", inputs: {}, body: [], next: null },
-  prediction: new Map([["main", 0]]),
+
 });
 const elements = Object.fromEntries(
   ["run", "stop", "reset", "hint", "stateChip"].map((key) => [key, { addEventListener() {} }]),
@@ -184,11 +184,6 @@ await pendingStop;
 assert.equal(runner.isBusy(), false);
 assert.equal(elements.run.disabled, false);
 
-state.predictionPending.set("main", {});
-await runner.run();
-assert.equal(requests.length, 3);
-assert.equal(elements.run.disabled, true);
-state.predictionPending.clear();
 
 let acceptRun;
 nextSubmitResponse = new Promise((resolve) => { acceptRun = resolve; });

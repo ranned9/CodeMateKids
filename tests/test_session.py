@@ -132,19 +132,38 @@ def test_independent_completion_flag(app) -> None:
     assert data["completedTasks"]
     assert data["independentThings"] == data["completedTasks"]
 
-    store.record_attempt("variant", "run-variant-with-hint", "succeeded", highest_hint_level=2)
+    store.record_attempt("transfer-square", "run-square-with-hint", "succeeded", highest_hint_level=2)
     data_after = store.summary(app.state.settings)
     assert "让角色走四步" in data_after["independentThings"]
-    assert "小海龟走六步" not in data_after["independentThings"]
+    assert "让海龟画正方形" not in data_after["independentThings"]
 
 
 def test_skipped_task_kept_and_listed(client, app) -> None:
-    response = client.post("/api/v1/session/feedback", json={"taskId": "variant", "kind": "skip"})
+    response = client.post("/api/v1/session/feedback", json={"taskId": "transfer-square", "kind": "skip"})
     assert response.json()["data"]["skipped"] is True
     summary = client.get("/api/v1/session/summary").json()["data"]
     assert summary["skippedTasks"]
-    resumed = client.post("/api/v1/session/feedback", json={"taskId": "variant", "kind": "resume"})
+    resumed = client.post("/api/v1/session/feedback", json={"taskId": "transfer-square", "kind": "resume"})
     assert resumed.json()["data"]["skipped"] is False
+
+
+def test_recommendation_chain_follows_retained_tasks(client, app) -> None:
+    assert client.get("/api/v1/session/summary").json()["data"]["nextTaskId"] == "main"
+    app.state.session.record_attempt("main", "chain-main", "succeeded", highest_hint_level=0)
+    assert client.get("/api/v1/session/summary").json()["data"]["nextTaskId"] == "transfer-square"
+    app.state.session.record_attempt("transfer-square", "chain-square", "succeeded", highest_hint_level=0)
+    assert client.get("/api/v1/session/summary").json()["data"]["nextTaskId"] == "branch-crossroad"
+    app.state.session.record_attempt("branch-crossroad", "chain-branch", "succeeded", highest_hint_level=0)
+    assert client.get("/api/v1/session/summary").json()["data"]["nextTaskId"] is None
+
+
+def test_legacy_variant_record_does_not_break_summary(client, app) -> None:
+    app.state.session.record_attempt("variant", "run-legacy-variant", "succeeded", highest_hint_level=0)
+    response = client.get("/api/v1/session/summary")
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert all("小海龟走六步" not in item for item in data["completedTasks"])
+    assert data["nextTaskId"] == "main"
 
 
 def test_feedback_enum_checked(client) -> None:

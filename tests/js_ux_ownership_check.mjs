@@ -8,7 +8,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const asUrl = (relative) => pathToFileURL(path.join(root, relative)).href;
 
 const runContext = await import(asUrl("frontend/js/ux/runContext.js"));
-const { predictionSourceFor } = await import(asUrl("frontend/js/ux/prediction.js"));
 
 const rootTree = { blockId: "b-1", kind: "event.start", inputs: {}, next: null };
 const state = { activeTaskId: "main", pageVersion: 3, programRevision: 5, root: rootTree };
@@ -17,8 +16,6 @@ const record = runContext.createRunViewContext({
   taskId: "main",
   pageVersion: 3,
   programRevision: 5,
-  predictionValue: 4,
-  predictionSource: "initial",
   fingerprint: runContext.programFingerprint(rootTree),
 });
 assert.equal(Object.isFrozen(record), true, "快照必须冻结");
@@ -43,8 +40,7 @@ const secondRecord = runContext.createRunViewContext({
   taskId: "main",
   pageVersion: 4,
   programRevision: 7,
-  predictionValue: 4,
-  predictionSource: "reguess",
+
   fingerprint: runContext.programFingerprint(rootTree),
 });
 assert.equal(runContext.classifyResult({ state: secondState, record: secondRecord }), "current");
@@ -61,13 +57,7 @@ assert.equal(
   "改后又撤回，指纹一致时恢复当前",
 );
 assert.equal(runContext.classifyResult({ state: secondState, record: null }), "discarded");
-
-secondState.predictionContext = new Map([["main", { pageVersion: 4, programRevision: 7, source: "reguess" }]]);
-assert.equal(predictionSourceFor(secondState, "main"), "reguess");
-secondState.programRevision += 1;
-assert.equal(predictionSourceFor(secondState, "main"), "carried");
-secondState.programRevision -= 1;
-secondState.pageVersion += 1;
-assert.equal(predictionSourceFor(secondState, "main"), "carried");
+assert.equal("predictionValue" in record, false, "运行快照不得再携带预测值");
+assert.equal("predictionSource" in record, false, "运行快照不得再携带预测来源");
 
 console.log("JS-UX-OWNERSHIP-CHECK PASSED");

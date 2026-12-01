@@ -20,7 +20,7 @@ from backend.infra.logging import write_log
 from backend.infra.net_policy import ModelTargetError, validate_target
 from backend.service.course import find_task, load_course, next_task_id
 from backend.service.program_digest import digest_program
-from backend.service.teaching import learning_key, match_prediction, structure_facts, teaching_anchor, validate_snapshot
+from backend.service.teaching import learning_key, structure_facts, teaching_anchor, validate_snapshot
 from backend.tutor import chat_adapter, classroom, mock, small_edits
 from backend.tutor.diagnosis import build_facts
 from backend.tutor.engine import PERSONAL_TOKENS, Decision, decide, decide_with_facts, redirect_pattern
@@ -38,7 +38,7 @@ LAST_RUN_STATUS = {
     "cancelled": "cancelled",
     "crashed": "crashed",
 }
-HINT_LEDGER_CHOICES = {"hint", "more_hint", "example"}
+HINT_LEDGER_CHOICES = {"hint", "more_hint"}
 SAFE_FALLBACK = {
     "action": "hint",
     "message": "我们先回到这一步，看看角色走了几步。",
@@ -61,6 +61,9 @@ def _build_context(request: Request, body: TutorHintRequest, bundle, store) -> d
     for item in evidence:
         if item["sourceType"] not in evidence_types:
             evidence_types.append(item["sourceType"])
+    learner_choice = body.learnerChoice
+    if learner_choice not in ("hint", "more_hint", "self_try", "skip", "none"):
+        learner_choice = "hint"
     return {
         "request_id": f"tutor-{uuid.uuid4().hex[:12]}",
         "task_id": body.taskId,
@@ -70,7 +73,7 @@ def _build_context(request: Request, body: TutorHintRequest, bundle, store) -> d
         "program_valid": body.programValid,
         "last_run_status": body.lastRunStatus or last_status,
         "last_success": last_attempt["outcome"] == "succeeded" if last_attempt else None,
-        "learner_choice": body.learnerChoice,
+        "learner_choice": learner_choice,
         "message": body.message,
         "highest_hint": store.highest_hint(body.taskId),
         "evidence": evidence,
@@ -249,13 +252,8 @@ def _add_chat_context(context, body, task, store, key, history):
                 break
 
     structure = context["structure"]
-    prediction = None
-    if context["program_digest"] and learning.predictionId:
-        prediction = match_prediction(store.teaching.get_prediction(key, learning.predictionId), context["program_digest"])
     static_facts = build_facts(
         run_status=None, program_valid=context["program_valid"], objects=None, task=task, structure=structure,
-        prediction_match=prediction["match"] if prediction else "none",
-        prediction_value=prediction.get("value") if prediction else None,
     ).as_dict()
     run_facts = context["facts"] if context["last_run_status"] == "completed" else {}
     context["facts"] = {**static_facts, **{name: value for name, value in run_facts.items() if value is not None}}
@@ -271,7 +269,7 @@ def _add_chat_context(context, body, task, store, key, history):
         actions["show_execution"] = ["verifiedReplay"]
     previous = history[-1]["snapshot"] if history else {}
     context.update(
-        objective=task["objective"], prediction_question=task["predictionQuestion"],
+        objective=task["objective"],
         history=history, selected_kind=selected_kind, actions=actions,
         off_topic=previous.get("offTopic", {"turns": 0, "invited": False}),
         reply_to=next((turn for turn in reversed(history) if
@@ -313,13 +311,12 @@ def _next_action(decision, context: dict) -> str:
         return "replay"
     if decision.action == "point_to_block" and context.get("anchor"):
         return "locate_block"
-    if decision.action in ("analogy", "partial_example"):
+    if decision.action == "analogy":
         return "edit_one"
     if decision.error_pattern == "not_run" and context.get("goal_kind") == "square":
         return "edit_one"
     return {
-        "not_run": "predict", "run_incomplete": "run", "goal_met": "open_next_task",
-        "prediction_mismatch": "compare",
+        "run_incomplete": "run", "goal_met": "open_next_task",
     }.get(decision.error_pattern, "edit_one")
 
 

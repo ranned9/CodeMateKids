@@ -35,15 +35,15 @@ def test_worker_unavailable_rejected_before_slot(client, app, monkeypatch) -> No
 
 
 def test_blocked_task_rejected_but_other_task_allowed(client, app, monkeypatch, settings) -> None:
-    client.post("/api/v1/session/prediction", json={"taskId": "variant", "value": 2})
+    client.post("/api/v1/session/prediction", json={"taskId": "branch-crossroad", "value": 2})
     client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     real_bundle = load_course(settings)
     fake_bundle = copy.copy(real_bundle)
-    fake_bundle.blocked = {"variant": "这节课需要的积木暂不支持"}
+    fake_bundle.blocked = {"branch-crossroad": "这节课需要的积木暂不支持"}
     monkeypatch.setattr(run_mod, "load_course", lambda settings: fake_bundle)
     monkeypatch.setattr(run_mod, "check_startup", lambda settings: _report())
 
-    blocked = submit(client, simple_program("variant"), "run-gate-2")
+    blocked = submit(client, simple_program("branch-crossroad"), "run-gate-2")
     assert blocked.status_code == 409
     assert blocked.json()["error"]["code"] == "TASK_NOT_RUNNABLE"
 
@@ -56,14 +56,14 @@ def test_blocked_task_rejected_but_other_task_allowed(client, app, monkeypatch, 
 def test_run_capability_matches_gate(settings) -> None:
     report = check_startup(settings, refresh=True)
     capability = report["runCapability"]
-    decision = evaluate_run_gate(report, "main", True, True)
+    decision = evaluate_run_gate(report, "main", True)
     assert decision.allowed is True
     assert capability["canRun"] is True
     assert capability["workerReady"] is True
     assert capability["blockedTaskIds"] == []
 
     degraded = _report(worker_status="failed")
-    blocked = evaluate_run_gate(degraded, "main", True, True)
+    blocked = evaluate_run_gate(degraded, "main", True)
     capability_blocked = build_run_capability(degraded, [], "1.0.0")
     assert blocked.allowed is False
     assert blocked.code == "RUNNER_UNAVAILABLE"
@@ -71,7 +71,8 @@ def test_run_capability_matches_gate(settings) -> None:
     assert capability_blocked["reasonCode"] == "RUNNER_UNAVAILABLE"
 
 
-def test_prediction_still_has_priority(client, app) -> None:
+def test_run_allowed_without_prediction(client, app) -> None:
     response = submit(client, simple_program(), "run-gate-4")
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "PREDICTION_REQUIRED"
+    assert response.status_code == 200
+    _, result = drain(client, "run-gate-4")
+    assert result["status"] == "completed"

@@ -16,7 +16,7 @@ PRIORITY = (
     Pattern.ACTION_OUTSIDE_LOOP,
     Pattern.LOOP_COUNT_MISMATCH,
     Pattern.MOVE_STEPS_MISMATCH,
-    Pattern.PREDICTION_MISMATCH,
+
     Pattern.GOAL_MET,
     Pattern.UNKNOWN,
 )
@@ -129,13 +129,6 @@ def classify(facts: Facts) -> str:
             elif facts.stepsPerMove is not None and facts.stepsPerMove != suggested:
                 return Pattern.MOVE_STEPS_MISMATCH.value
 
-    if (
-        facts.predictionMatch == "exact"
-        and facts.predictionValue is not None
-        and facts.moves is not None
-        and facts.predictionValue != facts.moves
-    ):
-        return Pattern.PREDICTION_MISMATCH.value
 
     if facts.routeMet and facts.structureMet is not False:
         return Pattern.GOAL_MET.value

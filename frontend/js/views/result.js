@@ -34,11 +34,7 @@ export function renderResult(container, state, task, data, callbacks = {}) {
     return;
   }
   const ownership = state.lastResultOwnership || "current";
-  const runContext = state.lastRunContext;
-  const taskId = task?.taskId || state.activeTaskId;
-  const predictionValue = runContext ? runContext.predictionValue : state.prediction.get(taskId) ?? null;
-  const predictionSource = runContext?.predictionSource || "initial";
-  const summary = buildResultSummary({ data, task, predictionValue, predictionSource, ownership });
+  const summary = buildResultSummary({ data, task, ownership });
 
   const success = Boolean(data.success);
   const status = document.createElement("p");
@@ -60,7 +56,7 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   container.appendChild(status);
 
   const facts = [];
-  if (summary.consistent !== "unknown") facts.push(`猜 ${predictionValue} 次`);
+
   if (summary.moves != null) facts.push(`动了 ${summary.moves} 次`);
   if (summary.actualSteps != null) {
     const goal = summary.targetSteps != null && summary.actualSteps !== summary.targetSteps
@@ -112,7 +108,6 @@ export function renderResult(container, state, task, data, callbacks = {}) {
     callbacks.details?.appendChild(stateBlock);
   }
 
-  updatePredictionCompare(summary, predictionValue);
 
   if (data.error) {
     const message = data.error.messageForChild || "这里出了点问题。";
@@ -170,41 +165,9 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   } else if (summary.nextAction === "summary") {
     addAction("看小结", callbacks.onSummary);
   }
-  if (ownership === "current" && data.success && data.learning?.pattern === "prediction_mismatch") {
-    addAction("看看猜想和实际有什么不同", callbacks.onHint, detailActions);
-  }
   if (actions.childElementCount) container.appendChild(actions);
   if (detailActions.childElementCount) (callbacks.details || container).appendChild(detailActions);
   return summary;
-}
-
-function updatePredictionCompare(summary, prediction) {
-  const compare = typeof document !== "undefined" ? document.getElementById("prediction-compare") : null;
-  if (!compare) {
-    return;
-  }
-  if (summary.moves == null) {
-    compare.hidden = true;
-    return;
-  }
-  compare.hidden = false;
-  const known = prediction != null;
-  const predictionEl = document.getElementById("compare-prediction");
-  const actualEl = document.getElementById("compare-actual");
-  const matchEl = document.getElementById("compare-match");
-  if (predictionEl) {
-    predictionEl.textContent = known ? `${prediction} 次` : "—";
-  }
-  if (actualEl) {
-    actualEl.textContent = `动了 ${summary.moves} 次，走了 ${summary.actualSteps ?? "—"} 步`;
-  }
-  if (matchEl) {
-    const comparable = known && summary.consistent !== "unknown";
-    matchEl.textContent = comparable
-      ? summary.consistent === "consistent" ? "一致" : "不一样"
-      : "无法判断";
-    matchEl.className = summary.consistent === "consistent" ? "ok-text" : comparable ? "warn-text" : "muted";
-  }
 }
 
 /** 所有任务共用二维舞台：运行前画出目标，运行后画实际路线；分步查看和单步调试画到当前这一步。 */

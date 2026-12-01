@@ -18,6 +18,14 @@ class ElementStub {
     this.dataset = {};
     this.style = {};
     this.disabled = false;
+    this._textContent = "";
+  }
+  set textContent(value) {
+    this._textContent = String(value ?? "");
+    if (value === "") this.children.length = 0;
+  }
+  get textContent() {
+    return this._textContent;
   }
   get firstChild() {
     return this.children[0];
@@ -252,11 +260,11 @@ savedRoot.next.next = makeBlock("look.say", "saved-say");
 const openedProgram = { ...fixture.tasks[1].initialProgram, root: savedRoot };
 API.loadProject = async (fileText) => ({ program: JSON.parse(fileText), runnable: true });
 const fileInput = element("project-file");
-fileInput.value = "variant.json";
+fileInput.value = "transfer-square.json";
 fileInput.files = [{ text: async () => JSON.stringify(openedProgram) }];
 fileInput.listeners.get("change")();
 await setImmediate();
-assert.equal(state.activeTaskId, "variant");
+assert.equal(state.activeTaskId, "transfer-square");
 assert.deepEqual(state.root, openedProgram.root);
 assert.equal(state.dirty, false);
 assert.equal(fileInput.value, "");
@@ -440,8 +448,8 @@ await setImmediate();
 const guest = state.studentId;
 assert.match(guest, /^guest-/);
 
-const selectTask = (taskId) => element("task-list-panel").children
-  .find((card) => card.firstChild?.textContent === state.tasks.get(taskId).title).children.at(-1).click();
+const selectTask = (taskId) => element("task-tabs").children
+  .find((button) => button.title === state.tasks.get(taskId).title)?.click();
 const selectStudent = (value) => {
   const select = element("student-select");
   select.value = value;
@@ -452,7 +460,7 @@ assert.equal(currentEditor.insertFromToolbox("event.start"), true);
 assert.equal(currentEditor.insertFromToolbox("motion.move"), true);
 const guestMain = structuredClone(state.root);
 assert.equal(element("save-state").textContent, "草稿已自动保存");
-assert.equal(await selectTask("variant"), true);
+assert.equal(await selectTask("transfer-square"), true);
 assert.equal(state.root, null);
 assert.equal(await selectTask("main"), true);
 assert.deepEqual(state.root, guestMain);
@@ -460,10 +468,10 @@ assert.deepEqual(state.root, guestMain);
 await selectStudent(student);
 assert.equal(state.studentId, student);
 assert.equal(state.root, null);
-assert.equal(await selectTask("variant"), true);
+assert.equal(await selectTask("transfer-square"), true);
 assert.equal(currentEditor.commitDrop(null, "event.start", { valid: true, freePosition: { x: 120, y: 70 } }), true);
 assert.equal(currentEditor.insertFromToolbox("motion.move"), true);
-const studentVariant = structuredClone(state.root);
+const studentOther = structuredClone(state.root);
 
 globalThis.sessionStorage = memoryStorage();
 state.activeTaskId = "main";
@@ -471,8 +479,8 @@ state.root = null;
 await import("../frontend/js/main.js?classroom-reopened");
 await setImmediate();
 assert.equal(state.studentId, student);
-assert.equal(state.activeTaskId, "variant");
-assert.deepEqual(state.root, studentVariant);
+assert.equal(state.activeTaskId, "transfer-square");
+assert.deepEqual(state.root, studentOther);
 assert.equal(state.dirty, false);
 assert.equal(element("save-state").textContent, "草稿已自动保存");
 currentEditor = window.__cmkEditor;
@@ -483,16 +491,16 @@ assert.notEqual(state.studentId, guest);
 assert.equal(state.activeTaskId, "main");
 assert.deepEqual(state.root, guestMain);
 await selectStudent(student);
-assert.equal(state.activeTaskId, "variant");
-assert.deepEqual(state.root, studentVariant);
+assert.equal(state.activeTaskId, "transfer-square");
+assert.deepEqual(state.root, studentOther);
 
 acceptReset = false;
 await element("reset-button").click();
-assert.deepEqual(state.root, studentVariant);
+assert.deepEqual(state.root, studentOther);
 acceptReset = true;
 await element("reset-button").click();
 assert.equal(state.root, null);
-assert.equal(readClassroomDraft(student, state.tasks.get("variant")), null);
+assert.equal(readClassroomDraft(student, state.tasks.get("transfer-square")), null);
 assert.deepEqual(readClassroomDraft(guest, state.tasks.get("main")).root, guestMain);
 
 const writeDraft = window.localStorage.setItem;

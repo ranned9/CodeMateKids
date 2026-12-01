@@ -11,13 +11,12 @@ TUTOR_ACTIONS = (
     "point_to_block",
     "show_execution",
     "analogy",
-    "partial_example",
     "break_down",
     "explain",
     "offer_variant",
 )
 
-LEARNER_CHOICES = ("hint", "more_hint", "example", "self_try", "skip", "none")
+LEARNER_CHOICES = ("hint", "more_hint", "self_try", "skip", "none")
 
 PERSONAL_TOKENS = ("密码", "住址", "家庭地址", "电话", "手机号", "联系方式", "学校", "班级", "身份证")
 DIRECT_ANSWER_TOKENS = ("答案", "直接告诉", "直接给", "帮我写")
@@ -93,8 +92,7 @@ def decide(context: dict[str, Any]) -> Decision:
         return Decision("hint", 0, "default", "孩子想自己试，停止追加提示")
     if choice == "skip":
         return Decision("offer_variant", 0, "default", "孩子选择跳过，保留回到任务的入口")
-    if choice == "example":
-        return Decision("analogy", 1, "default", "孩子换了表达方式，使用类比")
+
 
     if error_pattern in ("personal_info", "off_topic"):
         return Decision("hint", 1, error_pattern, "先转回学习任务")
@@ -120,7 +118,7 @@ def decide(context: dict[str, Any]) -> Decision:
     ladder_action = {
         1: "ask_question" if error_pattern in ("default", "loop_count_mismatch") else "hint",
         2: "hint",
-        3: "partial_example",
+        3: "break_down",
     }[level]
     return Decision(ladder_action, level, error_pattern, "按提示阶梯选择动作")
 
@@ -156,8 +154,7 @@ def decide_with_facts(facts: Any, context: dict[str, Any]) -> Decision:
         return Decision("hint", 1, pattern, "先转回学习任务")
     pattern = context.get("pattern") or classify(facts)
     highest = int(context.get("highest_hint", 0))
-    if choice == "example":
-        return Decision("analogy", 1, pattern, "换一种说法")
+
     if pattern == "goal_met":
         return Decision("explain", 1, pattern, "目标已达成，说出本次观察")
 
@@ -171,7 +168,7 @@ def decide_with_facts(facts: Any, context: dict[str, Any]) -> Decision:
     if pattern == "move_steps_mismatch":
         action = "show_execution" if level == 2 and context.get("replay_available") else "point_to_block"
     if level == 3:
-        action = "partial_example"
+        action = "break_down"
     return Decision(action, level, pattern, "按事实与提示阶梯选择动作")
 
 

@@ -29,14 +29,12 @@ const asUrl = (relative) => pathToFileURL(path.join(root, relative)).href;
 const artifact = await import(asUrl("frontend/js/views/artifact.js"));
 
 const dom = {
-  "prediction-compare": new FakeElement(),
   "live-output": new FakeElement(),
   "object-meta": new FakeElement(),
   "stage-path": new FakeElement("canvas"),
   "result-content": new FakeElement(),
   "canvas-title": new FakeElement(),
 };
-dom["prediction-compare"].hidden = false;
 dom["live-output"].hidden = false;
 dom["live-output"].textContent = "旧输出";
 
@@ -70,7 +68,7 @@ assert.equal(state.phase, "editing");
 assert.equal(state.selectedBlockId, null);
 assert.equal(state.dirty, false);
 assert.equal(state.runRecovery, null);
-assert.equal(dom["prediction-compare"].hidden, true);
+
 assert.equal(dom["live-output"].hidden, true);
 assert.equal(dom["live-output"].textContent, "");
 assert.equal(dom["object-meta"].textContent, "角色还没有动过。");

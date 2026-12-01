@@ -63,16 +63,6 @@
     },
     {
       "taskId": "main",
-      "errorPattern": "move_steps_mismatch",
-      "learnerChoice": "more_hint",
-      "level": 3,
-      "action": "partial_example",
-      "message": "如果每次走 1 步，要让总数是 4，重复几次就够呢？",
-      "nextStep": "试试把重复次数改成 4",
-      "uncertainty": "你也可以用别的组合。"
-    },
-    {
-      "taskId": "main",
       "errorPattern": "default",
       "learnerChoice": "hint",
       "level": 1,
@@ -80,16 +70,6 @@
       "message": "先看看角色现在走到了哪里，再和目标比一比。",
       "nextStep": "运行一次，观察角色的位置",
       "uncertainty": "我还没看到你这次的运行结果。"
-    },
-    {
-      "taskId": "main",
-      "errorPattern": "default",
-      "learnerChoice": "example",
-      "level": 1,
-      "action": "analogy",
-      "message": "把重复想成跳格子：跳一次走一格，要跳 4 格就重复 4 次。",
-      "nextStep": "想想你的目标相当于跳几格",
-      "uncertainty": "这个例子和你的目标可能不完全一样。"
     },
     {
       "taskId": "main",
@@ -142,96 +122,7 @@
       "uncertainty": "我不知道你刚才想聊什么。"
     },
     {
-      "taskId": "variant",
-      "errorPattern": "loop_count_mismatch",
-      "learnerChoice": "hint",
-      "level": 1,
-      "action": "ask_question",
-      "message": "每次走 1 步，要走 6 步，需要重复几次？",
-      "nextStep": "数一数需要执行几次向前走",
-      "uncertainty": "我还不知道你算出了几次。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "loop_count_mismatch",
-      "learnerChoice": "more_hint",
-      "level": 2,
-      "action": "break_down",
-      "message": "每多重复一次，小海龟就多走一步。它还需要走几步？",
-      "nextStep": "对照目标调整重复次数",
-      "uncertainty": "运行后可以一起数一数。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "loop_count_mismatch",
-      "learnerChoice": "more_hint",
-      "level": 3,
-      "action": "partial_example",
-      "message": "先用重复 2 次试试，看看小海龟走到第几步，再决定还要不要加一次。",
-      "nextStep": "运行一次，看累计步数再调整",
-      "uncertainty": "结果会告诉你还差几步。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "default",
-      "learnerChoice": "hint",
-      "level": 1,
-      "action": "ask_question",
-      "message": "小海龟和上次的角色不一样，但重复的想法是一样的。先看看它走了几步。",
-      "nextStep": "运行一次，观察小海龟的位置",
-      "uncertainty": "我还没看到这次的结果。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "default",
-      "learnerChoice": "example",
-      "level": 1,
-      "action": "analogy",
-      "message": "像跳格子一样：一次只向前一格，数够 6 格就能到终点。",
-      "nextStep": "试试把重复次数改成 6",
-      "uncertainty": "运行后可以核对是否到达目标。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "default",
-      "learnerChoice": "self_try",
-      "level": 0,
-      "action": "hint",
-      "message": "好呀，你自己试试。需要时再叫我。",
-      "nextStep": "继续修改并运行",
-      "uncertainty": "先不追加提示。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "default",
-      "learnerChoice": "skip",
-      "level": 0,
-      "action": "offer_variant",
-      "message": "可以先休息一下，这个任务会留在这里。",
-      "nextStep": "选择稍后回来",
-      "uncertainty": "节奏由你来决定。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "action_outside_loop",
-      "learnerChoice": "none",
-      "level": 1,
-      "action": "point_to_block",
-      "message": "这块前进只执行了一次。放进重复积木之后，它会动几次？",
-      "nextStep": "看看前进积木的位置",
-      "uncertainty": "可以改一处再运行看看。"
-    },
-    {
-      "taskId": "variant",
-      "errorPattern": "move_steps_mismatch",
-      "learnerChoice": "none",
-      "level": 1,
-      "action": "point_to_block",
-      "message": "看看每轮走了几步。可以换用新的「向前走」，每次会走一步。",
-      "nextStep": "换用新的向前走积木，再调整重复次数",
-      "uncertainty": "修改后可以重新预测。"
-    },
-    {
+
       "taskId": "transfer-square",
       "errorPattern": "square_loop_structure",
       "learnerChoice": "none",

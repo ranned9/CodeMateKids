@@ -73,19 +73,7 @@ class SessionStore:
         with self._lock:
             history = self.predictions.setdefault(task_id, [])
             history.append({"value": value, "at": _now(), "contentVersion": content_version})
-            attempts = len(history)
-        self.add_evidence(
-            task_id=task_id,
-            source_type="answer",
-            observed_fact=f"预测角色会动 {value} 次",
-            interpretation_text="孩子给出了一个可以对照的预测",
-            confidence=0.9,
-            alternatives=["可能是随口猜的", "可能把次数和步数弄混了"],
-            follow_up="运行后把预测和实际结果放在一起对照",
-            course_id=course_id,
-            knowledge_point_id=knowledge_point_id,
-        )
-        return attempts
+            return len(history)
 
     def has_prediction(self, task_id: str, content_version: str | None = None) -> bool:
         with self._lock:

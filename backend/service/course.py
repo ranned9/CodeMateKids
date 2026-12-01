@@ -26,7 +26,7 @@ TUTOR_ACTIONS = (
     "point_to_block",
     "show_execution",
     "analogy",
-    "partial_example",
+
     "break_down",
     "explain",
     "offer_variant",
@@ -106,6 +106,7 @@ def load_course(settings: Settings, refresh: bool = False) -> CourseBundle:
         return cached[1]
 
     course = _read_json(root / "course.json")
+    _downgrade_legacy_hint_actions(course)
     validate_course(course)
     registry = load_blocks()
     used = _read_json(root / "blocks.used.json")
@@ -160,6 +161,13 @@ def load_course(settings: Settings, refresh: bool = False) -> CourseBundle:
     )
     _CACHE[key] = (fingerprint, bundle)
     return bundle
+
+
+def _downgrade_legacy_hint_actions(course: dict[str, Any]) -> None:
+    for task in course.get("tasks", []):
+        for item in task.get("hintLadder", []):
+            if item.get("action") == "partial_example":
+                item["action"] = "break_down"
 
 
 def _task_block_reason(task: dict[str, Any], registry: BlocksRegistry) -> str:
@@ -260,7 +268,7 @@ def _validate_task(task: dict[str, Any]) -> None:
         "type",
         "title",
         "objective",
-        "predictionQuestion",
+
         "initialProgram",
         "expectedBehavior",
         "allowedBlockKinds",
@@ -279,8 +287,7 @@ def _validate_task(task: dict[str, Any]) -> None:
         raise _content_error("task_type", str(task["type"]))
     if not str(task["objective"]).strip():
         raise _content_error("objective", f"task={task['taskId']}")
-    if not str(task["predictionQuestion"]).strip():
-        raise _content_error("prediction", f"task={task['taskId']}")
+
     if not isinstance(task["initialProgram"], dict):
         raise _content_error("initialProgram", f"task={task['taskId']} 不是对象")
     if not isinstance(task["allowedBlockKinds"], list) or not task["allowedBlockKinds"]:
@@ -403,7 +410,7 @@ def course_payload(settings: Settings, course_id: str | None = None, bundle: Cou
                 "type": task["type"],
                 "title": task["title"],
                 "objective": task["objective"],
-                "predictionQuestion": task["predictionQuestion"],
+                "predictionQuestion": task.get("predictionQuestion", ""),
                 "durationHint": task.get("durationHint", ""),
                 "enterable": not blocked_reason,
                 "blockedReason": blocked_reason,

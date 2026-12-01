@@ -1,4 +1,4 @@
-/** 课程区：只突出当前任务；任务列表、学习目标与后续主题按需展开。 */
+/** 课程区：展示当前任务卡，并直接展示课程学习目标。 */
 import { deriveTargetSteps } from "../ux/resultSummary.js";
 import { appendParagraph, clearNode } from "../util/dom.js";
 
@@ -23,12 +23,32 @@ export function renderCourse(container, state, callbacks) {
     return;
   }
   container.appendChild(buildCurrentTask(task, state, callbacks));
+  const objectives = buildLearningObjectives(state);
+  if (objectives) {
+    container.appendChild(objectives);
+  }
 }
 
-export function renderCoursePanels(panels = {}, state, callbacks = {}) {
-  renderTaskList(panels.taskList, state, callbacks);
-  renderLearningObjectives(panels.learningObjectives, state);
-  renderOtherThemes(panels.otherThemes, state);
+function buildLearningObjectives(state) {
+  const objectives = (state.course?.course?.learningObjectives || [])
+    .filter((objective) => typeof objective === "string" && objective.trim());
+  if (!objectives.length) {
+    return null;
+  }
+  const block = document.createElement("div");
+  block.className = "learning-objectives";
+  const heading = document.createElement("h4");
+  heading.textContent = "学习目标";
+  block.appendChild(heading);
+  const list = document.createElement("ul");
+  list.className = "objective-list";
+  for (const objective of objectives) {
+    const item = document.createElement("li");
+    item.textContent = objective;
+    list.appendChild(item);
+  }
+  block.appendChild(list);
+  return block;
 }
 
 export function buildCurrentTask(task, state, callbacks = {}) {
@@ -119,132 +139,4 @@ function buildGoal(task) {
     goal.appendChild(unit);
   }
   return goal;
-}
-
-function renderTaskList(container, state, callbacks) {
-  if (!container) {
-    return;
-  }
-  clearNode(container);
-  if (!state.course) {
-    return;
-  }
-  const heading = document.createElement("h4");
-  heading.textContent = "其他任务";
-  container.appendChild(heading);
-  if (callbacks.onSkip && state.tasks.get(state.activeTaskId)?.enterable) {
-    const skip = document.createElement("button");
-    skip.type = "button";
-    skip.className = "ghost-button";
-    skip.textContent = "先跳过这题";
-    skip.addEventListener("click", callbacks.onSkip);
-    container.appendChild(skip);
-  }
-  let count = 0;
-  for (const taskId of state.tasks.keys()) {
-    if (taskId === state.activeTaskId) {
-      continue;
-    }
-    const task = state.tasks.get(taskId);
-    count += 1;
-    const card = document.createElement("div");
-    card.className = "task-card";
-    const title = document.createElement("h3");
-    title.textContent = task.title;
-    const tag = document.createElement("span");
-    tag.className = "task-tag";
-    tag.textContent = taskBadge(task);
-    title.appendChild(tag);
-    card.appendChild(title);
-    appendParagraph(card, task.objective, "muted");
-    if (task.enterable) {
-      const enter = document.createElement("button");
-      enter.type = "button";
-      enter.className = "ghost-button";
-      enter.textContent = "开始这个任务";
-      enter.addEventListener("click", () => callbacks.onSelectTask?.(task.taskId));
-      card.appendChild(enter);
-    } else {
-      appendParagraph(card, task.blockedReason || "这个任务暂时不能运行", "blocked");
-    }
-    container.appendChild(card);
-  }
-  if (!count) {
-    appendParagraph(container, "这次只有一个任务。", "muted");
-  }
-}
-
-function renderLearningObjectives(container, state) {
-  if (!container) {
-    return;
-  }
-  clearNode(container);
-  const heading = document.createElement("h4");
-  heading.textContent = "学习目标";
-  container.appendChild(heading);
-  const list = document.createElement("ul");
-  list.className = "objective-list";
-  for (const objective of state.course?.course?.learningObjectives || []) {
-    const item = document.createElement("li");
-    item.textContent = objective;
-    list.appendChild(item);
-  }
-  container.appendChild(list);
-}
-
-function renderOtherThemes(container, state) {
-  if (!container) {
-    return;
-  }
-  clearNode(container);
-  const heading = document.createElement("h4");
-  heading.textContent = "后续主题";
-  container.appendChild(heading);
-  const themes = document.createElement("div");
-  themes.className = "theme-list";
-  for (const theme of state.course?.otherThemes || []) {
-    const row = document.createElement("div");
-    row.className = "theme-item";
-    const name = document.createElement("span");
-    name.textContent = theme.title;
-    const tag = document.createElement("span");
-    tag.textContent = "后续课程";
-    row.appendChild(name);
-    row.appendChild(tag);
-    themes.appendChild(row);
-  }
-  container.appendChild(themes);
-}
-
-export function renderPrediction(state, elements, { preserveInput = false } = {}) {
-  const task = state.tasks.get(state.activeTaskId);
-  if (!task) {
-    return;
-  }
-  const label = elements.label;
-  const feedback = elements.feedback;
-  const submit = elements.submit;
-  const input = elements.input;
-  if (label) {
-    label.textContent = task.predictionQuestion;
-  }
-  const value = state.prediction.get(state.activeTaskId);
-  const pending = state.predictionPending?.has(state.activeTaskId);
-  if (!pending && !preserveInput && document.activeElement !== input) {
-    input.value = value == null ? "" : String(value);
-  }
-  const locked = state.readonly || !task.enterable || ["validating", "running", "cancelling"].includes(state.phase);
-  submit.disabled = locked || pending;
-  input.disabled = locked || pending;
-  submit.textContent = value == null ? "提交预测" : "再猜一次";
-  if (pending) {
-    feedback.textContent = "正在记下你的猜想…";
-    feedback.className = "hint-text";
-  } else if (value != null) {
-    feedback.textContent = `已经记下：角色会动 ${value} 次。`;
-    feedback.className = "hint-text ok";
-  } else if (elements.runHint) {
-    feedback.textContent = "先猜一猜，再运行。";
-    feedback.className = "hint-text";
-  }
 }

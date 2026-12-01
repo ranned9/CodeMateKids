@@ -13,7 +13,7 @@ import { renderSystemInfo } from "./ux/systemInfo.js";
 import { bindWorkbenchPanels } from "./ux/workbenchPanels.js";
 import { applyArtifact } from "./views/artifact.js";
 import { EditorView } from "./views/canvas.js";
-import { renderCourse, renderCoursePanels } from "./views/course.js";
+import { renderCourse } from "./views/course.js";
 import { createRunner } from "./views/runner.js";
 import { renderResult, updateObjectView } from "./views/result.js";
 import { bindModelConfig } from "./views/modelConfig.js";
@@ -32,7 +32,7 @@ import {
   saveClassroomDraft,
 } from "./workflows/classroom-drafts.js";
 import { createCourseWorkflow } from "./workflows/course.js";
-import { createPredictionWorkflow } from "./workflows/predictions.js";
+
 import { createProjectWorkflow } from "./workflows/projects.js";
 import { prepareWorkspaceChange } from "./workflows/workspace-change.js";
 
@@ -48,7 +48,7 @@ let runner = null;
 let tutor = null;
 let taskReader = null;
 let projects = null;
-let predictions = null;
+
 let toastTimer = null;
 let switchingTask = false;
 
@@ -78,15 +78,8 @@ function collectDom() {
     "student-cancel",
     "course-panel",
     "course-content",
-    "prediction-box",
-    "prediction-label",
-    "prediction-input",
-    "prediction-submit",
-    "prediction-feedback",
-    "task-list-trigger",
-    "task-list-panel",
-    "learning-objectives-panel",
-    "other-themes-panel",
+
+
     "undo-button",
     "redo-button",
     "toolbox",
@@ -118,10 +111,7 @@ function collectDom() {
     "result-content",
     "result-details",
     "result-detail-content",
-    "prediction-compare",
-    "compare-prediction",
-    "compare-actual",
-    "compare-match",
+
     "live-output",
     "tutor-panel",
     "tutor-chat",
@@ -145,7 +135,7 @@ function collectDom() {
     "summary-panel",
     "summary-content",
     "summary-variant",
-    "summary-skipped",
+
     "summary-finish",
     "summary-close",
     "toast",
@@ -179,15 +169,6 @@ function toast(message, bad = false) {
   }, 3600);
 }
 
-function predictionElements() {
-  return {
-    label: dom["prediction-label"],
-    input: dom["prediction-input"],
-    submit: dom["prediction-submit"],
-    feedback: dom["prediction-feedback"],
-    runHint: dom["run-hint"],
-  };
-}
 
 function updateSaveState() {
   const derived = deriveSaveState({
@@ -215,7 +196,7 @@ function updateClassroom() {
     readonly: state.readonly,
     phase: state.phase,
     gate: evaluateRunGate({ state }),
-    predictionValue: state.prediction.get(state.activeTaskId) ?? null,
+
     runRecovery: state.runRecovery,
     lastRunOwnership: state.lastResultOwnership,
     errorBlockId: state.errorBlockId,
@@ -298,16 +279,8 @@ function renderAll(reason = "all") {
   taskReader?.updateContext();
   renderCourse(dom["course-content"], state, { taskReader });
   renderTaskTabs(dom["task-tabs"], state, { onSelectTask: (taskId) => switchTask(taskId) });
-  renderCoursePanels(
-    {
-      taskList: dom["task-list-panel"],
-      learningObjectives: dom["learning-objectives-panel"],
-      otherThemes: dom["other-themes-panel"],
-    },
-    state,
-    { onSelectTask: (taskId) => switchTask(taskId), onSkip: tutor?.focus ? skipTask : null },
-  );
-  predictions.render();
+
+
   renderEditorToolbox();
   updateHistoryControls();
   tutor?.updateContext();
@@ -388,13 +361,7 @@ async function switchTask(taskId, { restart = false } = {}) {
     if (outcome !== "ready" || !applyTask(taskId)) {
       return false;
     }
-    if (state.skippedTaskIds.has(taskId)) {
-      const studentId = state.studentId;
-      API.feedback(taskId, "resume").then(() => {
-        if (studentId === state.studentId) state.skippedTaskIds.delete(taskId);
-      }).catch(() => {});
-    }
-    panels.close("taskList");
+
     toast(`已切换到：${task.title}`);
     return true;
   } finally {
@@ -402,18 +369,6 @@ async function switchTask(taskId, { restart = false } = {}) {
   }
 }
 
-async function skipTask() {
-  const taskId = state.activeTaskId;
-  const studentId = state.studentId;
-  try {
-    await API.feedback(taskId, "skip");
-    if (studentId !== state.studentId) return;
-    state.skippedTaskIds.add(taskId);
-    toast("任务先留在这里，想回来时随时回来。");
-  } catch (error) {
-    if (studentId === state.studentId) toast(error.messageForChild || "暂时没记下这次跳过。", true);
-  }
-}
 
 function setStudent(studentId) {
   state.studentId = studentId;
@@ -435,13 +390,9 @@ async function switchStudent(studentId) {
     const recent = lastClassroomTask(studentId, state.course);
     const next = [recent, state.activeTaskId].find((taskId) => state.tasks.get(taskId)?.enterable)
       ?? [...state.tasks.values()].find((task) => task.enterable)?.taskId;
-    state.prediction.clear();
-    state.predictionContext.clear();
-    state.predictionPending.clear();
-    state.skippedTaskIds.clear();
+
     state.mainCompletedHint = false;
     state.lessonObservation = "";
-    dom["prediction-input"].value = "";
     if (dom["summary-panel"].open) closeSummary();
     if (next) applyTask(next);
     return true;
@@ -482,9 +433,7 @@ function openSummary() {
           returnToWorkspace();
         }
       },
-      onShowSkipped: (skipped) => {
-        toast(skipped.length ? `先跳过的任务：${skipped.join("、")}` : "这次没有跳过的任务。");
-      },
+
       onFinish: () => {
         closeSummary();
         toast("演示结束，谢谢你今天的练习。");
@@ -562,7 +511,7 @@ function handleStateChange(reason) {
   if (reason === "phase") {
     tutor?.updateContext();
     editor?.render();
-    predictions.render();
+
     updateHistoryControls();
     updateClassroom();
   }
@@ -583,7 +532,7 @@ function handleStateChange(reason) {
   }
   if (reason === "program" || reason === "select") {
     if (reason === "select") tutor?.updateContext();
-    predictions.render();
+
     runner?.updateControls();
     updateClassroom();
   }
@@ -632,16 +581,7 @@ async function boot() {
       updateClassroom();
     },
   });
-  predictions = createPredictionWorkflow({
-    state,
-    elements: predictionElements(),
-    isRunning: () => runner?.isBusy(),
-    onChange: () => {
-      runner?.updateControls();
-      updateClassroom();
-    },
-    toast,
-  });
+
   subscribe(handleStateChange);
   const closeProjectMenu = () => {
     if (dom["project-menu"]) dom["project-menu"].open = false;
@@ -680,7 +620,7 @@ async function boot() {
   if (dom["summary-open"]) {
     dom["summary-open"].addEventListener("click", openSummary);
   }
-  dom["summary-skipped"].addEventListener("click", () => toast("可以先继续练习，稍后再回来。"));
+
   dom["summary-close"].addEventListener("click", closeSummary);
   dom["run-locate"].addEventListener("click", () => returnToWorkspace(dom["run-locate"].dataset.blockId));
   dom["undo-button"].addEventListener("click", () => changeHistory("undo"));
@@ -792,16 +732,9 @@ async function boot() {
       onAnswer: () => panels.open("tutorInput"),
       onReplayFrame: showReplayFrame,
       actions: {
-        predict: () => dom["prediction-input"].focus(),
         run: () => runner?.run(),
-        compare: () => {
-          panels.showResultSlot("result");
-          dom["result-content"].setAttribute("tabindex", "-1");
-          dom["result-content"].focus();
-        },
         edit_one: () => returnToWorkspace(),
-        open_next_task: ({ task, choice }) => {
-          if (choice === "skip") return panels.open("taskList");
+        open_next_task: ({ task }) => {
           const next = nextTask(task);
           return next ? switchTask(next.taskId) : openSummary();
         },

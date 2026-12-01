@@ -10,12 +10,11 @@
       "point_to_block",
       "show_execution",
       "analogy",
-      "partial_example",
       "break_down",
       "explain",
       "offer_variant"
     ],
-    "learnerChoices": ["hint", "more_hint", "example", "self_try", "skip", "none"],
+    "learnerChoices": ["hint", "more_hint", "self_try", "skip", "none"],
     "tutorRequest": {
       "type": "object",
       "required": [
@@ -77,7 +76,7 @@
             }
           }
         },
-        "learnerChoice": {"enum": ["hint", "more_hint", "example", "self_try", "skip", "none"]},
+        "learnerChoice": {"enum": ["hint", "more_hint", "self_try", "skip", "none"]},
         "teachingDecision": {
           "type": "object",
           "required": ["action", "allowedLevel", "pattern", "factIds", "nextAction"],
@@ -90,7 +89,7 @@
                 "point_to_block",
                 "show_execution",
                 "analogy",
-                "partial_example",
+
                 "break_down",
                 "explain",
                 "offer_variant"
@@ -160,7 +159,7 @@
             "point_to_block",
             "show_execution",
             "analogy",
-            "partial_example",
+
             "break_down",
             "explain",
             "offer_variant"

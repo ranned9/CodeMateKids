@@ -24,9 +24,7 @@ export function resetDerivedState(state, dom = {}) {
   state.draftSavedRevision = null;
   state.draftSaveFailed = false;
 
-  if (dom["prediction-compare"]) {
-    dom["prediction-compare"].hidden = true;
-  }
+
   if (dom["live-output"]) {
     dom["live-output"].hidden = true;
     dom["live-output"].textContent = "";
@@ -91,9 +89,7 @@ export function applyArtifact({
   if (dom["canvas-title"]) {
     dom["canvas-title"].textContent = source === "project" ? "打开的作品" : "积木画布";
   }
-  if (dom["prediction-box"]) {
-    dom["prediction-box"].hidden = source === "project" && !taskRunnable;
-  }
+
 
   editor.setProgram(state.root, { clearHistory: true, notify: false });
   state.dirty = false;

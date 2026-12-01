@@ -174,6 +174,18 @@ def test_unknown_course_ref_is_read_only(client) -> None:
     assert data["readOnlyReason"]
 
 
+def test_removed_variant_course_ref_is_read_only(client) -> None:
+    program = _program()
+    program["courseRef"]["taskId"] = "variant"
+    text = json.dumps(program)
+    loaded = client.post("/api/v1/projects/load", json={"fileText": text})
+    assert loaded.status_code == 200
+    data = loaded.json()["data"]
+    assert data["runnable"] is False
+    assert data["readOnlyReason"]
+    assert json.loads(text)["courseRef"]["taskId"] == "variant"
+
+
 def test_save_requires_valid_course_ref(client) -> None:
     program = _program()
     response = client.post(

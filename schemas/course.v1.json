@@ -133,7 +133,7 @@
             "point_to_block",
             "show_execution",
             "analogy",
-            "partial_example",
+
             "break_down",
             "explain",
             "offer_variant"
@@ -150,7 +150,7 @@
         "type",
         "title",
         "objective",
-        "predictionQuestion",
+
         "initialProgram",
         "expectedBehavior",
         "allowedBlockKinds",

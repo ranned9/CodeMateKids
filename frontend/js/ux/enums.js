@@ -13,7 +13,7 @@ export const NEXT_ACTION = [
 ];
 
 export const NEXT_ACTION_LABEL = {
-  predict: "先猜一猜",
+  predict: "自己试试",
   run: "运行看看",
   compare: "对照结果",
   locate_block: "找到这块积木",
