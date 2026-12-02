@@ -24,7 +24,6 @@ SIS_DEFAULT_TTS_VOICE = "chinese_huaxiaorui_common"
 class Settings:
     host: str
     port: int
-    expected_python: str
     run_wall_ms: int
     run_memory_mb: int
     run_output_bytes: int
@@ -60,10 +59,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     host = (source.get("CMK_HOST") or "127.0.0.1").strip()
     port = _int_env(source, "CMK_PORT", 8000)
 
-    expected_python = (source.get("CMK_EXPECTED_PYTHON") or EXPECTED_PYTHON).strip()
-    if expected_python != EXPECTED_PYTHON:
-        expected_python = EXPECTED_PYTHON
-
     course_dir_raw = (source.get("CMK_COURSE_DIR") or "content/demo-loop").strip()
     course_dir = Path(course_dir_raw)
     if not course_dir.is_absolute():
@@ -81,7 +76,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     return Settings(
         host=host,
         port=port,
-        expected_python=expected_python,
         run_wall_ms=_int_env(source, "CMK_RUN_WALL_MS", 3000, 100),
         run_memory_mb=_int_env(source, "CMK_RUN_MEMORY_MB", 128, 16),
         run_output_bytes=_int_env(source, "CMK_RUN_OUTPUT_BYTES", 16384, 256),

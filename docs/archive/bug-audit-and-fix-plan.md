@@ -1,3 +1,5 @@
+> **已归档的历史文档**。内容对应当时版本的设计与记录：「预测」环节已在 1.4.3 移除，辅导输出协议已在 1.5.0 收敛，因此文中提到的端点、文件与流程可能已不存在。当前行为请以[架构说明](../architecture.md)、[接口契约](../api-contract.md)与代码为准。
+
 # CodeMateKids 0.1.0 首版 Bug 审查与修改建议
 
 > 审查日期：2026-11-14  
@@ -16,7 +18,7 @@
 
 ### P1-1 运行线程异常退出时不会释放运行状态
 
-位置：[backend/service/run.py](../backend/service/run.py#L141)
+位置：[backend/service/run.py](../../backend/service/run.py#L141)
 
 `RunManager._execute()` 只在正常执行路径末尾调用 `context.finish()` 并清空 `_active_id`。`run_program()`、成功标准评估或证据记录发生未捕获异常时，线程直接退出，`finished` 仍为 false，后续运行会一直被拒绝为 `RUN_IN_PROGRESS`。评估前异常会让客户端收不到 `result`；证据记录位于 `result` 发布之后，可能出现界面已经显示完成、下一次运行却始终被拒绝的情况。当前日志函数已吞掉文件系统 `OSError`，普通日志目录不可写不能直接作为本问题的复现条件。
 
@@ -26,7 +28,7 @@
 
 ### P1-2 worker 握手的超时不能打断阻塞读取
 
-位置：[backend/runner/supervisor.py](../backend/runner/supervisor.py#L178)
+位置：[backend/runner/supervisor.py](../../backend/runner/supervisor.py#L178)
 
 `_drain_ready()` 虽然计算了 2 秒 deadline，但 `process.stdout.readline()` 是阻塞调用。worker 未输出换行或卡在启动阶段时，循环无法返回检查 deadline，调用方的启动超时实际失效。
 
@@ -36,7 +38,7 @@
 
 ### P1-3 连续运行会覆盖当前运行的停止凭据
 
-位置：[frontend/js/views/runner.js](../frontend/js/views/runner.js#L42)、[frontend/js/views/runner.js](../frontend/js/views/runner.js#L61)
+位置：[frontend/js/views/runner.js](../../frontend/js/views/runner.js#L42)、[frontend/js/views/runner.js](../../frontend/js/views/runner.js#L61)
 
 `updateControls()` 只在 `running` 阶段禁用运行按钮，提交请求等待期间却处于 `validating`，按钮仍可点击；`run()` 本身也没有运行中或提交中的重入保护。第二次调用会立刻覆盖 `state.runRequestId` 和 `cancelToken`。即使后端拒绝第二次请求，第一轮运行仍在继续，而前端可能进入错误状态，停止按钮失效，或使用第二轮不存在的 ID 发起取消。
 
@@ -48,7 +50,7 @@
 
 ### P1-4 打开项目只切换任务 ID，没有重置任务运行状态
 
-位置：[frontend/js/main.js](../frontend/js/main.js#L266)
+位置：[frontend/js/main.js](../../frontend/js/main.js#L266)
 
 `openProject()` 直接写入 `state.activeTaskId` 并替换编辑器内容，没有走统一的任务状态重置流程。上一个任务的运行结果、运行阶段、对象动画位置和辅导等级可能仍留在界面，显示的作品与结果不匹配。`editor.setProgram()` 已清除选中积木、错误积木和撤销历史，因此这些不属于本项遗漏。另外，打开文件前没有检查 `state.dirty`，已有未保存编辑会被直接覆盖。
 
@@ -58,7 +60,7 @@
 
 ### P1-5 API 在 worker 探测失败的 `degraded` 状态仍接受运行
 
-位置：[backend/service/run.py](../backend/service/run.py#L81)
+位置：[backend/service/run.py](../../backend/service/run.py#L81)
 
 提交接口只拒绝 `fatal`。worker 探测失败会得到 `degraded`，此时后端仍接受运行请求，之后才在监督器启动失败时返回崩溃。前端另有 worker 门禁，但 API 本身没有保持同一规则。
 
@@ -68,7 +70,7 @@
 
 ### P1-6 运行中切换任务会串结果，重置后后台运行仍未停止
 
-位置：[frontend/js/main.js](../frontend/js/main.js#L123)、[frontend/js/main.js](../frontend/js/main.js#L160)、[frontend/js/views/runner.js](../frontend/js/views/runner.js#L123)、[frontend/js/views/runner.js](../frontend/js/views/runner.js#L229)
+位置：[frontend/js/main.js](../../frontend/js/main.js#L123)、[frontend/js/main.js](../../frontend/js/main.js#L160)、[frontend/js/views/runner.js](../../frontend/js/views/runner.js#L123)、[frontend/js/views/runner.js](../../frontend/js/views/runner.js#L229)
 
 任务卡片允许在运行中切换任务。`loadTask()` 将页面改成新任务并设为 `editing`，但没有取消旧运行或关闭旧 SSE；旧回调也没有核对当前任务、请求 ID 或页面版本。旧任务的输出、错误、结果和角色状态会写入新任务页面，预测对照甚至会使用新任务的预测与旧结果比较。`reset()` 虽关闭 SSE，却未调用取消接口，后台仍占用运行槽；用户立即重新运行会收到 `RUN_IN_PROGRESS`。这些问题同样可能发生在提交请求尚未返回时。
 
@@ -82,7 +84,7 @@
 
 ### P2-1 启动检查耗时不是本次检查的耗时
 
-位置：[backend/service/startup.py](../backend/service/startup.py#L20)、[backend/service/startup.py](../backend/service/startup.py#L206)
+位置：[backend/service/startup.py](../../backend/service/startup.py#L20)、[backend/service/startup.py](../../backend/service/startup.py#L206)
 
 `started_at` 使用模块导入时的 `PROCESS_START`，因此 `elapsedMs` 表示进程启动以来的时间；进程运行越久数值越大，缓存结果也可能携带旧耗时。
 
@@ -92,7 +94,7 @@
 
 ### P2-2 运行 ID 缺少长度和重复值校验
 
-位置：[backend/api/dto.py](../backend/api/dto.py#L85)、[backend/service/run.py](../backend/service/run.py#L74)
+位置：[backend/api/dto.py](../../backend/api/dto.py#L85)、[backend/service/run.py](../../backend/service/run.py#L74)
 
 `requestId` 和 `cancelToken` 是未设长度上限的字符串；运行完成后重用相同 `requestId` 会覆盖 `_runs` 旧上下文，导致已存在或重连的 SSE 客户端取到错误运行记录。大量超长 ID 也会增加内存与日志负担。
 
@@ -102,7 +104,7 @@
 
 ### P2-3 worker 的 stderr 管道没有持续读取
 
-位置：[backend/runner/supervisor.py](../backend/runner/supervisor.py#L235)、[backend/runner/worker.py](../backend/runner/worker.py#L279)
+位置：[backend/runner/supervisor.py](../../backend/runner/supervisor.py#L235)、[backend/runner/worker.py](../../backend/runner/worker.py#L279)
 
 监督器将 `stderr` 接到 PIPE，但没有 reader 消费它；worker 异常路径会输出 traceback。若错误输出填满操作系统管道缓冲区，worker 可能阻塞，监督器就会将其误判为超时或卡死。
 
@@ -112,7 +114,7 @@
 
 ### P2-4 课程更新后缓存与前端任务快照可能不一致
 
-位置：[backend/service/course.py](../backend/service/course.py#L58)、[backend/service/startup.py](../backend/service/startup.py#L167)、[frontend/js/main.js](../frontend/js/main.js#L206)
+位置：[backend/service/course.py](../../backend/service/course.py#L58)、[backend/service/startup.py](../../backend/service/startup.py#L167)、[frontend/js/main.js](../../frontend/js/main.js#L206)
 
 课程缓存只以目录路径为 key。服务运行期间更新内容后，普通课程和 tutor 请求继续读取旧对象，直到显式 refresh 或进程重启。更直接的问题是：点击“重新检查”会刷新后端课程缓存，但前端 `refreshStartup()` 仅更新启动状态，没有重新加载 `state.course` 和 `state.tasks`；此时界面目标和初始程序可能仍是旧版，后端评估标准与辅导回复却已经切换到新版。仅“不自动热更新”可以是设计选择，刷新后两端版本不一致则需要处理。
 
@@ -122,7 +124,7 @@
 
 ### P2-5 辅导回复包只校验顶层 `replies` 是数组
 
-位置：[backend/service/course.py](../backend/service/course.py#L86)、[backend/tutor/mock.py](../backend/tutor/mock.py#L19)
+位置：[backend/service/course.py](../../backend/service/course.py#L86)、backend/tutor/mock.py（`../backend/tutor/mock.py#L19`，1.5.0 已删除）
 
 回复项的 `level`、动作、字段类型和必填字段没有加载时校验。`_pick_reply()` 会对 level 执行 `int(...)`；内容包误填字符串可能让 tutor 接口抛 500，而不是回落安全默认回复。
 
@@ -132,7 +134,7 @@
 
 ### P2-6 课程初始程序没有经过完整程序结构校验
 
-位置：[backend/service/course.py](../backend/service/course.py#L190)
+位置：[backend/service/course.py](../../backend/service/course.py#L190)
 
 课程校验检查了程序格式、版本、目标和部分字段，但没有直接将每个 `initialProgram` 交给 `validate_program()` 做完整节点、字段、深度、规模和课程引用校验。结构错误可能通过启动检查，到前端编辑或首次运行才失败。
 
@@ -142,7 +144,7 @@
 
 ### P2-7 小窗口仍有横向溢出
 
-位置：[frontend/css/app.css](../frontend/css/app.css#L22)、[frontend/css/app.css](../frontend/css/app.css#L315)
+位置：[frontend/css/app.css](../../frontend/css/app.css#L22)、[frontend/css/app.css](../../frontend/css/app.css#L315)
 
 主体最小宽度为 1180px，媒体查询虽降至 980px，但工作区三列最小宽度合计仍约 1040px（另有间距和内边距），较窄窗口会出现横向滚动和操作区被挤出。
 
@@ -152,7 +154,7 @@
 
 ### P2-8 辅导错误文案直接进入 `innerHTML`
 
-位置：[frontend/js/views/tutor.js](../frontend/js/views/tutor.js#L47)
+位置：frontend/js/views/tutor.js（`../frontend/js/views/tutor.js#L47`，1.5.0 已删除）
 
 请求失败时，`error.messageForChild` 被直接插入 HTML；该值来自 API 错误对象。若错误文本含 HTML 标记，浏览器会将其解析为节点。当前审查没有证明本机后端的错误文案可被外部输入控制，因此这是已确认的不安全渲染方式及潜在 XSS 风险，不能直接等同于已复现的远程攻击漏洞。
 
@@ -162,7 +164,7 @@
 
 ### P2-9 预测和辅导请求返回后使用了已经切换的任务 ID
 
-位置：[frontend/js/main.js](../frontend/js/main.js#L171)、[frontend/js/views/tutor.js](../frontend/js/views/tutor.js#L27)
+位置：[frontend/js/main.js](../../frontend/js/main.js#L171)、frontend/js/views/tutor.js（`../frontend/js/views/tutor.js#L27`，1.5.0 已删除）
 
 `submitPrediction()` 发送时读取当前任务 ID，等待返回后再次读取 `state.activeTaskId` 写入预测。若中间切换任务，服务端记录主任务预测，前端却将变式任务标为已预测，运行时又被服务端以 `PREDICTION_REQUIRED` 拒绝。辅导请求也会在切换后把旧回复写入新任务；选择“跳过”时，`await hint()` 后的 `feedback(state.activeTaskId, "skip")` 还会把新任务错误标成跳过。
 
@@ -174,7 +176,7 @@
 
 ### P2-10 “自己试试/跳过”会被错误记录为一级提示
 
-位置：[content/demo-loop/tutor.replies.json](../content/demo-loop/tutor.replies.json#L97)、[backend/tutor/mock.py](../backend/tutor/mock.py#L66)、[backend/api/routers/tutor.py](../backend/api/routers/tutor.py#L113)
+位置：content/demo-loop/tutor.replies.json（`../content/demo-loop/tutor.replies.json#L97`，1.5.0 已删除）、backend/tutor/mock.py（`../backend/tutor/mock.py#L66`，1.5.0 已删除）、[backend/api/routers/tutor.py](../../backend/api/routers/tutor.py#L113)
 
 课程包明确把 `self_try` 和 `skip` 的回复等级设为 `0`，表示没有追加提示。但 mock 回复在生成 `answerLevel` 时无条件执行 `min(3, max(1, level))`，随后路由无条件调用 `note_hint()` 并写入 `hint_usage`。因此孩子选择先自己尝试或暂时跳过后，`highest_hint` 会被升到 1；即使之后独立完成，`record_attempt()` 也会将其判为非 `independent`，总结数据失真。
 
@@ -184,7 +186,7 @@
 
 ### P2-11 模型辅导模式读取了错误的证据字段
 
-位置：[backend/tutor/model.py](../backend/tutor/model.py#L36)、[backend/session/store.py](../backend/session/store.py#L96)、[backend/api/routers/tutor.py](../backend/api/routers/tutor.py#L37)
+位置：[backend/tutor/model.py](../../backend/tutor/model.py#L36)、[backend/session/store.py](../../backend/session/store.py#L96)、[backend/api/routers/tutor.py](../../backend/api/routers/tutor.py#L37)
 
 会话证据对象使用 `sourceType` 和 `observedFact` 字段，辅导路由也按 `sourceType` 读取；但模型请求构造器却读取 `item["type"]` 和 `item.get("fact")`。当会话已有非空证据时，模型模式会在构造请求阶段抛出 `KeyError`，路由只捕获 `ModelUnavailable`，最终向客户端返回未处理的 500。
 
@@ -196,7 +198,7 @@
 
 ### R-1 会话与运行锁是进程全局的（多人部署前阻断）
 
-位置：[backend/app.py](../backend/app.py#L30)、[backend/service/run.py](../backend/service/run.py#L55)
+位置：[backend/app.py](../../backend/app.py#L30)、[backend/service/run.py](../../backend/service/run.py#L55)
 
 单个应用实例共用一个 `SessionStore` 和一个 active run。若把服务从当前 loopback 单机演示扩展到多个浏览器/用户，学习证据会共享，且用户之间会互相阻塞运行。当前 `docs/run.md` 声明只监听回环地址，因此这是扩展部署风险，不是当前演示承诺下的缺陷。
 
@@ -204,7 +206,7 @@
 
 ### R-2 启动脚本没有依赖预检，测试环境无法复现记录
 
-位置：[run_demo.cmd](../run_demo.cmd)、[requirements.txt](../requirements.txt)、[docs/acceptance.md](acceptance.md)
+位置：[run_demo.cmd](../../run_demo.cmd)、[requirements.txt](../../requirements.txt)、[docs/acceptance.md](../acceptance.md)
 
 启动脚本只检查 Python 主次版本，不检查 FastAPI/Uvicorn 等依赖是否安装；缺依赖时会直接看到 Python traceback。本次执行 `python -m pytest tests -q` 失败，原因是当前解释器未安装 pytest（`No module named pytest`）。现有验收文档记录此前 `116 passed`，本次未能复现该数字。
 
@@ -214,9 +216,9 @@
 
 ### R-3 浏览器与整机稳定性尚未完成端到端验收
 
-现有 [docs/known_limitations.md](known_limitations.md) 和 [docs/acceptance.md](acceptance.md) 已标出未完成项。本次 `python -m compileall -q backend`、`node tests/js_editor_check.mjs` 和 `node --check` 遍历前端 JS 均通过；其中后两项只覆盖编辑器内核断言和语法，不等价于浏览器端完整回归。
+现有 [docs/known_limitations.md](../known_limitations.md) 和 [docs/acceptance.md](../acceptance.md) 已标出未完成项。本次 `python -m compileall -q backend`、`node tests/js_editor_check.mjs` 和 `node --check` 遍历前端 JS 均通过；其中后两项只覆盖编辑器内核断言和语法，不等价于浏览器端完整回归。
 
-发布前按 [docs/manual-checklist.md](manual-checklist.md) 补做浏览器全流程，并验证断网运行、取消/崩溃恢复、低分辨率布局、60 分钟连续运行和峰值内存。真实模型与 HarmonyOS 构建仍按已有验收文档作为独立未验证项处理。
+发布前按 [docs/manual-checklist.md](../manual-checklist.md) 补做浏览器全流程，并验证断网运行、取消/崩溃恢复、低分辨率布局、60 分钟连续运行和峰值内存。真实模型与 HarmonyOS 构建仍按已有验收文档作为独立未验证项处理。
 
 ## 建议修复顺序
 

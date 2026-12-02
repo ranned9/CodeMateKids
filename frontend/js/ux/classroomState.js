@@ -1,18 +1,5 @@
 /** 课堂状态派生：把启动、任务、门禁、运行、结果归属收敛为一个状态与唯一主操作。 */
 
-export const CLASSROOM_STATES = [
-  "startup-pending",
-  "environment-blocked",
-  "task-blocked",
-  "readonly",
-  "running",
-
-  "needs-fix",
-  "result-current",
-  "result-stale",
-  "ready",
-];
-
 function result(state, hint, controlId, extra = {}) {
   return {
     state,

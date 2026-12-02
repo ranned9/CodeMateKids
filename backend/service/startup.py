@@ -11,7 +11,7 @@ import time
 from typing import Any
 
 from backend.domain.blocks import BlockSchemaError, load_blocks
-from backend.infra.config import BASE_DIR, Settings
+from backend.infra.config import BASE_DIR, EXPECTED_PYTHON, Settings
 from backend.infra.errors import ApiError
 from backend.infra.logging import write_log
 from backend.service import course as course_service
@@ -211,7 +211,7 @@ def _course_check(settings: Settings) -> dict[str, Any]:
 
 
 def check_startup(settings: Settings, refresh: bool = False) -> dict[str, Any]:
-    cache_key = f"{settings.course_dir}|{settings.expected_python}|{settings.log_dir}"
+    cache_key = f"{settings.course_dir}|{EXPECTED_PYTHON}|{settings.log_dir}"
     if not refresh and cache_key in _CACHE:
         return {**_CACHE[cache_key], "cached": True}
 

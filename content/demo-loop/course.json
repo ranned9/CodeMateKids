@@ -80,10 +80,6 @@
           "executableNextStep": "运行一次，把实际步数和目标比一比"
         }
       ],
-      "demoSolution": {
-        "note": "示范解法，仅在需要时展示",
-        "times": 4
-      },
       "variantOf": null,
       "variantTaskId": "transfer-square",
       "nextTaskId": "transfer-square",

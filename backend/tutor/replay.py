@@ -9,14 +9,13 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from backend.domain.program import move_step_count, number_input_value
+from backend.domain.program import (
+    MOVE_KIND, REPEAT_KIND, TURN_KIND, move_step_count, number_input_value,
+)
 from backend.runner.runtime_api import Stage
 from backend.runner.protocol import MAX_EVENTS
 
 DEFAULT_MAX_ACTIONS = 12
-MOVE_KIND = "motion.move"
-TURN_KIND = "motion.turn"
-REPEAT_KIND = "control.repeat"
 
 def _finite_number(value: Any) -> bool:
     return type(value) is int or (type(value) is float and math.isfinite(value))

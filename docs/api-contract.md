@@ -91,9 +91,9 @@
 - `learningContext.scope` 包含 `contentVersion`、`workspaceId`，也接受 `courseId`、`taskId`。课程版本变化时复用 `COURSE_VERSION_UNSUPPORTED` 错误，提示刷新课程。
 - 运行请求在 `learningContext` 可带最近八个已呈现提示 ID 和 `workspaceSource`。
 - 运行 SSE `result.learning` 包含 `outcome`、`pattern`、`facts`、`traceQuality` 和可空的 `replay`。`replay.actions` 包含积木 ID、动作种类、动作参数、轮次及执行后的舞台状态。正方形和配置了执行条件的任务还返回 `routeMet`、`structureMet`。字段附在浏览器 SSE 结果，运行摘要和作品使用原有格式。
-- 辅导请求可带当前 `program`、`runRequestId` 和 `seenHintIds`。增强回复的 `learning` 包含 `pattern`、`runRequestId`、`anchorBlockId`、`nextAction`。定位与回放只使用属于当前工作区的程序和结果。
+- 辅导请求可带当前 `program`、`runRequestId` 和 `seenHintIds`。回复用 `controls` 给出本轮可用的后续动作：`locate_block` 带积木 ID，`replay` 带运行 ID；`hintId` 只在给出提示层级时出现。定位与回放只使用属于当前工作区的程序和结果。
 - 课程总结返回 `nextTaskId`。配置迁移题时还返回带任务标题的 `transfer`，有可引用的观察时补充 `observation`。已验证提示记为 `assisted`。任务工作区明确上报空列表时记为 `none`。缺少帮助证据时记为 `unknown`。
-- 可选模型协议仍为 v1。增强请求发送 `teachingDecision`，带动作、级别、错因、可引用事实和下一步意图。校验失败时使用本地回复。
+- 模型回复只用于生成课堂文字。解析失败、超时或措辞不合规时回退到本地回复，`fallbackReason` 记录原因，`mode` 说明实际来源。
 
 ## 9. 网页模型接入与多轮教学
 
@@ -142,7 +142,7 @@
 
 ### 9.7 多轮字段
 
-`learningContext.turnId` 标识一次提交，重复提交相同内容复用已完成结果。`replyToTurnId` 引用同工作区、同程序摘要、同运行及模型配置下当前待答的问题。返回 `learning.turnId` 与 `awaitingAnswer`，定位和回放继续使用已有 `learning` 字段。提交冲突或待答问题失效时返回 409。启动时未启用多轮策略仍可使用网页模型生成经校验的提示文案。
+`learningContext.turnId` 标识一次提交，重复提交相同内容复用已完成结果。`replyToTurnId` 引用同工作区、同程序摘要、同运行及模型配置下当前待答的问题。回复返回 `turnId`、`awaitingAnswer` 与本轮 `controls`。提交冲突或待答问题失效时返回 409。未配置网页模型时由本地课堂规则生成回复。
 
 ### 9.8 日志事件（白名单）
 
@@ -156,7 +156,7 @@
 - `GET /api/v1/students` 读取档案，`POST /api/v1/students` 用昵称创建档案。 `GET /api/v1/students/{studentId}/progress` 返回该档案的学习观察。无效档案返回 `STUDENT_NOT_FOUND`，存储不可用返回 `LEARNING_STORE_UNAVAILABLE`。
 - 带档案的课堂 JSON 请求使用 `X-CMK-Student-Id`，SSE URL 使用 `studentId`。工作台为临时练习生成标签页标识。旧请求可以省略此标识。学生档案和观察使用 `CMK_LEARNING_DB_PATH`，默认 `data/learning.sqlite3`。返回 `memorySaved=false` 表示本轮课堂可以继续，学习观察暂不可保存。
 
-[首版开发和验收文档](CodeMateKids_AI老师对话与学习记忆开发文档.md)
+[首版开发和验收文档](archive/CodeMateKids_AI老师对话与学习记忆开发文档.md)
 
 ## 11. AI 老师语音对话（0.8.0，可选能力）
 

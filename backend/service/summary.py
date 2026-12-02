@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.service.course import next_task_id
+from backend.tutor.enums import Support, TransferStatus
 
 
 def build_summary(bundle, snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -52,7 +53,7 @@ def build_summary(bundle, snapshot: dict[str, Any]) -> dict[str, Any]:
 
     to_verify: list[str] = []
     transfer = _transfer_summary(transfer_id, history[transfer_id], skipped) if transfer_id else None
-    if transfer and transfer["support"] != "none":
+    if transfer and transfer["support"] != Support.NONE:
         to_verify.append(f"下次可以试着独立完成「{titles[transfer_id]}」。")
     elif not transfer and not variant_completed:
         to_verify.append("还没在新任务里独立练习这节课的内容")
@@ -95,8 +96,8 @@ def build_summary(bundle, snapshot: dict[str, Any]) -> dict[str, Any]:
         transfer_history = history[transfer_id]
         selected_index = next((i for i, record in enumerate(transfer_history)
                                if record["requestId"] == transfer["runRequestId"]), 0)
-        if transfer["support"] == "none" and any(
-            record["support"] == "assisted" for record in transfer_history[:selected_index]
+        if transfer["support"] == Support.NONE and any(
+            record["support"] == Support.ASSISTED for record in transfer_history[:selected_index]
         ):
             previous_help = "这道题的较早一次尝试看过提示，选中的完成记录来自后来一次练习。"
             observation = f"{observation or ''}{previous_help}"
@@ -107,13 +108,20 @@ def build_summary(bundle, snapshot: dict[str, Any]) -> dict[str, Any]:
 
 def _transfer_summary(task_id: str, attempts: list[dict[str, Any]], skipped: list[str]) -> dict[str, Any]:
     successes = [record for record in reversed(attempts) if record["outcome"] == "succeeded"]
-    result = next((record for record in successes if record["support"] == "none"), None)
+    result = next((record for record in successes if record["support"] == Support.NONE), None)
     if result is None:
-        result = next((record for record in successes if record["support"] == "assisted"), None)
+        result = next((record for record in successes if record["support"] == Support.ASSISTED), None)
     if result is None and successes:
         result = successes[0]
-    status = "completed" if result else "skipped" if task_id in skipped else "in_progress" if attempts else "not_started"
+    if result:
+        status = TransferStatus.COMPLETED.value
+    elif task_id in skipped:
+        status = TransferStatus.SKIPPED.value
+    elif attempts:
+        status = TransferStatus.IN_PROGRESS.value
+    else:
+        status = TransferStatus.NOT_STARTED.value
     return {
-        "taskId": task_id, "status": status, "support": (result or {}).get("support") or "unknown",
+        "taskId": task_id, "status": status, "support": (result or {}).get("support") or Support.UNKNOWN,
         "runRequestId": result["requestId"] if result else None,
     }

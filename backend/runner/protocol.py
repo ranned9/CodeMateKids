@@ -21,14 +21,6 @@ class ProtocolError(ValueError):
     pass
 
 
-def validate_ready_frame(frame: dict[str, Any]) -> None:
-    if frame.get("type") != "ready":
-        raise ProtocolError("首帧必须是 ready")
-    python_info = frame.get("python")
-    if not isinstance(python_info, dict):
-        raise ProtocolError("ready 帧缺少 python 版本")
-
-
 def validate_run_frame(frame: dict[str, Any]) -> None:
     if frame.get("type") != "run":
         raise ProtocolError("指令类型必须是 run")
@@ -66,16 +58,3 @@ def validate_result_frame(frame: dict[str, Any], request_id: str) -> None:
             raise ProtocolError("事件类型越界")
         last_seq = seq
 
-
-def make_event_frame(seq: int, block_id: str, kind: str, timestamp_ms: int) -> dict[str, Any]:
-    return {
-        "type": "event",
-        "seq": seq,
-        "blockId": block_id,
-        "kind": kind,
-        "timestampMs": timestamp_ms,
-    }
-
-
-def make_stdout_frame(seq: int, text: str, timestamp_ms: int) -> dict[str, Any]:
-    return {"type": "stdout", "seq": seq, "text": text, "timestampMs": timestamp_ms}

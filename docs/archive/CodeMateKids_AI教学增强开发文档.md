@@ -1,9 +1,11 @@
+> **已归档的历史文档**。内容对应当时版本的设计与记录：「预测」环节已在 1.4.3 移除，辅导输出协议已在 1.5.0 收敛，因此文中提到的端点、文件与流程可能已不存在。当前行为请以[架构说明](../architecture.md)、[接口契约](../api-contract.md)与代码为准。
+
 # CodeMateKids AI 教学增强开发文档
 
 | 项目 | 内容 |
 | --- | --- |
 | 实施范围 | Windows Demo 的「循环」微课 |
-| 文档状态 | 设计及实施说明。课程 `1.3.0` 已接入教学工作台，实际接口见[接口契约](api-contract.md) |
+| 文档状态 | 设计及实施说明。课程 `1.3.0` 已接入教学工作台，实际接口见[接口契约](../api-contract.md) |
 | 基线 | `demo-loop` 课程内容版本 `1.2.1`，原生 JavaScript 工作台，FastAPI，Python 3.12 运行器 |
 | 交付顺序 | 错因判断与本地辅导 → 执行回放与修改复验 → 正方形迁移与总结 → 可选模型接入 |
 
@@ -31,7 +33,7 @@
 | 前端已有页面版本、程序修订号和结果归属检查 | 服务端的预测和辅导还缺少与具体工作区及程序的绑定 | 在现有接口上增加可选上下文，明确本轮、旧结果和缺失证据的行为 |
 | 可选模型已有请求、输出校验和回退 | 已算出的 `Decision` 没有进入模型请求，本地模板也可能覆盖策略选出的动作或等级 | 后端输出固定决策，模型和本地模板负责表达 |
 
-相关入口见[实现架构](architecture.md)、[接口契约](api-contract.md)、[运行编排](../backend/service/run.py)、[辅导入口](../backend/api/routers/tutor.py)和[循环课程](../content/demo-loop/course.json)。
+相关入口见[实现架构](../architecture.md)、[接口契约](../api-contract.md)、[运行编排](../../backend/service/run.py)、[辅导入口](../../backend/api/routers/tutor.py)和[循环课程](../../content/demo-loop/course.json)。
 
 ## 3. 课堂流程与课程配置
 
@@ -184,7 +186,7 @@
 | 3. 迁移与总结 | 加第三任务、结构与舞台评估、内容导航、二维轨迹及总结 | `schemas/course.v1.json`、`backend/service/course.py`、`backend/service/run.py`、`backend/session/store.py`、`content/demo-loop/`、`frontend/js/main.js`、`views/{course,result,summary}.js` | 正方形的两种课堂支持结果和跳过路径可演示，旧两题课程仍可通关 |
 | 4. 模型表达 | 协议可选扩展、白名单映射、固定决策输出校验与故障回退 | `backend/tutor/{model,guard,evidence}.py`、`schemas/tutor_protocol.v1.json`、`tests/test_tutor_model_evidence.py` | 默认本地模式可完整演示；假端点通过一致性测试；真实端点的连通和表达质量可单独验收 |
 
-每个阶段完成后再启用对应界面入口。交付时同步更新 [接口契约](api-contract.md)、[架构说明](architecture.md)、[演示脚本](demo-script.md)和[验收记录](acceptance.md)。第 1–3 阶段组成教学增强交付，第 4 阶段是可选增强。
+每个阶段完成后再启用对应界面入口。交付时同步更新 [接口契约](../api-contract.md)、[架构说明](../architecture.md)、[演示脚本](../demo-script.md)和[验收记录](../acceptance.md)。第 1–3 阶段组成教学增强交付，第 4 阶段是可选增强。
 
 ## 9. 测试与验收
 

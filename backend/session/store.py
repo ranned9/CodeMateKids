@@ -10,6 +10,7 @@ from typing import Any
 from backend.infra.errors import ApiError
 from backend.session.learning_store import LearningStore
 from backend.session.teaching_store import TeachingStore
+from backend.tutor.enums import Support
 
 MAX_EVIDENCE = 500
 SOURCE_TYPES = (
@@ -162,7 +163,7 @@ class SessionStore:
             "requestId": request_id,
             "outcome": outcome,
             "highestHintLevel": level,
-            "independent": outcome == "succeeded" and (support == "none" if support is not None else level == 0),
+            "independent": outcome == "succeeded" and (support == Support.NONE if support is not None else level == 0),
             "support": support,
             "contentVersion": content_version,
             "finishedAt": _now(),

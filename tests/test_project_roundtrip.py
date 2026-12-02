@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.domain.program import MAX_NODES
 from tests.helpers import drain, node, simple_program as _program, submit
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -138,9 +139,16 @@ def test_too_deep_fixture_rejected(client) -> None:
     assert response.json()["error"]["code"] == "PROGRAM_TOO_LARGE"
 
 
-def test_too_many_nodes_fixture_rejected(client) -> None:
-    text = (FIXTURES / "program_too_many.json").read_text(encoding="utf-8")
-    response = client.post("/api/v1/projects/load", json={"fileText": text})
+def test_too_many_nodes_rejected(client) -> None:
+    program = _program()
+    current = program["root"]
+    while current["next"]:
+        current = current["next"]
+    for index in range(MAX_NODES):
+        child = node(f"b-many-{index}", "motion.move", {})
+        current["next"] = child
+        current = child
+    response = client.post("/api/v1/projects/load", json={"fileText": json.dumps(program)})
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "PROGRAM_TOO_LARGE"
 

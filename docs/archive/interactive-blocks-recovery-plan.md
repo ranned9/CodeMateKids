@@ -1,3 +1,5 @@
+> **已归档的历史文档**。内容对应当时版本的设计与记录：「预测」环节已在 1.4.3 移除，辅导输出协议已在 1.5.0 收敛，因此文中提到的端点、文件与流程可能已不存在。当前行为请以[架构说明](../architecture.md)、[接口契约](../api-contract.md)与代码为准。
+
 # 积木拖放仍不可用：交互恢复与嵌套改造方案
 
 > 复核日期：2026-11-18  
@@ -24,7 +26,7 @@
 
 ### 1. 松手时必须以 pointerup 最终位置重新命中
 
-位置：[dnd.js](../frontend/js/editor/dnd.js#L208)
+位置：[dnd.js](../../frontend/js/editor/dnd.js#L208)
 
 `onUp()` 当前直接读取 `session.lastResult`。如果最后一次 `pointermove` 与 `pointerup` 坐标不一致，预览显示的位置和实际提交目标可能不同；若松手事件是最后一个到达的事件，代码也没有用松手坐标重新计算目标。
 
@@ -32,7 +34,7 @@
 
 ### 2. 清除成功放置后的未定义变量异常
 
-位置：[dnd.js](../frontend/js/editor/dnd.js#L230)
+位置：[dnd.js](../../frontend/js/editor/dnd.js#L230)
 
 `onUp()` 已经调用 `commitDrop()`，随后执行 `void definition;`；本作用域没有声明 `definition`。因此每次成功放置之后都会产生 `ReferenceError`，即使树已经更新，浏览器控制台也会报错，干扰定位并可能打断后续改动。
 
@@ -42,7 +44,7 @@
 
 ### 3. 让指针捕获路径可观测且有回退
 
-位置：[dnd.js](../frontend/js/editor/dnd.js#L118)、[dnd.js](../frontend/js/editor/dnd.js#L141)
+位置：[dnd.js](../../frontend/js/editor/dnd.js#L118)、[dnd.js](../../frontend/js/editor/dnd.js#L141)
 
 工具箱 pointerdown 会在 `begin()` 中尝试对画布调用 `setPointerCapture()`；调用失败被静默吞掉。需要在支持的目标浏览器中确认从工具箱启动的活动 pointer 能否稳定把后续 move/up 送到窗口监听器。捕获失败并不必然导致拖动失败，但目前没有诊断信息和针对该路径的浏览器测试。
 
@@ -52,7 +54,7 @@
 
 ### 4. 增加不会误触发重复提交的“点一下添加”路径
 
-位置：[toolbox.js](../frontend/js/views/toolbox.js#L128)、[canvas.js](../frontend/js/views/canvas.js#L215)
+位置：[toolbox.js](../../frontend/js/views/toolbox.js#L128)、[canvas.js](../../frontend/js/views/canvas.js#L215)
 
 当前工具箱主要靠按下并拖动；pointerdown 中调用了 `preventDefault()`。用户点了一下但没有移动时，拖动会被取消，且没有明确的鼠标备用入口。键盘 Enter 虽然可以添加，但多数用户不会知道。
 
@@ -62,7 +64,7 @@
 
 ### 5. 先把“嵌套可见可操作”验收通过，再做 Scratch 式拼接造型
 
-位置：[layout.js](../frontend/js/editor/layout.js#L42)、[render.js](../frontend/js/editor/render.js#L90)、[layout.js](../frontend/js/editor/layout.js#L300)
+位置：[layout.js](../../frontend/js/editor/layout.js#L42)、[render.js](../../frontend/js/editor/render.js#L90)、[layout.js](../../frontend/js/editor/layout.js#L300)
 
 当前代码有容器 shell 和最深层命中方案，但普通语句仍以圆角矩形绘制；只有颜色和位置变化时，不一定能让孩子直觉理解“接在下面”和“放进循环里”的区别。
 

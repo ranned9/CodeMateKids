@@ -188,14 +188,7 @@ class ModelConfigStore:
         self._expiry: threading.Timer | None = None
         self._latest_sequence = 0
         self._sequence = 0
-        self._apply_environment()
         self._restore()
-
-    def _apply_environment(self) -> None:
-        """环境变量不再提供模型通路；只有网页设置生效，缺省为演示回复。"""
-        self._source = SOURCE_DEFAULT
-        self._adapter = ADAPTER_NONE
-        self._mode = EFFECTIVE_MODE_MOCK
 
     def _restore(self) -> None:
         if self._persist_path is None:

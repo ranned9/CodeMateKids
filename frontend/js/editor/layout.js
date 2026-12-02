@@ -319,29 +319,6 @@ function layoutBlock(node, x, y, width, depth, ownerId, definitions, collector) 
   return { bottom: y + height + LAYOUT.GAP, width };
 }
 
-export function findSlotAt(slots, point, radius = 24) {
-  let best = null;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  for (const slot of slots) {
-    const centerX = slot.x + slot.w / 2;
-    const centerY = slot.y + slot.h / 2;
-    const inside =
-      point.x >= slot.x - radius &&
-      point.x <= slot.x + slot.w + radius &&
-      point.y >= slot.y - radius &&
-      point.y <= slot.y + slot.h + radius;
-    if (!inside) {
-      continue;
-    }
-    const distance = Math.hypot(point.x - centerX, point.y - centerY);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = slot;
-    }
-  }
-  return best;
-}
-
 /**
  * 最深可见命中：先取 node.rect 内的最深节点，再按区域细化。
  * @param {any} layout
@@ -372,22 +349,4 @@ export function pickNode(layout, point) {
     return 0;
   });
   return candidates[0];
-}
-
-/**
- * @deprecated 使用 pickNode()。
- */
-export function findBlockAt(blocks, point) {
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    const block = blocks[index];
-    if (
-      point.x >= block.x &&
-      point.x <= block.x + block.w &&
-      point.y >= block.y &&
-      point.y <= block.y + block.h
-    ) {
-      return block;
-    }
-  }
-  return null;
 }

@@ -70,8 +70,8 @@ def build_facts(
     teaching = task.get("teaching") or {}
     goal_kind = str(teaching.get("goalKind") or "distance")
     report = structure or {}
-    repeat_times = report.get("repeat_times", report.get("repeatTimes"))
-    steps_per_move = report.get("steps_per_move", report.get("stepsPerMove"))
+    repeat_times = report.get("repeat_times")
+    steps_per_move = report.get("steps_per_move")
     suggested = teaching.get("suggestedStepsPerMove")
     route_met = None
     if run_status == "completed" and stage is not None:
@@ -87,8 +87,8 @@ def build_facts(
         suggestedStepsPerMove=int(suggested) if isinstance(suggested, (int, float)) else None,
         goalKind=goal_kind,
         routeMet=route_met,
-        structureMet=report.get("structure_met") if "structure_met" in report else report.get("structureMet"),
-        outsideMoves=int(report.get("outside_moves") or report.get("outsideMoves") or 0),
+        structureMet=report.get("structure_met"),
+        outsideMoves=int(report.get("outside_moves") or 0),
         loopBodyHasMove=report.get("loop_body_has_move"),
     )
 

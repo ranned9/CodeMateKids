@@ -76,17 +76,6 @@ export function buildLearningContext({
   return context;
 }
 
-export function mergeContext(previous, next) {
-  const base = previous || {};
-  const merged = { ...base, ...next };
-  return {
-    taskId: next?.taskId ?? base.taskId,
-    workspaceId: next?.workspaceId ?? base.workspaceId,
-    programRevision: next?.programRevision ?? base.programRevision,
-    runRequestId: next?.runRequestId ?? base.runRequestId,
-  };
-}
-
 export function isContextCurrent(current, snapshot) {
   if (!current || !snapshot) {
     return false;

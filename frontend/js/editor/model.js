@@ -249,28 +249,6 @@ export function removalScopeIds(root, blockId) {
   return scope;
 }
 
-export function attachToNext(owner, node) {
-  node.next = owner.next;
-  owner.next = node;
-}
-
-/**
- * @deprecated 使用 insertAfterAnchor()。
- */
-export function attachToBody(owner, node) {
-  node.next = null;
-  if (!owner.body || owner.body.length === 0) {
-    owner.body = [node];
-  } else {
-    chainTail(owner.body.at(-1)).next = node;
-  }
-}
-
-export function attachToRoot(root, node) {
-  node.next = root || null;
-  return node;
-}
-
 /**
  * 表达式字段归属只由拥有者的 inputs[fieldName] 表示。
  * @param {any} owner

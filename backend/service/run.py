@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import threading
 import time
 from threading import Thread
@@ -16,6 +15,7 @@ from backend.domain.program import ProgramError, evaluate_criteria, program_root
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError, error_object
 from backend.infra.logging import write_log
+from backend.infra.patterns import IDENTIFIER_RE
 from backend.runner.supervisor import run_program
 from backend.service.course import load_course
 from backend.service.gate import evaluate_run_gate
@@ -31,7 +31,6 @@ from backend.tutor.enums import Support
 RUN_RETENTION_S = 300
 DEBUG_CONNECT_TIMEOUT_S = 10
 STREAM_KEEP_ALIVE_S = 1
-IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 OUTCOME_BY_STATUS = {
     "completed": "succeeded",
     "failed": "failed",
@@ -43,7 +42,7 @@ OUTCOME_BY_STATUS = {
 
 
 def validate_request_id(value: Any) -> str:
-    if not isinstance(value, str) or not IDENTIFIER_PATTERN.match(value):
+    if not isinstance(value, str) or not IDENTIFIER_RE.match(value):
         raise ApiError("RUN_REQUEST_INVALID")
     return value
 

@@ -58,10 +58,6 @@ export function failureText(category) {
   return FAILURE_TEXT[category] || "这次没有成功，稍后再试。";
 }
 
-export function createEmptyForm() {
-  return { baseUrl: "", model: "", apiKey: "", expectedRevision: 0 };
-}
-
 export function validateForm(form, reuseSavedKey = false) {
   const errors = [];
   const baseUrl = String(form?.baseUrl || "").trim();

@@ -85,7 +85,7 @@ def test_synthesize_cross_student_returns_404_without_detail(client, app, monkey
 def test_synthesize_overlong_text_returns_playable_false(client, app, monkeypatch) -> None:
     scope, _reply, fake = _setup(client, app, monkeypatch)
     monkeypatch.setattr(
-        app.state.classroom_conversations,
+        app.state.conversations,
         "peek",
         lambda scope_key, turn_id: {"message": "长" * 600},
     )

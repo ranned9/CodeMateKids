@@ -60,7 +60,7 @@ foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs' | S
 
 - **维护与扩展**　[当前架构和扩展入口](docs/architecture.md) · [接口契约](docs/api-contract.md) · [Python 能力矩阵](docs/matrix.md)
 - **运行与验证**　[运行与排错](docs/run.md) · [演示脚本](docs/demo-script.md) · [验收记录](docs/acceptance.md) · [手工检查表](docs/manual-checklist.md) · [已知限制](docs/known_limitations.md)
-- **计划与历史设计**　[工作台开发方案](docs/CodeMateKids_UI_UX_综合改造方案.md) · [初版项目计划](项目计划.md) · [初版开发基线](开发文档.md) · [分版本设计与任务](.codeartsdoer/specs/kids_coding_demo/)
+- **历史资料**　[归档说明与索引](docs/archive/README.md) —— 初版项目计划与开发基线、UI/UX 方案、AI 功能分版本设计、缺陷审查记录。[分版本设计任务](.codeartsdoer/specs/kids_coding_demo/) 只存在于 IDE 本地目录，不入库。
 - **鸿蒙示例**　[工程说明与构建状态](harmony/README.md)
 
 ## 范围与限制

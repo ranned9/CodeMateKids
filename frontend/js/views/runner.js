@@ -213,7 +213,6 @@ export function createRunner({
     };
     state.learningRunRequestId = requestId;
 
-    state.lastRunStatus = null;
     state.runIssue = "";
     state.errorBlockId = null;
     state.runningBlockId = null;
@@ -375,7 +374,6 @@ export function createRunner({
       release(session);
       state.runningBlockId = null;
       editor.state.runningBlockId = null;
-      state.lastRunStatus = data.status;
       state.errorBlockId = data.error?.blockId || null;
       state.runRecovery = null;
       const loopBlockId = repeatedMoveInLoop(root, data);
@@ -435,7 +433,6 @@ export function createRunner({
           return;
         }
         state.runRecovery = null;
-        state.lastRunStatus = snapshot.status;
         state.runningBlockId = null;
         editor.state.runningBlockId = null;
         release(session);

@@ -8,7 +8,6 @@ from typing import Any
 
 MAX_SCOPES = 256
 MAX_ENTRIES_PER_SCOPE = 256
-MAX_SEEN_HINTS = 8
 
 
 class TeachingStore:
@@ -24,8 +23,6 @@ class TeachingStore:
                 "runs": OrderedDict(),
                 "issuedHints": OrderedDict(),
                 "confirmedLevel": 0,
-                "seenHints": [],
-                "structure": None,
             }
             self._scopes[key] = scope
             while len(self._scopes) > self._max_scopes:
@@ -84,34 +81,6 @@ class TeachingStore:
     def confirmed_level(self, key: str) -> int:
         with self._lock:
             return self._scopes.get(key, {}).get("confirmedLevel", 0)
-
-    def get_run(self, key: str, run_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            item = self._scope(key)["runs"].get(run_id)
-            return dict(item) if item else None
-
-    def add_seen_hint(self, key: str, hint_id: str) -> bool:
-        with self._lock:
-            seen = self._scope(key)["seenHints"]
-            if hint_id in seen:
-                return False
-            seen.append(hint_id)
-            if len(seen) > MAX_SEEN_HINTS:
-                del seen[: len(seen) - MAX_SEEN_HINTS]
-            return True
-
-    def seen_hints(self, key: str) -> list[str]:
-        with self._lock:
-            return list(self._scope(key)["seenHints"])
-
-    def put_structure(self, key: str, report: dict[str, Any]) -> None:
-        with self._lock:
-            self._scope(key)["structure"] = dict(report)
-
-    def get_structure(self, key: str) -> dict[str, Any] | None:
-        with self._lock:
-            report = self._scope(key)["structure"]
-            return dict(report) if report else None
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:

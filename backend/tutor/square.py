@@ -6,12 +6,10 @@ from dataclasses import dataclass, field
 from math import isfinite
 from typing import Any
 
-from backend.domain.program import move_step_count, number_input_value as _number
+from backend.domain.program import MOVE_KIND, REPEAT_KIND, TURN_KIND, move_step_count
+from backend.domain.program import number_input_value as _number
 from backend.runner.runtime_api import turn_heading
 
-MOVE_KIND = "motion.move"
-TURN_KIND = "motion.turn"
-REPEAT_KIND = "control.repeat"
 HARMLESS_KINDS = {"look.say", "text.print", "event.start"}
 
 

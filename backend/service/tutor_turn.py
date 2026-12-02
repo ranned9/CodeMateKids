@@ -54,7 +54,7 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
         json.dumps(body.model_dump(), sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
     conversations = deps.conversations
-    cached, history = conversations.begin(scope, learning.turnId, fingerprint, learning.replyToTurnId)
+    cached, history = conversations.begin(scope, learning.turnId, fingerprint)
     if cached is not None:
         return cached
 

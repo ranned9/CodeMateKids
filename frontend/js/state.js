@@ -17,7 +17,6 @@ export const state = {
   errorBlockId: null,
   invalidBlockIds: new Set(),
   lastResult: null,
-  lastRunStatus: null,
   lastRunContext: null,
   lastResultOwnership: null,
   workspaceId: null,
@@ -34,9 +33,7 @@ export const state = {
   draftSaveFailed: false,
   lastSavedRevision: 0,
   readonly: false,
-  mode: "mock",
-  highestHint: 0,
-  savedSnapshot: null,
+  savedSnapshot: null, // 最近一次成功保存的副本：迟到的保存响应不得覆盖它
   pageVersion: 0,
   artifactTaskId: null,
   artifactSource: "task",
@@ -44,7 +41,8 @@ export const state = {
   runRecovery: null,
   readonlyReason: "",
 
-  variantAvailable: false,
+  mainCompletedHint: false,
+  modelConfigRevision: 0,
 };
 
 let listener = null;

@@ -7,13 +7,11 @@ import { resetObjectView } from "./result.js";
 export function resetDerivedState(state, dom = {}) {
   if (dom["tutor-mode-badge"]) dom["tutor-mode-badge"].hidden = true;
   state.lastResult = null;
-  state.lastRunStatus = null;
   state.lastRunContext = null;
   state.lastResultOwnership = null;
   state.runIssue = "";
   state.errorBlockId = null;
   state.runningBlockId = null;
-  state.highestHint = 0;
   state.phase = "editing";
   state.selectedBlockId = null;
   state.dirty = false;

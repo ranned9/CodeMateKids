@@ -61,18 +61,6 @@ export function numberForNewBlock(field, defaultNumber, currentNumber) {
   if (!numericFieldError(field, defaultNumber)) return defaultNumber;
   return numericFieldError(field, currentNumber) ? field.defaultValue : currentNumber;
 }
-export function slotAccepts(slot) {
-  if (slot.type === "slot") {
-    return "expression";
-  }
-  if (slot.type === "body") {
-    return "statement-body";
-  }
-  if (slot.type === "root") {
-    return "statement-next";
-  }
-  return "statement-next";
-}
 /**
  * 目标引用到端口的唯一映射。
  * @param {string} ref

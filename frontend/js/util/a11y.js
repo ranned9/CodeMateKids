@@ -46,18 +46,3 @@ export function syncMirror(mirrorEl, layoutNodes, state, selectBlock) {
     }
   }
 }
-
-export function announce(text) {
-  const region = document.getElementById("drag-live") || document.getElementById("toast");
-  if (!region) {
-    return;
-  }
-  region.hidden = false;
-  region.textContent = text;
-  if (region.id === "toast") {
-    window.clearTimeout(announce.timer);
-    announce.timer = window.setTimeout(() => {
-      region.hidden = true;
-    }, 3200);
-  }
-}

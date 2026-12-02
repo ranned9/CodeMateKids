@@ -564,7 +564,6 @@ async function boot() {
     editor.openSelectedHint = askForHint;
     const startup = await API.startup();
     state.startup = startup;
-    state.mode = startup.tutorMode;
     taskReader = createTaskReader({ state, onStart: () => tutor?.interruptSpeech?.() });
 
     runner = createRunner({

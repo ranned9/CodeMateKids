@@ -1,4 +1,4 @@
-"""ConversationStore.peek 只读查询：命中副本、只读性、TTL 过期与模式可用性。"""
+"""ConversationStore.peek 只读查询：命中副本、只读性与 TTL 过期。"""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from backend.session.conversations import ConversationStore, TTL_SECONDS
 
 
 def _seed(store: ConversationStore) -> dict:
-    cached, history = store.begin(("s1", "key-1"), "turn-1", "fp-1", None)
+    cached, history = store.begin(("s1", "key-1"), "turn-1", "fp-1")
     assert cached is None and history == []
     response = {"requestId": "r-1", "turnId": "turn-1", "message": "你好呀", "action": "hint", "awaitingAnswer": False}
     store.finish(("s1", "key-1"), "turn-1", "fp-1", "问", response, {"programDigest": "d1"})
@@ -58,16 +58,10 @@ def test_peek_expired_turn_returns_none_without_collecting() -> None:
     assert ("s1", "key-1") in store._scopes
 
 
-def test_peek_works_in_non_classroom_mode() -> None:
-    store = ConversationStore()
-    _seed(store)
-    assert store.peek(("s1", "key-1"), "turn-1") is not None
-
-
 def test_peek_does_not_touch_pending_state() -> None:
     store = ConversationStore()
     _seed(store)
-    store.begin(("s1", "key-1"), "turn-2", "fp-2", None)
+    store.begin(("s1", "key-1"), "turn-2", "fp-2")
     session = store._scopes[("s1", "key-1")]
     assert session.pending == "turn-2"
     store.peek(("s1", "key-1"), "turn-1")

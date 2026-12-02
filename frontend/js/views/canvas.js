@@ -1,7 +1,7 @@
 /** 自研 Canvas 工作区视图：布局、渲染、拖放、字段编辑、撤销与可访问性。 */
 import { computeLayout } from "../editor/layout.js";
 import { drawScene } from "../editor/render.js";
-import { STACK_START, cloneTree, findBlock, numberInputValue, programSummary, removeBlock, runnableRoots, validateTree, walkNodes, workspaceStacks } from "../editor/model.js";
+import { STACK_START, cloneTree, findBlock, numberInputValue, removeBlock, runnableRoots, validateTree, walkNodes, workspaceStacks } from "../editor/model.js";
 import { planWorkspaceDrop } from "../editor/workspace.js";
 import { DndController } from "../editor/dnd.js";
 import { emptyLayoutModel } from "../editor/targets.js";
@@ -694,7 +694,4 @@ export class EditorView {
     buttons[index].focus();
   }
 
-  summary() {
-    return programSummary(this.state.root, this.state.blocksByKind);
-  }
 }

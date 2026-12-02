@@ -20,7 +20,7 @@ def create_chat(body: TutorChatRequest, request: Request) -> dict:
     state = request.app.state
     deps = TutorTurnDeps(
         settings=state.settings,
-        conversations=state.classroom_conversations,
+        conversations=state.conversations,
         model_config=state.model_config,
         model_resolver=state.model_resolver,
         model_transport=state.model_transport,

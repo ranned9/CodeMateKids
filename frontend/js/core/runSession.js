@@ -67,8 +67,3 @@ export function release(session) {
   session.cancelOnAccept = false;
   return true;
 }
-
-export function resetForTest(session) {
-  release(session);
-  return session;
-}

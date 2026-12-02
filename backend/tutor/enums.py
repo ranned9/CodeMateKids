@@ -1,4 +1,8 @@
-"""教学增强枚举单一真源：Python 判定、JSON Schema 与前端镜像由测试强制一致。"""
+"""教学判定枚举：错因、运行结果、回放质量、帮助程度与迁移状态。
+
+只保留会参与判定或跨 API 边界的词表。派生清单由调用方按需生成，
+不为测试保留辅助函数，也不在这里复制运行时代码已经使用的字面量。
+"""
 
 from __future__ import annotations
 
@@ -15,13 +19,6 @@ class Pattern(StrEnum):
     MOVE_STEPS_MISMATCH = "move_steps_mismatch"
     GOAL_MET = "goal_met"
     UNKNOWN = "unknown"
-
-
-class NonTeachingPattern(StrEnum):
-    DEFAULT = "default"
-    PERSONAL_INFO = "personal_info"
-    ASK_ANSWER = "ask_answer"
-    OFF_TOPIC = "off_topic"
 
 
 class Outcome(StrEnum):
@@ -47,50 +44,3 @@ class TransferStatus(StrEnum):
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
     SKIPPED = "skipped"
-
-
-class NextAction(StrEnum):
-    PREDICT = "predict"
-    RUN = "run"
-    COMPARE = "compare"
-    LOCATE_BLOCK = "locate_block"
-    REPLAY = "replay"
-    EDIT_ONE = "edit_one"
-    OPEN_NEXT_TASK = "open_next_task"
-    NONE = "none"
-
-
-TEACHING_PATTERNS = tuple(item.value for item in Pattern)
-NON_TEACHING_PATTERNS = tuple(item.value for item in NonTeachingPattern)
-
-
-def all_patterns() -> tuple[str, ...]:
-    return TEACHING_PATTERNS + NON_TEACHING_PATTERNS
-
-
-def values(enum_type: type[StrEnum]) -> tuple[str, ...]:
-    return tuple(item.value for item in enum_type)
-
-
-def pattern_values() -> tuple[str, ...]:
-    return all_patterns()
-
-
-def outcome_values() -> tuple[str, ...]:
-    return values(Outcome)
-
-
-def trace_quality_values() -> tuple[str, ...]:
-    return values(TraceQuality)
-
-
-def support_values() -> tuple[str, ...]:
-    return values(Support)
-
-
-def transfer_status_values() -> tuple[str, ...]:
-    return values(TransferStatus)
-
-
-def next_action_values() -> tuple[str, ...]:
-    return values(NextAction)

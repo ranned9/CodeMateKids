@@ -1,3 +1,5 @@
+> **已归档的历史文档**。内容对应当时版本的设计与记录：「预测」环节已在 1.4.3 移除，辅导输出协议已在 1.5.0 收敛，因此文中提到的端点、文件与流程可能已不存在。当前行为请以[架构说明](../architecture.md)、[接口契约](../api-contract.md)与代码为准。
+
 # 工具箱拖放与 Scratch 式嵌套体验修改指南
 
 > **状态提示（2026-11-18）：** 本文是早期交互审查，之后代码已加入部分放置目标、容器分层绘制、pointer cancel 和事务拖放实现。最新的当前代码复核、仍待修复项和浏览器验收步骤见[积木拖放恢复方案](interactive-blocks-recovery-plan.md)。阅读当前实现状态时以新方案为准。
@@ -35,7 +37,7 @@
 
 ### 1. 循环里的积木被容器遮挡，也很难单独选中
 
-相关位置：[layout.js](../frontend/js/editor/layout.js#L90)、[render.js](../frontend/js/editor/render.js#L98)、[render.js](../frontend/js/editor/render.js#L127)、[layout.js](../frontend/js/editor/layout.js#L152)
+相关位置：[layout.js](../../frontend/js/editor/layout.js#L90)、[render.js](../../frontend/js/editor/render.js#L98)、[render.js](../../frontend/js/editor/render.js#L127)、[layout.js](../../frontend/js/editor/layout.js#L152)
 
 `layoutBlock()` 先递归记录循环体的子积木，最后才把循环父积木加入布局数组。`drawScene()` 按数组顺序绘制，父积木又用整个矩形填充背景，于是它会覆盖先画好的子积木。命中测试反向遍历同一数组时，父积木的包围框也先截获点击。结果是：即使积木已经挂进 `control.repeat.body`，也可能看不到或选不中。
 
@@ -45,7 +47,7 @@
 
 ### 2. 放置区域太窄，画布空白和块间插入没有明确行为
 
-相关位置：[dnd.js](../frontend/js/editor/dnd.js#L73)、[dnd.js](../frontend/js/editor/dnd.js#L84)、[layout.js](../frontend/js/editor/layout.js#L129)、[layout.js](../frontend/js/editor/layout.js#L152)
+相关位置：[dnd.js](../../frontend/js/editor/dnd.js#L73)、[dnd.js](../../frontend/js/editor/dnd.js#L84)、[layout.js](../../frontend/js/editor/layout.js#L129)、[layout.js](../../frontend/js/editor/layout.js#L152)
 
 拖动由自定义 `pointerdown/move/up` 实现，不是浏览器原生 HTML Drag and Drop。释放时只接受距离现有槽位 24px 内的目标；非空画布没有通用空白放置目标，语句拖进循环体也只会追加到末尾。用户看不到清晰的“插在这里/放进这里”提示时，稍微偏离目标就会被拒绝。
 
@@ -57,7 +59,7 @@
 
 ### 3. 当前课程显示了没有合法落点的值积木
 
-相关位置：[course.json](../content/demo-loop/course.json#L53)、[blocks.v1.json](../schemas/blocks.v1.json#L214)、[layout.js](../frontend/js/editor/layout.js#L59)
+相关位置：[course.json](../../content/demo-loop/course.json#L53)、[blocks.v1.json](../../schemas/blocks.v1.json#L214)、[layout.js](../../frontend/js/editor/layout.js#L59)
 
 两个任务的工具箱都允许“数字”和“算一算”，但当前任务没有 `text.print` 这类带表达式字段的语句块；主程序布局中表达式槽数量为 0。两个值积木因此无法合法投放。工具箱显示了可拖动按钮，却没有可用目标，会直接强化“积木拖不动”的感觉。
 
@@ -67,7 +69,7 @@
 
 ### 4. 表达式树目前只作为文本显示，不是真正嵌套的积木
 
-相关位置：[layout.js](../frontend/js/editor/layout.js#L59)、[render.js](../frontend/js/editor/render.js#L41)、[render.js](../frontend/js/editor/render.js#L196)
+相关位置：[layout.js](../../frontend/js/editor/layout.js#L59)、[render.js](../../frontend/js/editor/render.js#L41)、[render.js](../../frontend/js/editor/render.js#L196)
 
 表达式字段只布局一个矩形槽，`value.calc` 的左右输入递归转成文字标签，不会为表达式子节点创建独立布局、插槽或命中区域。把“算一算”放进值槽后，用户看不到算式里还能继续嵌套数字，也无法直接选中、替换左右操作数。
 
@@ -77,7 +79,7 @@
 
 ### 5. 表达式放入字段时会写入后端不接受的额外字段
 
-相关位置：[model.js](../frontend/js/editor/model.js#L203)、[program.py](../backend/domain/program.py#L18)、[program.py](../backend/domain/program.py#L142)
+相关位置：[model.js](../../frontend/js/editor/model.js#L203)、[program.py](../../backend/domain/program.py#L18)、[program.py](../../backend/domain/program.py#L142)
 
 表达式挂接时，模型把字段名写到表达式节点的 `node.fieldName`，同时也已把该节点放入拥有者的 `inputs[field]`。后端节点 schema 只允许 `blockId/kind/inputs/body/next/unknown`，所以这个多余字段会令后端以 `PROGRAM_SCHEMA_INVALID` 拒绝运行。
 
@@ -87,7 +89,7 @@
 
 ### 6. 拖放失败可能修改原程序，取消拖动也缺少完整清理
 
-相关位置：[model.js](../frontend/js/editor/model.js#L182)、[model.js](../frontend/js/editor/model.js#L203)、[dnd.js](../frontend/js/editor/dnd.js#L73)、[dnd.js](../frontend/js/editor/dnd.js#L136)
+相关位置：[model.js](../../frontend/js/editor/model.js#L182)、[model.js](../../frontend/js/editor/model.js#L203)、[dnd.js](../../frontend/js/editor/dnd.js#L73)、[dnd.js](../../frontend/js/editor/dnd.js#L136)
 
 `applyDrop()` 对移动节点先在传入的原树上执行 `detachBlock()`，之后才确认目标 owner/连接有效。后续失败时虽返回 `ok: false`，原树可能已被摘除节点。拖放控制器还没有统一处理 `pointercancel`、指针 ID 和窗口失焦，手势被系统取消时可能留下预览或监听器。
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
+from backend.tutor.enums import Support
+
 
 OBSERVATION_SIGNALS = ("confused_counts", "distinguished_counts")
 HELP_LEVELS = {
@@ -137,12 +139,12 @@ def teaching_approach(observations: list[dict]) -> str | None:
             recent_signal = details["signal"]
         if event["kind"] != "run_result" or details["status"] != "completed":
             continue
-        if details["outcome"] == "succeeded" and details["support"] == "none" and recent_signal != "confused_counts":
+        if details["outcome"] == "succeeded" and details["support"] == Support.NONE and recent_signal != "confused_counts":
             independent_tasks.add(event["taskId"])
             if len(independent_tasks) >= 2:
                 return "independent"
         elif not independent_tasks:
-            assisted |= details["support"] == "assisted"
+            assisted |= details["support"] == Support.ASSISTED
     if recent_signal == "confused_counts":
         return "check_counts"
     return "supported_practice" if assisted else None

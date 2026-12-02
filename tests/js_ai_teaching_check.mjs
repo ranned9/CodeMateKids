@@ -1,6 +1,5 @@
-/** DV-AI-01（前端侧）：展示枚举与共享夹具一致；不得出现判定集合。 */
+/** DV-AI-01（前端侧）：学习上下文、回放播放器、结果小结与对话输入的纯逻辑行为。 */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,26 +7,6 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const asUrl = (relative) => pathToFileURL(path.join(root, relative)).href;
 
-const expected = JSON.parse(readFileSync(path.join(root, "tests", "fixtures", "enums-expected.json"), "utf-8"));
-const mirror = await import(asUrl("frontend/js/ux/enums.js"));
-
-assert.deepEqual(mirror.NEXT_ACTION, expected.NEXT_ACTION);
-assert.deepEqual(Object.keys(mirror.SUPPORT_LABEL).sort(), [...expected.SUPPORT].sort());
-assert.deepEqual(mirror.TRANSFER_STATUS, expected.TRANSFER_STATUS);
-assert.equal(mirror.NEXT_ACTION.length, 8);
-
-for (const value of expected.NEXT_ACTION) {
-  assert.equal(typeof mirror.NEXT_ACTION_LABEL[value], "string", `缺少 ${value} 的文案`);
-}
-assert.equal(mirror.nextActionLabel("future_action"), mirror.NEXT_ACTION_LABEL.none, "未知值必须兜底");
-assert.equal(mirror.supportLabel("future_support"), mirror.SUPPORT_LABEL.unknown);
-assert.equal(mirror.transferStatusLabel("future_status"), "还没开始");
-
-const source = readFileSync(path.join(root, "frontend", "js", "ux", "enums.js"), "utf-8");
-assert.equal(source.includes("PATTERN"), false, "前端不得导出判定用错因集合");
-assert.equal(/function\s+classify|function\s+diagnose/.test(source), false, "前端不得包含判定函数");
-
-console.log("JS-AI-TEACHING-CHECK PASSED");
 const learning = await import(asUrl("frontend/js/ux/learningContext.js"));
 const playerModule = await import(asUrl("frontend/js/ux/replayPlayer.js"));
 
@@ -123,3 +102,5 @@ onChatKey({ ...enter, shiftKey: true });
 assert.equal(submissions, 0);
 onChatKey(enter);
 assert.equal(submissions, 1);
+
+console.log("JS-AI-TEACHING-CHECK PASSED");

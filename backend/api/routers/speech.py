@@ -108,7 +108,7 @@ async def synthesize_speech(body: SpeechSynthesizeRequest, request: Request):
     key = learning_key({"scope": body.scope.model_dump()}, bundle, task_id)
     if not key:
         raise ApiError("PROGRAM_SCHEMA_INVALID")
-    turn = request.app.state.classroom_conversations.peek((student_id, key), body.turnId)
+    turn = request.app.state.conversations.peek((student_id, key), body.turnId)
     if turn is None:
         raise ApiError("RUN_NOT_FOUND")
     text = str(turn.get("message") or "")

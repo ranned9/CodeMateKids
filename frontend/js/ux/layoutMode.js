@@ -8,8 +8,6 @@ export const BREAKPOINTS = {
   simple: { maxWidth: 1023 },
 };
 
-export const LAYOUT_MODES = ["wide", "compact3col", "editorFirst", "simple"];
-
 export function resolveLayoutMode(snapshot = {}) {
   if (snapshot.wideAndTall) {
     return "wide";

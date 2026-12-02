@@ -29,7 +29,6 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 | 配置 | 默认值 | 用途 |
 | --- | --- | --- |
 | `CMK_HOST`、`CMK_PORT` | `127.0.0.1`、`8000` | Demo 默认运行地址与端口 |
-| `CMK_EXPECTED_PYTHON` | `3.12` | 运行 Worker 的 Python 主次版本 |
 | `CMK_RUN_WALL_MS` | `3000` | 单次运行墙钟上限 |
 | `CMK_RUN_MEMORY_MB` | `128` | 运行进程内存上限 |
 | `CMK_RUN_OUTPUT_BYTES` | `16384` | 可见输出字节上限 |
@@ -43,7 +42,7 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 | `CMK_SIS_SK` | 空 | SIS 访问密钥（仅保存在后端进程内存） |
 | `CMK_SIS_TTS_VOICE` | `chinese_huaxiaorui_common` | 可选。任务和老师回复使用「华小蕊」精品音色，设为 `chinese_xiaoyan_common` 可切回普通音色「小燕」 |
 
-项目 ID、AK、SK 均配置后才启用语音。区域默认为北京四。语音停用时 Demo 正常启动，学生照常打字聊天。更改配置后重启服务即可生效。AK/SK 通过后端环境变量传入。 [语音对话开发文档](CodeMateKids_AI老师语音对话开发文档.md)
+项目 ID、AK、SK 均配置后才启用语音。区域默认为北京四。语音停用时 Demo 正常启动，学生照常打字聊天。更改配置后重启服务即可生效。AK/SK 通过后端环境变量传入。 [语音对话开发文档](archive/CodeMateKids_AI老师语音对话开发文档.md)
 
 不想每次新开终端都重设变量时，把 4 个值写进 `logs\sis.env.local`（`logs/` 已被 Git 忽略），用一键启动。模板见 `scripts\sis.env.example`，值不要加引号或空格。
 
@@ -62,7 +61,7 @@ python scripts\check_sis.py --probe
 
 ## AI 老师语音对话
 
-「AI 小老师」输入框右侧有「听写」麦克风和「语音对话」波形。点击开始录音，再点结束，也可以按住说话、松手转写。听写支持 `Alt+Shift+D`。转写结果可以先编辑再发送，使用「语音对话」发出的提问会自动尝试播报老师回复，听写和打字的回复可手动播放。 [语音对话开发文档](CodeMateKids_AI老师语音对话开发文档.md)
+「AI 小老师」输入框右侧有「听写」麦克风和「语音对话」波形。点击开始录音，再点结束，也可以按住说话、松手转写。听写支持 `Alt+Shift+D`。转写结果可以先编辑再发送，使用「语音对话」发出的提问会自动尝试播报老师回复，听写和打字的回复可手动播放。 [语音对话开发文档](archive/CodeMateKids_AI老师语音对话开发文档.md)
 
 - 使用前在启动终端配置 SIS 凭证和区域并重启。启动检查中 `tutorSpeechEnabled` 为 `true` 后，可以录音并试听回复。
 - 精品音色按每 50 字符计一次合成，普通音色按每 100 字符计一次。 [华为云合成参数与计费](https://support.huaweicloud.com/api-sis/sis_03_0111.html)

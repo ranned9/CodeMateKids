@@ -1,7 +1,5 @@
 /** 回放状态机：只消费后端 replay；不可用时不得提供分步控件。 */
 
-export const REPLAY_STATES = ["ready", "unavailable"];
-
 export function createReplayPlayer(replay = null, options = {}) {
   const actions = Array.isArray(replay?.actions) ? replay.actions : [];
   const available = Boolean(replay) && actions.length > 0;

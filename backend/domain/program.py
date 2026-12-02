@@ -29,6 +29,11 @@ ALLOWED_TARGET_KEYS = {"language", "version"}
 ALLOWED_COURSE_KEYS = {"courseId", "version", "taskId"}
 ALLOWED_METADATA_KEYS = {"createdAt", "updatedAt"}
 
+# 程序树里的积木 kind：执行回放与正方形结构判定共用的拼写，不要各写一份。
+MOVE_KIND = "motion.move"
+TURN_KIND = "motion.turn"
+REPEAT_KIND = "control.repeat"
+
 
 class ProgramError(ValueError):
     def __init__(self, code: str, message: str, block_id: str | None = None) -> None:

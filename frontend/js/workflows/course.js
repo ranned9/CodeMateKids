@@ -29,7 +29,6 @@ export function createCourseWorkflow({
       state.mainCompletedHint = false;
     }
     state.contentVersion = course.contentVersion || null;
-    state.variantAvailable = Boolean(tasks.get(main?.nextTaskId ?? main?.variantTaskId)?.enterable);
     if (target) {
       applyTask(target.taskId);
     } else {
@@ -91,7 +90,6 @@ export function createCourseWorkflow({
     try {
       const data = await API.startupRefresh();
       state.startup = data;
-      state.mode = data.tutorMode;
       if (hasPendingCourse()) {
         await reloadCourseForContent();
       }

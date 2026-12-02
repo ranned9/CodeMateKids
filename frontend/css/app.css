@@ -117,7 +117,6 @@ nav.task-tabs[data-primary="true"]:focus-visible { outline-offset: 4px; }
 .menu-item:hover:not(:disabled) { background: var(--brand-soft); }
 .icon-button { width: var(--control-h); padding: 0; display: inline-grid; place-items: center; color: var(--ink-soft); }
 
-.status-bar { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .status-chip {
   font-size: var(--font-small);
   padding: 4px 9px;
@@ -558,9 +557,6 @@ nav.task-tabs[data-primary="true"]:focus-visible { outline-offset: 4px; }
   color: #1D2B3A;
   box-shadow: 0 4px 14px rgba(80, 60, 20, 0.18);
 }
-
-.ok-text { color: #2F7A3F; }
-.warn-text { color: #9A5B00; }
 
 .code-preview { margin-top: 10px; background: #F7F1E2; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .code-preview-head { font-size: 11px; color: var(--ink-soft); margin-bottom: 4px; }

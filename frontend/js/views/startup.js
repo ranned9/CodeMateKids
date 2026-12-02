@@ -81,10 +81,3 @@ function statusLabel(status) {
     failed: "未通过",
   }[status] || status;
 }
-
-export function updateModeBadge(mode) {
-  const badge = document.getElementById("tutor-mode-badge");
-  if (badge) {
-    badge.textContent = mode === "mock" ? "演示回复" : "真实模型";
-  }
-}

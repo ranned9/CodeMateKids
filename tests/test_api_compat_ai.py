@@ -16,7 +16,6 @@ from backend.api.dto import (
     LearningContext,
     LearningScope,
     RunSubmitRequest,
-    SessionSummaryResponse,
 )
 from backend.app import create_app
 from backend.service.course import validate_course
@@ -74,26 +73,6 @@ def test_run_and_hint_accept_optional_learning_context() -> None:
         learningContext=context,
     )
     assert run.learningContext is not None
-
-
-def test_new_fields_are_not_required_and_responses_serialize_optional() -> None:
-    summary = SessionSummaryResponse(
-        concepts=[],
-        completedTasks=[],
-        independentThings=[],
-        toVerify=[],
-        nextStep="再试一次",
-        missing=[],
-        skippedTasks=[],
-        variantAvailable=True,
-        mainCompleted=False,
-        variantCompleted=False,
-        note="仅代表本次会话",
-        taskCount=2,
-        transfer=None,
-    )
-    assert summary.transfer is None
-    assert "nextTaskId" not in summary.model_dump(exclude_none=True)
 
 
 def test_old_summary_shape_unchanged(tmp_path, settings) -> None:

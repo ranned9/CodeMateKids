@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import threading
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -72,12 +71,3 @@ def tail_logs(settings: Settings, tail: int) -> list[dict[str, Any]]:
         except json.JSONDecodeError:
             continue
     return records
-
-
-def timed(settings: Settings, event: str, started_at: float, **extra: Any) -> dict[str, Any]:
-    record: dict[str, Any] = {
-        "event": event,
-        "durationMs": int((time.perf_counter() - started_at) * 1000),
-    }
-    record.update(extra)
-    return write_log(settings, record)

@@ -42,10 +42,8 @@ const state = {
   activeTaskId: "main",
   root: null,
   lastResult: { status: "completed" },
-  lastRunStatus: "completed",
   errorBlockId: "b-1",
   runningBlockId: "b-2",
-  highestHint: 3,
   phase: "result",
   selectedBlockId: "b-3",
   dirty: true,
@@ -60,10 +58,8 @@ const state = {
 
 artifact.resetDerivedState(state, dom);
 assert.equal(state.lastResult, null);
-assert.equal(state.lastRunStatus, null);
 assert.equal(state.errorBlockId, null);
 assert.equal(state.runningBlockId, null);
-assert.equal(state.highestHint, 0);
 assert.equal(state.phase, "editing");
 assert.equal(state.selectedBlockId, null);
 assert.equal(state.dirty, false);

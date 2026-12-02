@@ -1,10 +1,24 @@
-"""DV-AI-04 / DV-AI-05：九类 pattern 优先级与教学索引边界。"""
+"""DV-AI-04 / DV-AI-05：九类 pattern 优先级、教学索引边界与错因词表基线。"""
 
 from __future__ import annotations
 
-from backend.session.teaching_store import MAX_SEEN_HINTS, TeachingStore
+from backend.session.teaching_store import TeachingStore
 from backend.tutor.diagnosis import Facts, build_facts, classify
 from backend.tutor.enums import Pattern
+
+# 错因词表基线：这些值随 learning.pattern 走到前端，并被 classroom.py、
+# teaching.py 按字符串比对。改顺序或改拼写都会静默影响提示选择，所以钉在这里。
+TEACHING_PATTERN_BASELINE = (
+    "program_invalid",
+    "run_incomplete",
+    "not_run",
+    "square_loop_structure",
+    "action_outside_loop",
+    "loop_count_mismatch",
+    "move_steps_mismatch",
+    "goal_met",
+    "unknown",
+)
 
 
 def _facts(**overrides) -> Facts:
@@ -71,16 +85,23 @@ def test_teaching_store_scopes_and_limits() -> None:
     store = TeachingStore()
     key = TeachingStore.scope_key({"contentVersion": "1.2.1", "taskId": "main", "workspaceId": "ws-1"})
 
-    for index in range(MAX_SEEN_HINTS + 2):
-        store.add_seen_hint(key, f"h-{index}")
-    seen = store.seen_hints(key)
-    assert len(seen) == MAX_SEEN_HINTS
-    assert seen[-1] == f"h-{MAX_SEEN_HINTS + 1}"
-    assert store.add_seen_hint(key, seen[-1]) is False
-
     store.put_run(key, "run-1", {"pattern": "goal_met"})
-    assert store.get_run(key, "run-1")["pattern"] == "goal_met"
-    assert store.get_run("other", "run-1") is None, "作用域之间互相隔离"
-    store.put_structure(key, {"structure_met": True})
-    assert store.get_structure(key)["structure_met"] is True
-    assert store.snapshot()["scopes"] == 2
+    store.put_run(key, "run-2", {"pattern": "not_run"})
+    assert [item["pattern"] for item in store.recent_runs(key)] == ["goal_met", "not_run"]
+    assert [item["pattern"] for item in store.recent_runs(key, limit=1)] == ["not_run"]
+    assert store.recent_runs("other") == [], "作用域之间互相隔离"
+
+    store.issue_hint(key, "hint-1", {"level": 2})
+    resolved, newly_seen = store.confirm_hints(key, ["hint-1", "missing"])
+    assert [item["hintId"] for item in resolved] == ["hint-1"]
+    assert newly_seen == ["hint-1"]
+    assert store.confirmed_level(key) == 2
+    assert store.confirm_hints(key, ["hint-1"])[1] == [], "同一提示只确认一次"
+    assert store.confirm_hints("other", ["hint-1"]) == ([], [])
+
+    assert store.snapshot() == {"scopes": 1, "entries": 2}
+
+
+def test_teaching_patterns_unchanged() -> None:
+    assert [item.value for item in Pattern] == list(TEACHING_PATTERN_BASELINE)
+    assert len(Pattern) == 9, "预测环节移除后 9 条，与 design 2.3.3 文字一致"

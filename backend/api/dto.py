@@ -6,13 +6,13 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from backend.infra.patterns import CONTENT_VERSION_PATTERN, IDENTIFIER_PATTERN
+
 
 class ApiModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-IDENTIFIER_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
-CONTENT_VERSION_PATTERN = r"^[0-9]+\.[0-9]+\.[0-9]+$"
 Identifier = Annotated[str, Field(pattern=IDENTIFIER_PATTERN)]
 
 
@@ -37,62 +37,10 @@ class LearningContext(ApiModel):
     replyToTurnId: Identifier | None = None
 
 
-class StartupCheckItem(ApiModel):
-    name: str
-    status: Literal["passed", "failed", "warn"]
-    detailForChild: str
-    detailForDeveloperLogOnly: str = ""
-
-
-class PythonVersionInfo(ApiModel):
-    major: int
-    minor: int
-    patch: int
-    source: Literal["worker_probe", "unavailable"]
-
-
-class RunCapabilityInfo(ApiModel):
-    canRun: bool
-    reasonCode: str | None = None
-    reasonForChild: str = ""
-    workerReady: bool
-    blockedTaskIds: list[str] = Field(default_factory=list)
-    contentVersion: str = ""
-
-
-class StartupCheckResponse(ApiModel):
-    status: Literal["ready", "degraded", "fatal"]
-    checks: list[StartupCheckItem]
-    python: PythonVersionInfo
-    courseVersion: int
-    courseId: str = ""
-    schemaVersion: str
-    tutorMode: Literal["mock", "model"]
-    tutorSpeechEnabled: bool = False
-    elapsedMs: int
-    appVersion: str
-    cached: bool = False
-    contentVersion: str = ""
-    runCapability: RunCapabilityInfo | None = None
-
-
-class RunSnapshotResponse(ApiModel):
-    requestId: str
-    finished: bool
-    status: Literal["running", "completed", "failed", "timeout", "resource_exceeded", "cancelled", "crashed"]
-    errorCategory: str | None = None
-
-
 class FeedbackRequest(ApiModel):
     taskId: str
     kind: Literal["self_assessment", "skip", "resume"]
     note: str = Field(default="", max_length=120)
-
-
-class FeedbackResponse(ApiModel):
-    taskId: str
-    kind: str
-    skipped: bool
 
 
 class CancelRequest(ApiModel):
@@ -141,32 +89,6 @@ class TaskSpeechRequest(ApiModel):
 
 class StudentCreateRequest(ApiModel):
     displayName: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=24)]
-
-
-class TransferInfo(ApiModel):
-    taskId: str
-    title: str | None = None
-    status: str
-    support: str
-    runRequestId: str | None = None
-
-
-class SessionSummaryResponse(ApiModel):
-    concepts: list[str]
-    completedTasks: list[str]
-    independentThings: list[str]
-    toVerify: list[str]
-    nextStep: str
-    missing: list[str]
-    skippedTasks: list[str]
-    variantAvailable: bool
-    mainCompleted: bool
-    variantCompleted: bool
-    note: str
-    taskCount: int
-    transfer: TransferInfo | None = None
-    nextTaskId: str | None = None
-    observation: str | None = None
 
 
 class RunSubmitRequest(ApiModel):

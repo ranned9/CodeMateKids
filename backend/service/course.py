@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,22 +13,11 @@ from backend.domain.blocks import BlocksRegistry, load_blocks
 from backend.domain.program import ProgramError, validate_program
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError
+from backend.infra.patterns import CONTENT_VERSION_RE, IDENTIFIER_RE
+from backend.tutor.engine import TUTOR_ACTIONS
 
 SUPPORTED_COURSE_VERSION = 1
-CONTENT_VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
-COURSE_IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,64}")
 TASK_TYPES = ("main", "variant")
-TUTOR_ACTIONS = (
-    "ask_question",
-    "hint",
-    "point_to_block",
-    "show_execution",
-    "analogy",
-
-    "break_down",
-    "explain",
-    "offer_variant",
-)
 CONTENT_FILES = ("course.json", "blocks.used.json")
 
 
@@ -181,7 +169,7 @@ def validate_course(course: dict[str, Any]) -> None:
         if key not in course:
             raise _content_error("course_field", key)
 
-    if not isinstance(course["courseId"], str) or not COURSE_IDENTIFIER.fullmatch(course["courseId"]):
+    if not isinstance(course["courseId"], str) or not IDENTIFIER_RE.fullmatch(course["courseId"]):
         raise _content_error("course_id", str(course["courseId"]))
     if type(course["version"]) is not int or course["version"] != SUPPORTED_COURSE_VERSION:
         raise _content_error("course_version", str(course["version"]))
@@ -196,7 +184,7 @@ def validate_course(course: dict[str, Any]) -> None:
         raise _content_error("prerequisites", "数量不合规")
     if course["reviewStatus"] not in ("draft", "reviewed"):
         raise _content_error("reviewStatus", str(course["reviewStatus"]))
-    if not CONTENT_VERSION_PATTERN.match(str(course["contentVersion"])):
+    if not CONTENT_VERSION_RE.match(str(course["contentVersion"])):
         raise _content_error("contentVersion", str(course["contentVersion"]))
 
     tasks = course["tasks"]
@@ -269,7 +257,7 @@ def _validate_task(task: dict[str, Any]) -> None:
     for key in required:
         if key not in task:
             raise _content_error("task_field", f"task={task.get('taskId')} field={key}")
-    if not isinstance(task["taskId"], str) or not COURSE_IDENTIFIER.fullmatch(task["taskId"]):
+    if not isinstance(task["taskId"], str) or not IDENTIFIER_RE.fullmatch(task["taskId"]):
         raise _content_error("task_id", str(task["taskId"]))
     if task["type"] not in TASK_TYPES:
         raise _content_error("task_type", str(task["type"]))
@@ -301,8 +289,7 @@ def _validate_task(task: dict[str, Any]) -> None:
         raise _content_error("teaching", f"task={task['taskId']}")
     feedback = teaching.get("feedback", {})
     if (
-        teaching.get("stageView", "track") not in ("track", "path")
-        or type(teaching.get("useHintLadder", False)) is not bool
+        type(teaching.get("useHintLadder", False)) is not bool
         or any(key in teaching and not _short_text(teaching[key], 24) for key in ("badge", "goalLabel"))
         or not isinstance(feedback, dict)
         or any(key not in ("success", "retry", "structureMissed") or not _short_text(value)
