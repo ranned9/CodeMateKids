@@ -269,7 +269,7 @@ def _teaching_reply(message: str, context: dict) -> Reply:
 
     memory = context["memory"]
     direct = bool(re.search(r"直接讲|讲一下|解释|没懂|不懂", message))
-    if memory == "check_counts" and pattern in ("not_run", "prediction_mismatch", "unknown"):
+    if memory == "check_counts" and pattern in ("not_run", "unknown"):
         if direct:
             return Reply("每执行一次「向前走」，海龟就走一步。数一数循环里会执行几次前进。", "explain")
         return _ask("每次前进走一步。点运行看看海龟实际会走几步。")

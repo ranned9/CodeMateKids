@@ -8,9 +8,6 @@ export const PANEL_IDS = [
   "resultDetails",
   "result",
   "tutor",
-  "tutorMore",
-  "tutorInput",
-  "tutorEvidence",
   "systemInfo",
 ];
 

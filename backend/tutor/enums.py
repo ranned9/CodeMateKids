@@ -13,7 +13,6 @@ class Pattern(StrEnum):
     ACTION_OUTSIDE_LOOP = "action_outside_loop"
     LOOP_COUNT_MISMATCH = "loop_count_mismatch"
     MOVE_STEPS_MISMATCH = "move_steps_mismatch"
-    PREDICTION_MISMATCH = "prediction_mismatch"
     GOAL_MET = "goal_met"
     UNKNOWN = "unknown"
 
@@ -35,12 +34,6 @@ class TraceQuality(StrEnum):
     VERIFIED = "verified"
     UNAVAILABLE = "unavailable"
     INCONSISTENT = "inconsistent"
-
-
-class PredictionMatch(StrEnum):
-    EXACT = "exact"
-    CARRIED = "carried"
-    NONE = "none"
 
 
 class Support(StrEnum):
@@ -89,10 +82,6 @@ def outcome_values() -> tuple[str, ...]:
 
 def trace_quality_values() -> tuple[str, ...]:
     return values(TraceQuality)
-
-
-def prediction_match_values() -> tuple[str, ...]:
-    return values(PredictionMatch)
 
 
 def support_values() -> tuple[str, ...]:

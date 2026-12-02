@@ -130,8 +130,6 @@ export const API = {
   startupRefresh: () => getJson("/api/v1/startup/check?refresh=true"),
   schema: () => getJson("/api/v1/blocks/schema"),
   course: (courseId) => getJson(courseId ? `/api/v1/course/${encodeURIComponent(courseId)}` : "/api/v1/course"),
-  prediction: (taskId, value, learningContext) =>
-    postJson("/api/v1/session/prediction", { taskId, value, learningContext }, classroomStudent),
   feedback: (taskId, kind, note = "") =>
     postJson("/api/v1/session/feedback", { taskId, kind, note }, classroomStudent),
   summary: () => getJson("/api/v1/session/summary", classroomStudent),
@@ -141,7 +139,6 @@ export const API = {
     postJson(`/api/v1/runs/${requestId}/cancel`, { cancelToken }, studentId),
   stepRun: (requestId, cancelToken, seq, studentId = classroomStudent) =>
     postJson(`/api/v1/runs/${requestId}/step`, { cancelToken, seq }, studentId),
-  hint: (payload) => postJson("/api/v1/tutor/hints", payload, classroomStudent),
   chat: (payload, studentId = classroomStudent) => postJson("/api/v1/tutor/chat", payload, studentId),
   speechRecognize: (audioBase64, signal = null, studentId = classroomStudent) =>
     postSpeech("/api/v1/speech/recognize", { audioBase64 }, studentId, signal),

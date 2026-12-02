@@ -649,20 +649,8 @@ nav.task-tabs[data-primary="true"]:focus-visible { outline-offset: 4px; }
 .tutor-quick:has(~ .tutor-composer button:disabled) .quick-chip { opacity: 0.55; cursor: progress; }
 .quick-chip { min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: var(--font-small); font-weight: 600; }
 .quick-chip:hover { background: #CBE1E7; }
-#tutor-ask-toggle { font-size: var(--font-body); padding-inline: var(--space-2); color: var(--brand); }
-#tutor-ask-toggle[aria-expanded="true"] { background: var(--brand-soft); }
 .mode-badge { font-size: var(--font-caption); padding: 2px 8px; border-radius: 999px; background: #fff3d6; color: #8a5a00; border: 1px solid #f0dcaa; }
 .tutor-body { min-height: 0; overflow-wrap: anywhere; }
-.tutor-message { background: #FFFDF7; border: 1px solid #E9DDC3; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.6; }
-.tutor-message p { margin: 0; }
-.tutor-message .tutor-action { font-size: 11px; color: var(--ink-soft); display: block; margin-bottom: 4px; }
-.tutor-message .tutor-next { margin-top: 8px; font-weight: 600; color: var(--brand); }
-.tutor-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.tutor-actions button { font-size: 12px; padding: 6px 9px; }
-.tutor-ask { margin-top: 10px; display: grid; gap: 6px; }
-.tutor-ask label { font-size: 12px; color: var(--ink-soft); }
-.tutor-ask textarea { resize: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; }
-.tutor-detail { margin-top: 8px; font-size: 11px; color: var(--ink-soft); line-height: 1.5; }
 .tutor-chat { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: var(--space-2); }
 .tutor-chat[hidden] { display: none; }
 /* Keep the composer in place as messages accumulate. */
@@ -826,7 +814,7 @@ dialog::backdrop { background: rgba(29, 43, 58, 0.45); }
   font-size: 12px;
 }
 
-.panel[hidden], .tutor-ask[hidden], .tutor-detail[hidden], .tutor-actions[hidden], .code-preview[hidden] { display: none; }
+.panel[hidden], .code-preview[hidden] { display: none; }
 
 @media (min-width: 1366px) and (min-height: 760px) {
   .workspace {

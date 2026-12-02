@@ -17,8 +17,6 @@ def _facts(**overrides) -> Facts:
         repeatTimes=2,
         stepsPerMove=2,
         suggestedStepsPerMove=2,
-        predictionMatch="exact",
-        predictionValue=2,
         routeMet=False,
     )
     for key, value in overrides.items():
@@ -40,13 +38,8 @@ def test_t03_move_steps_mismatch() -> None:
     assert classify(facts) == Pattern.MOVE_STEPS_MISMATCH.value
 
 
-def test_prediction_conflict_never_used_for_diagnosis() -> None:
-    facts = _facts(actualSteps=6, moves=3, repeatTimes=3, routeMet=True, predictionMatch="exact", predictionValue=6)
-    assert classify(facts) == Pattern.GOAL_MET.value
-
-
 def test_goal_met_without_conflict() -> None:
-    facts = _facts(actualSteps=6, moves=3, repeatTimes=3, routeMet=True, predictionMatch="exact", predictionValue=3)
+    facts = _facts(actualSteps=6, moves=3, repeatTimes=3, routeMet=True)
     assert classify(facts) == Pattern.GOAL_MET.value
 
 
@@ -66,11 +59,6 @@ def test_unknown_when_evidence_is_ambiguous() -> None:
     assert classify(facts) == Pattern.UNKNOWN.value
 
 
-def test_carried_prediction_never_used_for_diagnosis() -> None:
-    facts = _facts(actualSteps=6, moves=3, repeatTimes=3, routeMet=True, predictionMatch="carried", predictionValue=9)
-    assert classify(facts) == Pattern.GOAL_MET.value
-
-
 def test_build_facts_keeps_unknown_as_null() -> None:
     task = {"successCriteria": [{"check": {"object": "stage", "field": "steps", "op": "eq", "value": 4}}]}
     facts = build_facts(run_status=None, program_valid=True, objects=None, task=task)
@@ -82,9 +70,6 @@ def test_build_facts_keeps_unknown_as_null() -> None:
 def test_teaching_store_scopes_and_limits() -> None:
     store = TeachingStore()
     key = TeachingStore.scope_key({"contentVersion": "1.2.1", "taskId": "main", "workspaceId": "ws-1"})
-    store.put_prediction(key, "pred-1", 4)
-    assert store.get_prediction(key, "pred-1")["value"] == 4
-    assert store.get_prediction("other", "pred-1") is None
 
     for index in range(MAX_SEEN_HINTS + 2):
         store.add_seen_hint(key, f"h-{index}")
@@ -95,6 +80,7 @@ def test_teaching_store_scopes_and_limits() -> None:
 
     store.put_run(key, "run-1", {"pattern": "goal_met"})
     assert store.get_run(key, "run-1")["pattern"] == "goal_met"
+    assert store.get_run("other", "run-1") is None, "作用域之间互相隔离"
     store.put_structure(key, {"structure_met": True})
     assert store.get_structure(key)["structure_met"] is True
     assert store.snapshot()["scopes"] == 2

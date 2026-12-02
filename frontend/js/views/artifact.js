@@ -40,12 +40,6 @@ export function resetDerivedState(state, dom = {}) {
   if (dom["result-detail-content"]) {
     clearNode(dom["result-detail-content"]);
   }
-  if (dom["tutor-message"]) {
-    clearNode(dom["tutor-message"]);
-    appendParagraph(dom["tutor-message"], "需要帮忙时，可以请小老师给一点提示。", "muted");
-    dom["tutor-input"].value = "";
-    clearNode(dom["tutor-detail"]);
-  }
 }
 
 export function applyArtifact({
@@ -63,7 +57,6 @@ export function applyArtifact({
 
   resetDerivedState(state, dom);
   state.workspaceId = createWorkspaceId(source);
-  state.predictionIds = new Map();
   state.seenHintIds = [];
   state.learningRunRequestId = null;
   state.artifactSource = source;

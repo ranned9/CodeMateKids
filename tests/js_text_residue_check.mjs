@@ -12,13 +12,7 @@ const INTERNAL = [/prediction_mismatch/g, /predictionQuestion/g, /predictionMatc
 const PREDICTION_FILES = [
   "frontend/index.html",
   "content/demo-loop/course.json",
-  "content/demo-loop/tutor.replies.json",
-  "backend/tutor/mock.py",
   "backend/tutor/classroom.py",
-];
-const EXAMPLE_FILES = [
-  ...PREDICTION_FILES,
-  "frontend/js/views/tutor.js",
 ];
 
 function listFiles(directory, extensions) {
@@ -54,7 +48,7 @@ function scan(files, keywords, label) {
 }
 
 scan(PREDICTION_FILES.map((file) => path.join(root, file)), PREDICTION_KEYWORDS, "预测类可见文案");
-scan(EXAMPLE_FILES.map((file) => path.join(root, file)), EXAMPLE_KEYWORDS, "示例类可见文案");
+scan(PREDICTION_FILES.map((file) => path.join(root, file)), EXAMPLE_KEYWORDS, "示例类可见文案");
 
 const walkFiles = [
   path.join(root, "README.md"),

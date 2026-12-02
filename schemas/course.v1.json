@@ -166,7 +166,6 @@
         "type": {"enum": ["main", "variant"]},
         "title": {"type": "string"},
         "objective": {"type": "string"},
-        "predictionQuestion": {"type": "string"},
         "durationHint": {"type": "string"},
         "initialProgram": {"type": "object"},
         "expectedBehavior": {"type": "string"},

@@ -21,7 +21,6 @@ def _settings_for(tmp_path: Path, name: str):
         {
             "CMK_COURSE_DIR": str(target),
             "CMK_LOG_DIR": str(tmp_path / "logs"),
-            "CMK_TUTOR_MODE": "mock",
         }
     ), target
 

@@ -34,7 +34,7 @@ SPEECH_CALL_TIMEOUT_SECONDS = 11.5
 
 def _require_speech(request: Request):
     service = request.app.state.speech
-    if not request.app.state.settings.tutor_chat_enabled or not service or not service.available:
+    if not service or not service.available:
         raise ApiError("SPEECH_UNAVAILABLE", message="语音小助手还没准备好，可以先打字提问。")
     return service
 

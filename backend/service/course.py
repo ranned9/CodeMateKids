@@ -14,7 +14,6 @@ from backend.domain.blocks import BlocksRegistry, load_blocks
 from backend.domain.program import ProgramError, validate_program
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError
-from backend.service.content_validation import validate_reply_entries
 
 SUPPORTED_COURSE_VERSION = 1
 CONTENT_VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
@@ -31,7 +30,7 @@ TUTOR_ACTIONS = (
     "explain",
     "offer_variant",
 )
-CONTENT_FILES = ("course.json", "blocks.used.json", "tutor.replies.json")
+CONTENT_FILES = ("course.json", "blocks.used.json")
 
 
 @dataclass
@@ -39,11 +38,9 @@ class CourseBundle:
     course: dict[str, Any]
     tasks: dict[str, dict[str, Any]]
     blocked: dict[str, str]
-    replies: list[dict[str, Any]]
     registry: BlocksRegistry
     content_version: str
     content_fingerprint: str
-    reply_diagnostics: list[dict[str, Any]]
 
     def task_order(self) -> list[str]:
         return [str(task["taskId"]) for task in self.course["tasks"]]
@@ -110,7 +107,6 @@ def load_course(settings: Settings, refresh: bool = False) -> CourseBundle:
     validate_course(course)
     registry = load_blocks()
     used = _read_json(root / "blocks.used.json")
-    reply_payload = _read_json(root / "tutor.replies.json")
 
     used_kinds = used.get("kinds", [])
     if not isinstance(used_kinds, list):
@@ -143,21 +139,13 @@ def load_course(settings: Settings, refresh: bool = False) -> CourseBundle:
                 continue
             raise _content_error(exc.code, f"task={task_id} block={exc.block_id or '-'}") from exc
 
-    task_ids = set(tasks)
-    raw_replies = reply_payload.get("replies", [])
-    report = validate_reply_entries(raw_replies, task_ids)
-    if not isinstance(raw_replies, list):
-        raise _content_error("replies", "不是数组")
-
     bundle = CourseBundle(
         course=course,
         tasks=tasks,
         blocked=blocked,
-        replies=report.valid,
         registry=registry,
         content_version=str(course["contentVersion"]),
         content_fingerprint=fingerprint,
-        reply_diagnostics=report.diagnostics,
     )
     _CACHE[key] = (fingerprint, bundle)
     return bundle
@@ -410,7 +398,6 @@ def course_payload(settings: Settings, course_id: str | None = None, bundle: Cou
                 "type": task["type"],
                 "title": task["title"],
                 "objective": task["objective"],
-                "predictionQuestion": task.get("predictionQuestion", ""),
                 "durationHint": task.get("durationHint", ""),
                 "enterable": not blocked_reason,
                 "blockedReason": blocked_reason,
@@ -445,7 +432,6 @@ def course_payload(settings: Settings, course_id: str | None = None, bundle: Cou
         "entryTaskId": bundle.entry_task_id,
         "otherThemes": course.get("otherThemes", []),
         "schemaVersion": bundle.registry.schema_version,
-        "agentMode": settings.tutor_mode,
         "contentVersion": bundle.content_version,
     }
 
@@ -456,7 +442,3 @@ def find_task(settings: Settings, task_id: str, bundle: CourseBundle | None = No
     if task is None:
         raise ApiError("PROGRAM_SCHEMA_INVALID")
     return task
-
-
-def find_hint_levels(settings: Settings, task_id: str, bundle: CourseBundle | None = None) -> list[dict[str, Any]]:
-    return list(find_task(settings, task_id, bundle).get("hintLadder", []))

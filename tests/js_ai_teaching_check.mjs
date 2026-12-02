@@ -52,7 +52,6 @@ assert.equal(learning.addSeenHint(seen, "bad hint id").added, false);
 const payload = learning.buildLearningContext({
   scope,
   program: { format: "codematekids.program" },
-  predictionId: "pred-1",
   seenHintIds: seen,
   workspaceSource: "task",
   runRequestId: "run-1",

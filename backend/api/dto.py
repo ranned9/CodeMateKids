@@ -30,7 +30,6 @@ class LearningContext(ApiModel):
 
     scope: LearningScope | None = None
     program: dict[str, Any] | None = None
-    predictionId: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
     seenHintIds: list[Identifier] | None = Field(default=None, max_length=8)
     workspaceSource: Literal["task", "project"] | None = None
     runRequestId: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
@@ -69,7 +68,6 @@ class StartupCheckResponse(ApiModel):
     courseId: str = ""
     schemaVersion: str
     tutorMode: Literal["mock", "model"]
-    tutorChatEnabled: bool = True
     tutorSpeechEnabled: bool = False
     elapsedMs: int
     appVersion: str
@@ -83,20 +81,6 @@ class RunSnapshotResponse(ApiModel):
     finished: bool
     status: Literal["running", "completed", "failed", "timeout", "resource_exceeded", "cancelled", "crashed"]
     errorCategory: str | None = None
-
-
-class PredictionRequest(ApiModel):
-    taskId: str
-    value: int = Field(ge=0, le=1000)
-    learningContext: LearningContext | None = None
-
-
-class PredictionResponse(ApiModel):
-    taskId: str
-    value: int
-    runUnlocked: bool = True
-    attempts: int
-    predictionId: str | None = None
 
 
 class FeedbackRequest(ApiModel):
@@ -128,16 +112,6 @@ class LoadProjectRequest(ApiModel):
     fileText: str = Field(max_length=4_200_000)
 
 
-class TutorHintRequest(ApiModel):
-    taskId: str
-    learnerChoice: Literal["hint", "more_hint", "example", "self_try", "skip", "none"] = "hint"
-    message: str = Field(default="", max_length=300)
-    programSummary: str = Field(default="", max_length=200)
-    programValid: bool = True
-    lastRunStatus: str | None = Field(default=None, max_length=40)
-    learningContext: LearningContext | None = None
-
-
 class ChatLearningContext(LearningContext):
     scope: LearningScope
     turnId: Identifier
@@ -167,29 +141,6 @@ class TaskSpeechRequest(ApiModel):
 
 class StudentCreateRequest(ApiModel):
     displayName: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=24)]
-
-
-class TutorLearning(ApiModel):
-    pattern: str | None = None
-    runRequestId: str | None = None
-    anchorBlockId: str | None = None
-    nextAction: str | None = None
-    turnId: Identifier | None = None
-    awaitingAnswer: bool | None = None
-
-
-class TutorHintResponse(ApiModel):
-    requestId: str | None = None
-    action: str
-    message: str
-    nextStep: str
-    evidenceUsed: list[str]
-    uncertainty: str
-    answerLevel: int
-    mode: Literal["mock", "model"]
-    showAsDemo: bool
-    fallbackReason: str | None = None
-    learning: TutorLearning | None = None
 
 
 class TransferInfo(ApiModel):

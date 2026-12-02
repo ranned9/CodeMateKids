@@ -15,7 +15,6 @@ def _make_app(tmp_path):
             "CMK_LOG_DIR": str(tmp_path / "logs"),
             "CMK_COURSE_DIR": str(ROOT / "content" / "demo-loop"),
             "CMK_RUN_WALL_MS": "150",
-            "CMK_TUTOR_MODE": "mock",
         }
     )
     return app_factory(settings)
@@ -28,7 +27,6 @@ def app_factory(settings):
 def test_snapshot_running_then_finished(tmp_path) -> None:
     app = _make_app(tmp_path)
     with TestClient(app) as client:
-        client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
         accepted = submit(client, slow_program(), "run-snap-1")
         assert accepted.status_code == 200
         running = client.get("/api/v1/runs/run-snap-1").json()["data"]

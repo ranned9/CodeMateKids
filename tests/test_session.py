@@ -6,7 +6,7 @@ import json
 
 from backend.app import create_app
 from backend.infra.config import load_settings
-from tests.helpers import simple_program
+from tests.helpers import session_summary, simple_program
 
 
 def _submit(client, program: dict, request_id: str) -> dict:
@@ -58,7 +58,6 @@ def test_summary_empty_shape(client) -> None:
 
 
 def test_two_runs_keep_request_ids_separate(client, app) -> None:
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     program = simple_program()
     first = _submit(client, program, "run-session-1")
     result_one = _drain(client, first["requestId"])
@@ -79,7 +78,7 @@ def test_two_runs_keep_request_ids_separate(client, app) -> None:
 def test_cancelled_attempt_is_not_success(app) -> None:
     store = app.state.session
     store.record_attempt("main", "run-cancelled", "cancelled")
-    data = store.summary(app.state.settings)
+    data = session_summary(app)
     assert data["completedTasks"] == []
     assert data["mainCompleted"] is False
 
@@ -90,13 +89,12 @@ def test_timeout_run_only_records_unfinished_fact(tmp_path) -> None:
         "CMK_COURSE_DIR": str((tmp_path / "missing").resolve()),
         "CMK_RUN_WALL_MS": "200",
     }
-    base = load_settings({"CMK_LOG_DIR": str(tmp_path / "logs"), "CMK_TUTOR_MODE": "mock"})
+    base = load_settings({"CMK_LOG_DIR": str(tmp_path / "logs")})
     settings = load_settings({**env, "CMK_COURSE_DIR": str(base.course_dir)})
     app = create_app(settings)
     from fastapi.testclient import TestClient
 
     with TestClient(app) as client:
-        client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
         program = simple_program()
         inner = {"blockId": "b-move", "kind": "motion.move", "inputs": {"steps": 1}, "body": [], "next": None}
         current = inner
@@ -128,12 +126,12 @@ def test_timeout_run_only_records_unfinished_fact(tmp_path) -> None:
 def test_independent_completion_flag(app) -> None:
     store = app.state.session
     store.record_attempt("main", "run-independent", "succeeded", highest_hint_level=0)
-    data = store.summary(app.state.settings)
+    data = session_summary(app)
     assert data["completedTasks"]
     assert data["independentThings"] == data["completedTasks"]
 
     store.record_attempt("transfer-square", "run-square-with-hint", "succeeded", highest_hint_level=2)
-    data_after = store.summary(app.state.settings)
+    data_after = session_summary(app)
     assert "让角色走四步" in data_after["independentThings"]
     assert "让海龟画正方形" not in data_after["independentThings"]
 

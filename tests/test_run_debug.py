@@ -21,7 +21,6 @@ def test_debug_run_pauses_and_steps_through_loop(client, app):
     request_id = "run-debug"
     token = "debug-token"
     url = f"/api/v1/runs/{request_id}"
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     response = client.post("/api/v1/runs", json={
         "requestId": request_id, "cancelToken": token, "target": payload["target"],
         "courseRef": payload["courseRef"], "taskId": "main", "program": payload,
@@ -84,7 +83,6 @@ def test_debug_disconnect_frees_slot_before_finishing_logs(client, app, monkeypa
         original_log(context, started)
 
     monkeypatch.setattr(manager, "_log_finished_safely", delayed_log)
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     assert submit(client, simple_program(), "run-disconnected", debug=True).status_code == 200
 
     async def disconnect_after_pause():
@@ -126,7 +124,6 @@ def test_debug_disconnect_frees_slot_before_finishing_logs(client, app, monkeypa
 
 def test_debug_cancelled_if_page_leaves_before_stream_connects(client, app, monkeypatch):
     monkeypatch.setattr(run_mod, "DEBUG_CONNECT_TIMEOUT_S", 0.05)
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     assert submit(client, simple_program(), "run-no-stream", debug=True).status_code == 200
     context = app.state.runs._runs["run-no-stream"]
     assert context.cancel_event.wait(timeout=5)

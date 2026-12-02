@@ -183,35 +183,13 @@ def _course_check(settings: Settings) -> dict[str, Any]:
         }
 
     blocked = sorted(bundle.blocked)
-    diagnostics = bundle.reply_diagnostics
-    if not bundle.replies and diagnostics:
-        return {
-            "check": {
-                "name": "course",
-                "status": "failed",
-                "detailForChild": "这节课的回复内容暂时不完整。",
-                "detailForDeveloperLogOnly": (
-                    "全部回复条目无效: "
-                    + _diagnostic_text(diagnostics)
-                ),
-            },
-            "course_version": int(bundle.course["version"]),
-            "course_id": bundle.course["courseId"],
-            "content_version": bundle.content_version,
-            "blocked_task_ids": blocked,
-        }
-    if blocked or diagnostics:
-        parts = []
-        if blocked:
-            parts.append(f"blocked={blocked}")
-        if diagnostics:
-            parts.append(_diagnostic_text(diagnostics))
+    if blocked:
         return {
             "check": {
                 "name": "course",
                 "status": "warn",
-                "detailForChild": "部分任务或回复内容暂时受限。",
-                "detailForDeveloperLogOnly": "; ".join(parts),
+                "detailForChild": "部分任务暂时受限。",
+                "detailForDeveloperLogOnly": f"blocked={blocked}",
             },
             "course_version": int(bundle.course["version"]),
             "course_id": bundle.course["courseId"],
@@ -230,13 +208,6 @@ def _course_check(settings: Settings) -> dict[str, Any]:
         "content_version": bundle.content_version,
         "blocked_task_ids": [],
     }
-
-
-def _diagnostic_text(diagnostics: list[dict[str, Any]]) -> str:
-    return ",".join(
-        f"index={item.get('index')} field={item.get('field')} reason={item.get('reason')}"
-        for item in diagnostics[:3]
-    )
 
 
 def check_startup(settings: Settings, refresh: bool = False) -> dict[str, Any]:
@@ -288,7 +259,6 @@ def check_startup(settings: Settings, refresh: bool = False) -> dict[str, Any]:
         "courseVersion": course_info["course_version"],
         "courseId": course_info["course_id"],
         "schemaVersion": schema_version,
-        "tutorMode": settings.tutor_mode,
         "elapsedMs": elapsed_ms,
         "appVersion": settings.app_version,
         "cached": False,

@@ -441,7 +441,6 @@ window.localStorage = memoryStorage();
 globalThis.sessionStorage = memoryStorage();
 const student = "student-11111111111111111111111111111111";
 API.students = async () => ({ students: [{ studentId: student, displayName: "小林" }] });
-startup = { ...startup, tutorChatEnabled: true };
 state.activeTaskId = "main";
 await import("../frontend/js/main.js?classroom-drafts");
 await setImmediate();

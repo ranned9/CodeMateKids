@@ -10,8 +10,6 @@ from backend.api.dto import (
     ModelConfigActivateRequest,
     ModelConfigDisableRequest,
     ModelConfigTestRequest,
-    PredictionRequest,
-    TutorHintRequest,
 )
 
 
@@ -52,6 +50,3 @@ def test_learning_context_turn_fields_are_optional() -> None:
         LearningContext(turnId="bad turn id")
 
 
-def test_old_requests_unchanged() -> None:
-    assert PredictionRequest(taskId="main", value=2).learningContext is None
-    assert TutorHintRequest(taskId="main").learningContext is None

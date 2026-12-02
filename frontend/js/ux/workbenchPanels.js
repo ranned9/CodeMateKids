@@ -4,7 +4,7 @@ import { createPanelController } from "./panels.js";
 
 const FEEDBACK_PANELS = ["result", "tutor"];
 const ESCAPE_ORDER = [
-  "systemInfo", "codePreview", "tutorMore", "tutorInput", "tutorEvidence", "startupDetails",
+  "systemInfo", "codePreview", "startupDetails",
 ];
 
 /** 连接面板状态、响应式布局和键盘焦点。 */

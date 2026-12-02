@@ -12,7 +12,7 @@ export function captureContext(state, taskId) {
   };
 }
 
-export function captureLearningContext(state, taskId, predictionId = null) {
+export function captureLearningContext(state, taskId) {
   return {
     taskId: taskId ?? state.activeTaskId,
     pageVersion: state.pageVersion || 0,
@@ -21,7 +21,6 @@ export function captureLearningContext(state, taskId, predictionId = null) {
     contentVersion: state.contentVersion || null,
     programRevision: state.programRevision || 0,
     modelConfigRevision: state.modelConfigRevision || 0,
-    predictionId: predictionId ?? null,
     runRequestId: state.learningRunRequestId ?? state.lastRunContext?.requestId ?? null,
   };
 }

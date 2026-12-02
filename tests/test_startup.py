@@ -42,7 +42,6 @@ def test_startup_ready_uses_worker_probe(settings) -> None:
     assert data["python"]["source"] == "worker_probe"
     assert (data["python"]["major"], data["python"]["minor"]) == (3, 12)
     assert {item["name"] for item in data["checks"]} == {"os", "python", "worker", "schema", "course"}
-    assert data["tutorMode"] == "mock"
     assert data["elapsedMs"] >= 0
     assert data["schemaVersion"] == "1.0.0"
     assert data["courseVersion"] == 1
@@ -115,14 +114,3 @@ def test_cache_and_refresh(settings) -> None:
     assert refreshed is not first
 
 
-def test_missing_credentials_force_mock() -> None:
-    settings = load_settings({"CMK_TUTOR_MODE": "model", "CMK_MODEL_ENDPOINT": "", "CMK_MODEL_KEY": ""})
-    assert settings.tutor_mode == "mock"
-    configured = load_settings(
-        {
-            "CMK_TUTOR_MODE": "model",
-            "CMK_MODEL_ENDPOINT": "https://example.invalid/model",
-            "CMK_MODEL_KEY": "secret-key",
-        }
-    )
-    assert configured.tutor_mode == "model"

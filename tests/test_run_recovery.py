@@ -9,12 +9,7 @@ from backend.service import run as run_mod
 from tests.helpers import drain, simple_program, submit
 
 
-def _prepare(client) -> None:
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
-
-
 def test_run_program_exception_still_publishes_one_crash(client, app) -> None:
-    _prepare(client)
 
     def boom(*args, **kwargs):
         raise RuntimeError("编排异常")
@@ -43,7 +38,6 @@ def test_run_program_exception_still_publishes_one_crash(client, app) -> None:
 
 
 def test_evaluate_exception_is_crash(client, app) -> None:
-    _prepare(client)
     original = run_mod.evaluate_criteria
 
     def boom(*args, **kwargs):
@@ -63,7 +57,6 @@ def test_evaluate_exception_is_crash(client, app) -> None:
 
 
 def test_evidence_exception_keeps_published_result(client, app, monkeypatch) -> None:
-    _prepare(client)
 
     def boom(**kwargs):
         raise RuntimeError("证据异常")
@@ -80,7 +73,6 @@ def test_evidence_exception_keeps_published_result(client, app, monkeypatch) -> 
 
 
 def test_log_exception_does_not_block_slot(client, app, monkeypatch) -> None:
-    _prepare(client)
 
     def boom(*args, **kwargs):
         raise OSError("日志异常")
@@ -94,7 +86,6 @@ def test_log_exception_does_not_block_slot(client, app, monkeypatch) -> None:
 
 
 def test_thread_start_failure_rolls_back(client, app, monkeypatch) -> None:
-    _prepare(client)
     manager = app.state.runs
 
     class BrokenThread:

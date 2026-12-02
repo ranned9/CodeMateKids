@@ -21,7 +21,6 @@ class TeachingStore:
         scope = self._scopes.get(key)
         if scope is None:
             scope = {
-                "predictions": OrderedDict(),
                 "runs": OrderedDict(),
                 "issuedHints": OrderedDict(),
                 "confirmedLevel": 0,
@@ -45,17 +44,6 @@ class TeachingStore:
             str(scope.get("workspaceId") or ""),
         )
         return "|".join(parts)
-
-    def put_prediction(self, key: str, prediction_id: str, value: int, digest: str | None = None) -> None:
-        with self._lock:
-            store = self._scope(key)["predictions"]
-            store[prediction_id] = {"value": int(value), "digest": digest}
-            _trim(store)
-
-    def get_prediction(self, key: str, prediction_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            item = self._scope(key)["predictions"].get(prediction_id)
-            return dict(item) if item else None
 
     def put_run(self, key: str, run_id: str, payload: dict[str, Any]) -> None:
         with self._lock:
@@ -129,9 +117,7 @@ class TeachingStore:
         with self._lock:
             return {
                 "scopes": len(self._scopes),
-                "entries": sum(
-                    len(scope["predictions"]) + len(scope["runs"]) for scope in self._scopes.values()
-                ),
+                "entries": sum(len(scope["runs"]) for scope in self._scopes.values()),
             }
 
 

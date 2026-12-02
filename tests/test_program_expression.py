@@ -96,7 +96,6 @@ def test_expression_project_roundtrip_and_execution(client) -> None:
     saved = client.post("/api/v1/projects/save", json={"program": data, "courseRef": data["courseRef"]})
     loaded = client.post("/api/v1/projects/load", json={"fileText": saved.json()["data"]["fileText"]})
     assert loaded.json()["data"]["program"]["root"] == root
-    assert client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 0}).status_code == 200
     assert submit(client, loaded.json()["data"]["program"], "run-nested-expression").status_code == 200
     _, result = drain(client, "run-nested-expression")
     assert result["status"] == "completed"
@@ -136,7 +135,6 @@ def test_motion_number_blocks_roundtrip_and_execution(client) -> None:
     assert loaded.status_code == 200
     reopened = loaded.json()["data"]["program"]
     assert reopened["root"] == data["root"]
-    assert client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2}).status_code == 200
     assert submit(client, reopened, "run-motion-number-blocks").status_code == 200
     _, result = drain(client, "run-motion-number-blocks")
     assert result["status"] == "completed"
@@ -158,7 +156,6 @@ def test_repeat_number_block_roundtrip_and_execution(client) -> None:
     assert reopened["stacks"] == data["stacks"]
     assert "重复 3 次" in validate_program(reopened).summary
 
-    assert client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 0}).status_code == 200
     assert submit(client, reopened, "run-number-block-repeat").status_code == 200
     _, result = drain(client, "run-number-block-repeat")
     assert result["status"] == "completed"

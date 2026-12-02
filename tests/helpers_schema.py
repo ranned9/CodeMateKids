@@ -1,4 +1,4 @@
-"""极简 JSON Schema 子集校验器：供课程/辅导协议断言使用，不引入第三方依赖。"""
+"""极简 JSON Schema 子集校验器：供课程协议与运行协议断言使用，不引入第三方依赖。"""
 
 from __future__ import annotations
 

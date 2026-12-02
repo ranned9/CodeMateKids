@@ -19,6 +19,5 @@ def startup_check(request: Request, refresh: bool = False) -> dict:
     return ok({
         **report,
         "tutorMode": request.app.state.model_config.snapshot().effectiveMode,
-        "tutorChatEnabled": settings.tutor_chat_enabled,
-        "tutorSpeechEnabled": bool(settings.tutor_chat_enabled and speech and speech.available),
+        "tutorSpeechEnabled": bool(speech and speech.available),
     })

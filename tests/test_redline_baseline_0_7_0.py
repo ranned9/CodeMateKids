@@ -25,8 +25,6 @@ BASELINE_ERROR_CODES = {
     "EDITOR_INVALID_CONNECTION",
     "FORBIDDEN",
     "MATRIX_INVALID",
-    "PREDICTION_INVALID",
-    "PREDICTION_REQUIRED",
     "PROGRAM_MIGRATION_FAILED",
     "PROGRAM_SCHEMA_INVALID",
     "PROGRAM_TOO_LARGE",
@@ -64,12 +62,6 @@ BASELINE_ERROR_SPEC_FIELDS = {
 }
 
 BASELINE_SCHEMAS = {
-    "schemas/tutor_protocol.v1.json": {
-        "top": {"$defs", "$id", "$schema", "title", "type"},
-        "defs": {"actions", "learnerChoices", "tutorRequest", "tutorResponse"},
-        "additionalProperties": None,
-        "required": None,
-    },
     "schemas/run_protocol.v1.json": {
         "top": {"$defs", "$id", "$schema", "title", "type"},
         "defs": {"runRequest", "runResult"},
@@ -157,7 +149,7 @@ def test_error_spec_keys_unchanged() -> None:
     } | {
         "SPEECH_UNAVAILABLE", "SPEECH_PAYLOAD_TOO_LARGE", "SPEECH_AUDIO_INVALID",
     }
-    assert len(BASELINE_ERROR_CODES) == 28
+    assert len(BASELINE_ERROR_CODES) == 26
 
 
 def test_error_object_keys_unchanged() -> None:

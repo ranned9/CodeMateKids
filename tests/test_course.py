@@ -59,7 +59,6 @@ def test_configured_pack_owns_course_identity_and_task_progression(settings, tmp
     pack.mkdir()
     (pack / "course.json").write_text(json.dumps(course, ensure_ascii=False), encoding="utf-8")
     (pack / "blocks.used.json").write_bytes((source / "blocks.used.json").read_bytes())
-    (pack / "tutor.replies.json").write_text('{"replies": []}', encoding="utf-8")
     with TestClient(create_app(replace(settings, course_dir=pack))) as other:
         report = other.get("/api/v1/startup/check").json()["data"]
         assert report["courseId"] == "my-course"
@@ -74,22 +73,17 @@ def test_configured_pack_owns_course_identity_and_task_progression(settings, tmp
         attempt = simple_program("begin")
         attempt["courseRef"]["courseId"] = "my-course"
         attempt["root"]["next"]["inputs"]["times"] = 4
-        scope = {"contentVersion": data["contentVersion"], "taskId": "begin", "workspaceId": "alt-workspace"}
-        prediction = other.post("/api/v1/session/prediction", json={
-            "taskId": "begin", "value": 4, "learningContext": {"scope": scope, "program": attempt},
-        })
-        assert prediction.status_code == 200 and prediction.json()["data"].get("predictionId")
         assert submit(other, attempt, "alt-course-run").status_code == 200
         _, result = drain(other, "alt-course-run")
         assert result["success"] is True
         assert other.get("/api/v1/session/summary").json()["data"]["nextTaskId"] == "try-next"
 
 
-def test_run_allowed_without_prediction(client) -> None:
+def test_run_submits_without_session_history(client) -> None:
     program = _valid_program(client)
     body = {
         "protocolVersion": 1,
-        "requestId": "run-no-prediction",
+        "requestId": "run-no-history",
         "cancelToken": "token-1",
         "target": {"language": "python", "version": "3.12"},
         "program": program,
@@ -99,27 +93,9 @@ def test_run_allowed_without_prediction(client) -> None:
     }
     response = client.post("/api/v1/runs", json=body)
     assert response.status_code == 200
-    frames, result = drain(client, "run-no-prediction")
+    frames, result = drain(client, "run-no-history")
     assert sum(name == "result" for name, _ in frames) == 1
     assert result["status"] == "completed"
-
-
-def test_prediction_validation_and_unlock(client, app) -> None:
-    invalid = client.post("/api/v1/session/prediction", json={"taskId": "main", "value": -1})
-    assert invalid.status_code == 422
-    missing = client.post("/api/v1/session/prediction", json={"taskId": "unknown", "value": 2})
-    assert missing.status_code == 422
-
-    okay = client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
-    assert okay.status_code == 200
-    data = okay.json()["data"]
-    assert data["runUnlocked"] is True
-    assert data["attempts"] == 1
-    assert app.state.session.has_prediction("main") is True
-
-    revised = client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 4})
-    assert revised.json()["data"]["attempts"] == 2
-    assert app.state.session.prediction_value("main") == 4
 
 
 def test_task_blocked_when_kind_not_registered() -> None:
@@ -157,19 +133,3 @@ def test_common_errors_and_hint_ladder_complete(client) -> None:
         levels = [item["level"] for item in task["hintLadder"]]
         assert levels == sorted(levels)
         assert len(task["successCriteria"]) >= 1
-
-def test_course_without_prediction_question_loads_and_runs(settings, tmp_path) -> None:
-    pack = tmp_path / "no-prediction-question"
-    shutil.copytree(ROOT / "content" / "demo-loop", pack)
-    course = json.loads((pack / "course.json").read_text(encoding="utf-8"))
-    for task in course["tasks"]:
-        task.pop("predictionQuestion", None)
-    (pack / "course.json").write_text(json.dumps(course, ensure_ascii=False), encoding="utf-8")
-    with TestClient(create_app(replace(settings, course_dir=pack))) as other:
-        data = other.get("/api/v1/course/demo-loop").json()["data"]
-        assert all(task["predictionQuestion"] == "" for task in data["tasks"])
-        response = submit(other, simple_program("main"), "run-no-prediction-field")
-        assert response.status_code == 200
-        frames, result = drain(other, "run-no-prediction-field")
-        assert sum(name == "result" for name, _ in frames) == 1
-        assert result["status"] == "completed"

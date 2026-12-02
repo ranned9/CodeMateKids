@@ -25,7 +25,6 @@ def _report(worker_status: str = "passed", course_status: str = "passed") -> dic
 
 
 def test_worker_unavailable_rejected_before_slot(client, app, monkeypatch) -> None:
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     monkeypatch.setattr(run_mod, "check_startup", lambda settings: _report(worker_status="failed"))
     response = submit(client, simple_program(), "run-gate-1")
     assert response.status_code == 503
@@ -35,8 +34,6 @@ def test_worker_unavailable_rejected_before_slot(client, app, monkeypatch) -> No
 
 
 def test_blocked_task_rejected_but_other_task_allowed(client, app, monkeypatch, settings) -> None:
-    client.post("/api/v1/session/prediction", json={"taskId": "branch-crossroad", "value": 2})
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     real_bundle = load_course(settings)
     fake_bundle = copy.copy(real_bundle)
     fake_bundle.blocked = {"branch-crossroad": "这节课需要的积木暂不支持"}
@@ -71,7 +68,7 @@ def test_run_capability_matches_gate(settings) -> None:
     assert capability_blocked["reasonCode"] == "RUNNER_UNAVAILABLE"
 
 
-def test_run_allowed_without_prediction(client, app) -> None:
+def test_run_allowed_without_extra_context(client, app) -> None:
     response = submit(client, simple_program(), "run-gate-4")
     assert response.status_code == 200
     _, result = drain(client, "run-gate-4")

@@ -54,6 +54,14 @@ def course_program(settings, task_id: str = "main") -> dict:
     return bundle.tasks[task_id]["initialProgram"]
 
 
+def session_summary(app) -> dict:
+    """按生产路径计算课堂总结：课程包 + 会话快照。"""
+    from backend.service.course import load_course
+    from backend.service.summary import build_summary
+
+    return build_summary(load_course(app.state.settings), app.state.session.session_snapshot())
+
+
 def submit(client, payload: dict, request_id: str, cancel_token: str | None = None, *, debug: bool = False) -> dict:
     body = {
         "protocolVersion": 1,

@@ -80,7 +80,6 @@ def test_crossroad_lesson_checks_route_and_executed_condition(client, attempt):
         if attempt == "extra_turn":
             loop["next"] = node("extra-spin", "motion.turn", {"degrees": 360})
 
-    assert client.post("/api/v1/session/prediction", json={"taskId": task_id, "value": 5}).status_code == 200
     request_id = f"run-crossroad-{attempt}"
     assert submit(client, payload, request_id).status_code == 200
     _, result = drain(client, request_id)
@@ -98,18 +97,3 @@ def test_crossroad_lesson_checks_route_and_executed_condition(client, attempt):
         assert learning["pattern"] == "unknown"
 
 
-def test_crossroad_hint_comes_from_the_course_pack(client):
-    course = client.get("/api/v1/course").json()["data"]
-    task = next(task for task in course["tasks"] if task["taskId"] == "branch-crossroad")
-    hint = client.post("/api/v1/tutor/hints", json={
-        "taskId": task["taskId"],
-        "learnerChoice": "hint",
-        "learningContext": {
-            "scope": {"contentVersion": course["contentVersion"], "workspaceId": "branch-hint"},
-            "program": task["initialProgram"],
-        },
-    })
-    assert hint.status_code == 200
-    guidance = hint.json()["data"]
-    assert guidance["message"] == task["hintLadder"][0]["promptText"]
-    assert guidance["nextStep"] == task["hintLadder"][0]["executableNextStep"]

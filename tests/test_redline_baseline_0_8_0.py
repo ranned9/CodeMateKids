@@ -23,8 +23,6 @@ BASELINE_ERROR_CODES = {
     "FORBIDDEN",
     "LEARNING_STORE_UNAVAILABLE",
     "MATRIX_INVALID",
-    "PREDICTION_INVALID",
-    "PREDICTION_REQUIRED",
     "PROGRAM_MIGRATION_FAILED",
     "PROGRAM_SCHEMA_INVALID",
     "PROGRAM_TOO_LARGE",
@@ -90,7 +88,7 @@ def _requirement_names() -> set[str]:
 
 def test_error_codes_final_baseline() -> None:
     assert set(ERROR_SPECS) == BASELINE_ERROR_CODES | SPEECH_ERROR_CODES
-    assert len(BASELINE_ERROR_CODES) == 32
+    assert len(BASELINE_ERROR_CODES) == 30
     assert len(SPEECH_ERROR_CODES) == 3
 
 

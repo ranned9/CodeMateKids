@@ -1,8 +1,11 @@
-/** 零依赖静态扫描：未定义引用回归 + 关键 DOM 契约（53 个 id 存在且唯一）。
- *  阈值一致性断言在 S1 的 T-UX-17 追加，本文件不预置占位跳过。 */
+/** 零依赖静态扫描：未定义引用回归 + 关键 DOM 契约。
+ *  DOM 契约从 frontend/js/composition/domIds.js 推导：main.js 要查的每个 id
+ *  都必须存在于 index.html 且唯一。改动界面只改那一份清单，本文件不另抄一份。 */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { DOM_IDS } from "../frontend/js/composition/domIds.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const target = path.join(root, "frontend", "js");
@@ -41,58 +44,6 @@ for (const file of files) {
   }
 }
 
-const REQUIRED_IDS = [
-  "startup-banner",
-  "startup-title",
-  "startup-checks",
-  "startup-retry",
-  "startup-enter",
-  "python-chip",
-  "version-chip",
-  "mode-chip",
-  "run-state-chip",
-  "course-panel",
-  "course-content",
-
-  "toolbox",
-  "toolbox-list",
-  "block-canvas",
-  "canvas-empty",
-  "canvas-title",
-  "a11y-mirror",
-  "code-preview-text",
-  "run-button",
-  "stop-button",
-  "reset-button",
-  "run-hint",
-  "stage-path",
-  "object-meta",
-  "result-content",
-
-  "live-output",
-  "tutor-message",
-  "tutor-detail",
-  "tutor-input",
-  "tutor-submit",
-  "tutor-mode-badge",
-  "tutor-speech-button",
-  "tutor-voice-button",
-  "tutor-speech-note",
-  "summary-panel",
-  "summary-content",
-  "summary-variant",
-
-  "summary-finish",
-  "toast",
-  "save-project",
-  "open-project",
-  "project-file",
-  "summary-open",
-  "confirm-dialog",
-  "confirm-title",
-  "confirm-text",
-];
-
 const html = readFileSync(path.join(root, "frontend", "index.html"), "utf-8");
 const idPattern = /\sid\s*=\s*"([^"]+)"/g;
 const idCounts = new Map();
@@ -102,7 +53,7 @@ while (match) {
   match = idPattern.exec(html);
 }
 
-for (const id of REQUIRED_IDS) {
+for (const id of DOM_IDS) {
   const count = idCounts.get(id) || 0;
   if (count === 0) {
     hits += 1;
@@ -120,7 +71,11 @@ for (const [id, count] of idCounts) {
   }
 }
 
-const FORBIDDEN_IDS = ["task-list-trigger", "task-list-panel", "learning-objectives-panel", "other-themes-panel", "summary-skipped"];
+const FORBIDDEN_IDS = [
+  "task-list-trigger", "task-list-panel", "learning-objectives-panel", "other-themes-panel", "summary-skipped",
+  // 0.8.0 的“提示式”辅导面板已并入对话面板，不得回流第二套辅导 UI。
+  "tutor-legacy", "tutor-message", "tutor-detail", "tutor-input", "tutor-submit",
+];
 for (const id of FORBIDDEN_IDS) {
   if (idCounts.has(id)) {
     hits += 1;

@@ -15,7 +15,6 @@ from backend.infra.errors import ERROR_SPECS
 from backend.tutor.chat_adapter import ParsedContent
 from backend.tutor.model_config import (
     ADAPTER_CHAT,
-    ADAPTER_LEGACY,
     ADAPTER_NONE,
     ALLOWED_ACTIONS,
     EFFECTIVE_MODES,
@@ -34,7 +33,7 @@ def _fixture() -> dict:
 
 
 def _settings(**env):
-    base = {"CMK_LOG_DIR": str(ROOT / "logs-test"), "CMK_TUTOR_MODE": "mock"}
+    base = {"CMK_LOG_DIR": str(ROOT / "logs-test")}
     base.update(env)
     return load_settings(base)
 
@@ -64,21 +63,6 @@ def test_default_snapshot_and_no_secret_leak() -> None:
     }
     assert "testId" not in snapshot.public_view()
     assert "secret" not in repr(store)
-
-
-def test_environment_source_uses_legacy_adapter() -> None:
-    settings = _settings(
-        CMK_MODEL_ENDPOINT="https://provider.example/v1",
-        CMK_MODEL_KEY="secret-key",
-        CMK_TUTOR_MODE="model",
-    )
-    store = ModelConfigStore(settings)
-    snapshot = store.snapshot()
-    assert snapshot.source == "environment"
-    assert snapshot.effectiveMode == "model"
-    assert snapshot.apiKeyConfigured is True
-    assert "secret-key" not in repr(snapshot.public_view())
-    assert store._adapter == ADAPTER_LEGACY
 
 
 def test_activate_flow_increments_revision_once() -> None:

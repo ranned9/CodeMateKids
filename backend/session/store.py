@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 from typing import Any
 
 from backend.infra.errors import ApiError
-from backend.service.course import load_course, next_task_id
 from backend.session.learning_store import LearningStore
 from backend.session.teaching_store import TeachingStore
 
@@ -31,7 +30,6 @@ class SessionStore:
     def __init__(self, student_id: str | None = None, memory: LearningStore | None = None) -> None:
         self._lock = threading.Lock()
         self.session_started_at = _now()
-        self.predictions: dict[str, list[dict[str, Any]]] = {}
         self.evidence: list[dict[str, Any]] = []
         self.attempts: dict[str, list[dict[str, Any]]] = {}
         self.skipped: set[str] = set()
@@ -65,27 +63,6 @@ class SessionStore:
         except ApiError:
             self.memory_available = False
             return []
-
-    def add_prediction(
-        self, task_id: str, value: int, content_version: str | None = None, *,
-        course_id: str = "demo-loop", knowledge_point_id: str = "kp.loop",
-    ) -> int:
-        with self._lock:
-            history = self.predictions.setdefault(task_id, [])
-            history.append({"value": value, "at": _now(), "contentVersion": content_version})
-            return len(history)
-
-    def has_prediction(self, task_id: str, content_version: str | None = None) -> bool:
-        with self._lock:
-            history = self.predictions.get(task_id, [])
-            return any(content_version is None or item["contentVersion"] == content_version for item in history)
-
-    def prediction_value(self, task_id: str) -> int | None:
-        with self._lock:
-            history = self.predictions.get(task_id) or []
-            if not history:
-                return None
-            return int(history[-1]["value"])
 
     def note_hint(self, task_id: str, level: int) -> None:
         if int(level) <= 0:
@@ -219,103 +196,27 @@ class SessionStore:
         with self._lock:
             return [dict(item) for item in self.attempts.get(task_id, [])]
 
-    def summary(self, settings) -> dict[str, Any]:
-        bundle = load_course(settings)
-        course = bundle.course
-        titles = {task_id: bundle.tasks[task_id]["title"] for task_id in bundle.task_order()}
-        completed: list[str] = []
-        independent: list[str] = []
-        history = {
-            task_id: [item for item in self.attempts_for(task_id)
-                      if item["contentVersion"] in (None, bundle.content_version)]
-            for task_id in bundle.task_order()
-        }
-        for task_id in bundle.task_order():
-            if any(item["outcome"] == "succeeded" for item in history[task_id]):
-                completed.append(titles.get(task_id, task_id))
-                if any(item["independent"] for item in history[task_id]):
-                    independent.append(titles.get(task_id, task_id))
-        main_id = bundle.entry_task_id
-        variant_id = next_task_id(bundle.tasks[main_id])
-        variant_completed = any(item["outcome"] == "succeeded" for item in history[variant_id])
-        main_completed = any(item["outcome"] == "succeeded" for item in history[main_id])
-        transfer_id = bundle.transfer_task_id
+    def session_snapshot(self) -> dict[str, Any]:
+        """导出本次会话的纯数据快照，供 service.summary 计算课堂总结。
+
+        读取在锁内一次性完成，返回后不再受后续会话变化影响；
+        调用方据此计算，会话层不再反向依赖 service 层。
+        """
         with self._lock:
-            skipped = sorted(task_id for task_id in self.skipped
-                             if self._skip_versions.get(task_id) in (None, bundle.content_version))
-            current_run_ids = {record["requestId"] for attempts in history.values() for record in attempts}
-            observation = next((item["observedFact"] for item in reversed(self.evidence)
-                                if item["sourceType"] == "edit_trace" and item["requestId"] in current_run_ids), None)
-        to_verify: list[str] = []
-        transfer = _transfer_summary(transfer_id, history[transfer_id], skipped) if transfer_id else None
-        if transfer and transfer["support"] != "none":
-            to_verify.append(f"下次可以试着独立完成「{titles[transfer_id]}」。")
-        elif not transfer and not variant_completed:
-            to_verify.append("还没在新任务里独立练习这节课的内容")
-        to_verify.append("这次只观察了当前会话，长期表现还需要以后再看")
-        missing: list[str] = []
-        if not any(history.values()):
-            missing.append("这次还没有运行记录")
-        if skipped:
-            missing.append("有任务被暂时跳过，可以稍后回来")
-        if not main_completed:
-            missing.append("主任务还没完成")
-        current = main_id
-        recommended_id = None
-        while current is not None:
-            if current not in bundle.blocked and not any(item["outcome"] == "succeeded" for item in history[current]):
-                recommended_id = current
-                break
-            current = next_task_id(bundle.tasks[current])
-        next_step = f"去试试：{titles[recommended_id]}" if recommended_id else "可以再练一道题，比较两次的结果。"
-        data = {
-            "concepts": list(course["learningObjectives"]),
-            "completedTasks": completed,
-            "independentThings": independent,
-            "toVerify": to_verify,
-            "nextStep": next_step,
-            "missing": missing,
-            "skippedTasks": [titles.get(item, item) for item in skipped],
-            "variantAvailable": variant_id in bundle.tasks and not bundle.blocked.get(variant_id),
-            "mainCompleted": main_completed,
-            "variantCompleted": variant_completed,
-            "note": "仅代表本次会话观察，不代表长期能力结论。",
-            "taskCount": len(bundle.tasks),
-            "nextTaskId": recommended_id,
-        }
-        if transfer:
-            data["transfer"] = {**transfer, "title": titles[transfer_id]}
-            transfer_history = history[transfer_id]
-            selected_index = next((i for i, record in enumerate(transfer_history)
-                                   if record["requestId"] == transfer["runRequestId"]), 0)
-            if transfer["support"] == "none" and any(record["support"] == "assisted" for record in transfer_history[:selected_index]):
-                previous_help = "这道题的较早一次尝试看过提示，选中的完成记录来自后来一次练习。"
-                observation = f"{observation or ''}{previous_help}"
-            if observation:
-                data["observation"] = observation
-        return data
+            return {
+                "attempts": {task_id: [dict(item) for item in items]
+                             for task_id, items in self.attempts.items()},
+                "skipped": sorted(self.skipped),
+                "skipVersions": dict(self._skip_versions),
+                "evidence": [dict(item) for item in self.evidence],
+            }
 
     def snapshot_counts(self) -> dict[str, int]:
         with self._lock:
             return {
                 "evidence": len(self.evidence),
-                "predictions": sum(len(items) for items in self.predictions.values()),
                 "skipped": len(self.skipped),
             }
 
     def new_request_id(self) -> str:
         return f"tutor-{uuid.uuid4().hex[:12]}"
-
-
-def _transfer_summary(task_id: str, attempts: list[dict[str, Any]], skipped: list[str]) -> dict[str, Any]:
-    successes = [record for record in reversed(attempts) if record["outcome"] == "succeeded"]
-    result = next((record for record in successes if record["support"] == "none"), None)
-    if result is None:
-        result = next((record for record in successes if record["support"] == "assisted"), None)
-    if result is None and successes:
-        result = successes[0]
-    status = "completed" if result else "skipped" if task_id in skipped else "in_progress" if attempts else "not_started"
-    return {
-        "taskId": task_id, "status": status, "support": (result or {}).get("support") or "unknown",
-        "runRequestId": result["requestId"] if result else None,
-    }

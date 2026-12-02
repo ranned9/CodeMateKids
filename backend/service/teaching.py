@@ -13,7 +13,7 @@ from backend.runner.protocol import MAX_EVENTS
 from backend.service.program_digest import edit_digest
 from backend.session.teaching_store import TeachingStore
 from backend.tutor.diagnosis import build_facts, classify
-from backend.tutor.enums import Outcome, Pattern, PredictionMatch, TraceQuality
+from backend.tutor.enums import Outcome, Pattern, TraceQuality
 from backend.tutor.replay import ReplayResult, analyze
 from backend.tutor.square import inspect
 
@@ -37,13 +37,6 @@ def validate_snapshot(program: dict[str, Any], bundle, task_id: str) -> None:
     expected = {"courseId": bundle.course["courseId"], "version": bundle.course["version"], "taskId": task_id}
     if program["courseRef"] != expected:
         raise ProgramError("PROGRAM_SCHEMA_INVALID", "这组积木和当前课程对不上。")
-
-
-def match_prediction(record: dict[str, Any] | None, digest: str) -> dict[str, Any]:
-    if record is None:
-        return {"match": PredictionMatch.NONE.value}
-    match = PredictionMatch.EXACT if record.get("digest") == digest else PredictionMatch.CARRIED
-    return {"match": match.value, "value": record["value"]}
 
 
 def execution_failures(roots: list[dict[str, Any]], task: dict, result: dict) -> list[str]:
@@ -71,7 +64,6 @@ def build_learning(
     program: dict[str, Any] | None,
     task: dict[str, Any],
     run_result: dict[str, Any] | None,
-    prediction: dict[str, Any] | None = None,
     structure: dict[str, Any] | None = None,
     max_actions: int | None = None,
 ) -> dict[str, Any] | None:
@@ -79,7 +71,6 @@ def build_learning(
         result = run_result or {}
         status = str(result.get("status") or "") or None
         objects = result.get("objects") or []
-        match = PredictionMatch.NONE.value
 
         roots = program_roots(program, runnable_only=True) if program is not None else []
         report = structure if structure is not None else structure_facts(roots, task)
@@ -97,8 +88,6 @@ def build_learning(
             program_valid=bool(program),
             objects=objects,
             task=task,
-            prediction_match=match,
-            prediction_value=None,
             structure=teaching_structure,
         )
         if facts.goalKind == "square" and facts.routeMet and not facts.structureMet:
@@ -113,7 +102,6 @@ def build_learning(
             "outcome": outcome,
             "pattern": pattern,
             "facts": facts.as_dict(),
-            "predictionMatch": match,
             "traceQuality": replay.quality,
             "replay": None
             if replay.quality != TraceQuality.VERIFIED.value or not actions

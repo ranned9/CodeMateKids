@@ -49,7 +49,6 @@ export function addSeenHint(seen = [], hintId) {
 export function buildLearningContext({
   scope = null,
   program = null,
-  predictionId = null,
   seenHintIds = null,
   workspaceSource = null,
   runRequestId = null,
@@ -62,9 +61,6 @@ export function buildLearningContext({
   }
   if (program) {
     context.program = program;
-  }
-  if (isIdentifier(predictionId)) {
-    context.predictionId = predictionId;
   }
   if (Array.isArray(seenHintIds)) {
     context.seenHintIds = seenHintIds.filter(isIdentifier).slice(0, MAX_SEEN_HINTS);
@@ -88,7 +84,6 @@ export function mergeContext(previous, next) {
     workspaceId: next?.workspaceId ?? base.workspaceId,
     programRevision: next?.programRevision ?? base.programRevision,
     runRequestId: next?.runRequestId ?? base.runRequestId,
-    predictionId: next?.predictionId ?? base.predictionId,
   };
 }
 

@@ -47,15 +47,12 @@ def _chat(client, app, scope, snapshot, turn, message, *, student=None, reply_to
     }, student, status)
 
 
-def _run(client, app, student, scope, snapshot, run_id, value, seen=()):
-    prediction = _post(client, app, "session/prediction", {
-        "taskId": scope["taskId"], "value": value, "learningContext": {"scope": scope, "program": snapshot},
-    }, student)
+def _run(client, app, student, scope, snapshot, run_id, seen=()):
     _post(client, app, "runs", {
         "requestId": run_id, "cancelToken": f"token-{run_id}", "taskId": scope["taskId"],
         "target": snapshot["target"], "courseRef": snapshot["courseRef"], "program": snapshot,
         "learningContext": {
-            "scope": scope, "predictionId": prediction["predictionId"], "seenHintIds": list(seen),
+            "scope": scope, "seenHintIds": list(seen),
             "workspaceSource": "task",
         },
     }, student)
@@ -94,7 +91,7 @@ def test_step_result_question_uses_stage_facts_even_when_model_reply_is_invalid(
     assert "舞台下方" in before["message"] and "累计走了 … 步" in before["message"]
     assert "actualSteps" not in contexts[-1]["facts"]
 
-    _run(client, app, student, scope, snapshot, "three-steps", 4)
+    _run(client, app, student, scope, snapshot, "three-steps")
     reply = _chat(client, app, scope, snapshot, "after", question, student=student, run="three-steps")
     assert reply["action"] == "explain" and reply["fallbackReason"] == "invalid_response"
     assert "累计走了 3 步" in reply["message"]
@@ -152,7 +149,7 @@ def test_web_model_uses_the_same_context_for_small_talk_and_unclear_questions(cl
     snapshot = _program("main", 3, 1)
     practice = _scope(client, "main", "earlier-practice")
     _chat(client, app, practice, snapshot, "counting", "我把每一步都算成一次移动。", student=student)
-    _run(client, app, student, scope, snapshot, "three", 4)
+    _run(client, app, student, scope, snapshot, "three")
     _enable_web_model(client, app, upstream)
     greeting = _chat(client, app, scope, snapshot, "hello", "Hello。", student=student)
     assert greeting["message"] == "你好呀！"
@@ -257,7 +254,7 @@ def test_stuck_chat_edits_only_one_parameter_for_the_current_run(client, app):
     unresolved = _chat(client, app, scope, snapshot, "unresolved", stuck, student=student)
     assert unresolved["awaitingAnswer"] and "edit" not in unresolved
 
-    result = _run(client, app, student, scope, snapshot, "stuck-run", 2)
+    result = _run(client, app, student, scope, snapshot, "stuck-run")
     assert result["learning"]["pattern"] == "loop_count_mismatch"
     explain = _chat(client, app, scope, snapshot, "explain-first", "我卡住了，先告诉我为什么",
                     student=student, run="stuck-run")
@@ -272,7 +269,7 @@ def test_stuck_chat_edits_only_one_parameter_for_the_current_run(client, app):
     new_program = _program("main", 4, 1)
     stale = _chat(client, app, scope, new_program, "stale-run", stuck, student=student, run="stuck-run")
     assert "edit" not in stale
-    result = _run(client, app, student, scope, new_program, "after-edit", 4, [edited["hintId"]])
+    result = _run(client, app, student, scope, new_program, "after-edit", [edited["hintId"]])
     assert result["success"] is True
     observations = _progress(client, app, student)
     assert observations[0]["details"]["support"] == "assisted"
@@ -374,12 +371,12 @@ def test_profiles_isolate_run_evidence_and_adapt_after_restart(client, app, sett
 
     hint = _chat(client, app, main, main_program, "same-turn", "我把每一步都算成一次移动。", student=helped)
     assert hint["hintId"]
-    assert _run(client, app, helped, main, main_program, "helped-run", 2, [hint["hintId"]])["success"]
+    assert _run(client, app, helped, main, main_program, "helped-run", [hint["hintId"]])["success"]
     edited_program = _program("main", 3, 2)
     stale = _chat(client, app, main, edited_program, "after-edit", "我把每一步都算成一次移动。",
                   student=helped, run="helped-run")
     assert stale["controls"] == []
-    assert _run(client, app, helped, main, main_program, "helped-again", 2)["success"]
+    assert _run(client, app, helped, main, main_program, "helped-again")["success"]
     denied = client.get("/api/v1/runs/helped-run/events", params={"studentId": independent}, headers=_browser_headers(app))
     assert denied.status_code == 404
     denied = client.get("/api/v1/runs/helped-run", headers={
@@ -397,8 +394,8 @@ def test_profiles_isolate_run_evidence_and_adapt_after_restart(client, app, sett
     assert stream.status_code == 200
     results = [json.loads(frame.split("data: ", 1)[1]) for frame in stream.text.split("\n\n") if "event: result\n" in frame]
     assert len(results) == 1 and results[0]["success"] is True
-    assert _run(client, app, independent, main, main_program, "solo-main", 2)["success"]
-    assert _run(client, app, independent, other, other_program, "solo-other", 2)["success"]
+    assert _run(client, app, independent, main, main_program, "solo-main")["success"]
+    assert _run(client, app, independent, other, other_program, "solo-other")["success"]
 
     restarted = create_app(settings)
     with TestClient(restarted) as fresh:
@@ -443,7 +440,7 @@ def test_square_chat_distinguishes_route_from_loop_structure(client, app):
         turn = node(f"turn-{index}", "motion.turn", {"degrees": 90}, nxt=chain)
         chain = node(f"move-{index}", "motion.move", {"steps": 2}, nxt=turn)
     unrolled = program(node("start", "event.start", {}, nxt=chain), "transfer-square")
-    result = _run(client, app, student, scope, unrolled, "unrolled-square", 4)
+    result = _run(client, app, student, scope, unrolled, "unrolled-square")
     assert result["learning"]["routeMet"] is True
     assert result["learning"]["structureMet"] is False
     reply = _chat(client, app, scope, unrolled, "unrolled", "为什么回到起点还没完成？",
@@ -452,7 +449,7 @@ def test_square_chat_distinguishes_route_from_loop_structure(client, app):
     assert "同一个重复积木" in reply["message"]
 
     loop = _square_program()
-    result = _run(client, app, student, scope, loop, "loop-square", 4, [reply["hintId"]])
+    result = _run(client, app, student, scope, loop, "loop-square", [reply["hintId"]])
     assert result["success"] is True
     reply = _chat(client, app, scope, loop, "loop", "这样呢？", student=student, run="loop-square")
     assert "达到目标了" in reply["message"]

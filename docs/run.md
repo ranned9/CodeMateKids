@@ -34,9 +34,7 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 | `CMK_RUN_MEMORY_MB` | `128` | 运行进程内存上限 |
 | `CMK_RUN_OUTPUT_BYTES` | `16384` | 可见输出字节上限 |
 | `CMK_RUN_RECURSION_DEPTH` | `200` | 执行递归深度上限 |
-| `CMK_TUTOR_MODE`、`CMK_TUTOR_TIMEOUT_MS` | `mock`、`8000` | 辅导模式与超时 |
-| `CMK_MODEL_ENDPOINT`、`CMK_MODEL_KEY` | 空 | 模型连接与凭据，运行时注入环境变量 |
-| `CMK_TUTOR_AGENT_ENABLED` | 未设置 | 设为 `1` 后，网页模型可在本题内追问、定位积木或展示回放 |
+| `CMK_TUTOR_TIMEOUT_MS` | `8000` | 辅导模型单次调用超时 |
 | `CMK_COURSE_DIR`、`CMK_LOG_DIR` | `content/demo-loop`、`logs` | 课程包和脱敏日志目录 |
 | `CMK_LEARNING_DB_PATH` | `data/learning.sqlite3` | 本机学生档案和结构化学习观察 |
 | `CMK_SIS_REGION` | `cn-north-4` | 华为云 SIS 区域，也支持 `cn-east-3`；其他区域视为不支持 |
@@ -82,8 +80,6 @@ python scripts\check_sis.py --probe
 
 「测试连接」通过后，地址、模型名和密钥自动保存到 `logs/model-config.local.json`，网页提示「密钥已保存」。即使还没点「启用模型」，重启后也能直接启用。已启用的模型会在重启后继续使用，切回「使用演示回复」也会保留配置。同一 API 地址重新测试时，密钥栏可留空以复用已保存的密钥。该文件存的是明文，Git 已忽略。使用 `CMK_LOG_DIR` 时，文件位于指定目录中。
 
-要试多轮教学，在启动终端设置 `$env:CMK_TUTOR_AGENT_ENABLED = "1"` 后启动服务，再在网页启用模型。可用同一道题中的两种虚构回答检查教法变化。 [网页模型与教学 Agent 开发文档](CodeMateKids_网页模型接入与教学Agent开发文档.md)
-
 ## 切换课包
 
 在启动终端设置 `$env:CMK_COURSE_DIR = "content/你的课包目录"`，再运行 `.\run_demo.cmd`。每个服务进程同时使用一个课包。工作台读取课包的实际 ID 和入口任务，已有作品按照自身的 `courseRef` 匹配当前课包。[课包扩展说明](architecture.md#如何扩展)
@@ -114,7 +110,7 @@ foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs' | S
 }
 ```
 
-本机冒烟检查可使用独立端口 `8011`。访问课堂首页，确认「系统信息」中运行小助手可用、当前内容版本与课程包一致，再走一遍预测、编辑、运行、保存、打开。课堂页和静态资产以 `Cache-Control: no-store` 返回。尺寸、拖放、焦点及异常流程按[浏览器检查表](manual-checklist.md)验证，历次结论见[验收记录](acceptance.md)。
+本机冒烟检查可使用独立端口 `8011`。访问课堂首页，确认「系统信息」中运行小助手可用、当前内容版本与课程包一致，再走一遍编辑、运行、保存、打开。课堂页和静态资产以 `Cache-Control: no-store` 返回。尺寸、拖放、焦点及异常流程按[浏览器检查表](manual-checklist.md)验证，历次结论见[验收记录](acceptance.md)。
 
 ## 排错
 

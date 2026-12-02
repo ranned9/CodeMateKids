@@ -29,15 +29,10 @@ class Settings:
     run_memory_mb: int
     run_output_bytes: int
     run_recursion_depth: int
-    tutor_mode: str
     tutor_timeout_ms: int
-    model_endpoint: str
-    model_key: str
     course_dir: Path
     log_dir: Path
     app_version: str = APP_VERSION
-    tutor_agent_enabled: bool = False
-    tutor_chat_enabled: bool = True
     learning_db_path: Path = BASE_DIR / "data" / "learning.sqlite3"
     sis_region: str = SIS_DEFAULT_REGION
     sis_project_id: str = ""
@@ -69,15 +64,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if expected_python != EXPECTED_PYTHON:
         expected_python = EXPECTED_PYTHON
 
-    model_endpoint = (source.get("CMK_MODEL_ENDPOINT") or "").strip()
-    model_key = (source.get("CMK_MODEL_KEY") or "").strip()
-
-    requested_mode = (source.get("CMK_TUTOR_MODE") or "mock").strip().lower()
-    if requested_mode not in {"mock", "model"}:
-        requested_mode = "mock"
-    if not model_endpoint or not model_key:
-        requested_mode = "mock"
-
     course_dir_raw = (source.get("CMK_COURSE_DIR") or "content/demo-loop").strip()
     course_dir = Path(course_dir_raw)
     if not course_dir.is_absolute():
@@ -100,14 +86,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         run_memory_mb=_int_env(source, "CMK_RUN_MEMORY_MB", 128, 16),
         run_output_bytes=_int_env(source, "CMK_RUN_OUTPUT_BYTES", 16384, 256),
         run_recursion_depth=_int_env(source, "CMK_RUN_RECURSION_DEPTH", 200, 10),
-        tutor_mode=requested_mode,
         tutor_timeout_ms=_int_env(source, "CMK_TUTOR_TIMEOUT_MS", 8000, 500),
-        model_endpoint=model_endpoint,
-        model_key=model_key,
         course_dir=course_dir,
         log_dir=log_dir,
-        tutor_agent_enabled=(source.get("CMK_TUTOR_AGENT_ENABLED") or "").strip() == "1",
-        tutor_chat_enabled=(source.get("CMK_TUTOR_CHAT_ENABLED") or "1").strip() != "0",
         learning_db_path=learning_db_path,
         sis_region=sis_region,
         sis_project_id=(source.get("CMK_SIS_PROJECT_ID") or "").strip(),

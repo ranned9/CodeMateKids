@@ -11,8 +11,6 @@ from pathlib import Path
 from backend.infra.config import load_settings
 from backend.service import run as run_mod
 from backend.service.course import course_payload, load_course
-from backend.tutor import mock
-from backend.tutor.engine import Decision
 from tests.helpers import ROOT, simple_program, submit
 
 
@@ -24,7 +22,6 @@ def _settings(tmp_path: Path):
             {
                 "CMK_COURSE_DIR": str(target),
                 "CMK_LOG_DIR": str(tmp_path / "logs"),
-                "CMK_TUTOR_MODE": "mock",
             }
         ),
         target,
@@ -37,41 +34,17 @@ def test_fingerprint_changes_after_content_update(tmp_path) -> None:
     again = load_course(settings)
     assert again is first
 
-    path = root / "tutor.replies.json"
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    payload["replies"].append(
-        {
-            "taskId": "main",
-            "errorPattern": "default",
-            "learnerChoice": "hint",
-            "level": 1,
-            "action": "hint",
-            "message": "新的回复内容。",
-            "nextStep": "试试新的下一步",
-            "uncertainty": "还不确定。",
-        }
-    )
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    path = root / "course.json"
+    path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
 
     second = load_course(settings)
+    assert second is not first
     assert second.content_fingerprint != first.content_fingerprint
-    assert any(item["message"] == "新的回复内容。" for item in second.replies)
-
-    context = {"task_id": "main", "learner_choice": "hint", "evidence_types": ["run_result"]}
-    reply = mock.reply(settings, context, Decision("hint", 1, "default", "test"), second)
-    assert reply["message"] == "新的回复内容。"
-
-
 def test_same_request_uses_same_bundle(tmp_path) -> None:
     settings, _root = _settings(tmp_path)
     bundle = load_course(settings, refresh=True)
     payload = course_payload(settings, "demo-loop", bundle)
-    context = {"task_id": "main", "learner_choice": "hint", "evidence_types": []}
-    reply = mock.reply(settings, context, Decision("hint", 1, "default", "test"), bundle)
     assert payload["contentVersion"] == bundle.content_version
-    assert reply["mode"] == "mock"
-
-
 def test_run_uses_task_snapshot(tmp_path, monkeypatch) -> None:
     settings, _root = _settings(tmp_path)
     from fastapi.testclient import TestClient
@@ -101,7 +74,6 @@ def test_run_uses_task_snapshot(tmp_path, monkeypatch) -> None:
 
     monkeypatch.setattr(run_mod, "run_program", slow_runner)
     with TestClient(app) as client:
-        client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
         bundle = load_course(settings, refresh=True)
         original_objective = bundle.tasks["main"]["objective"]
         response = submit(client, simple_program(), "run-snapshot-iso")

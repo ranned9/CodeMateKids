@@ -32,8 +32,6 @@ class Facts:
     repeatTimes: int | None = None
     stepsPerMove: int | None = None
     suggestedStepsPerMove: int | None = None
-    predictionMatch: str = "none"
-    predictionValue: int | None = None
     goalKind: str = "distance"
     routeMet: bool | None = None
     structureMet: bool | None = None
@@ -48,8 +46,6 @@ class Facts:
             "moves": self.moves,
             "repeatTimes": self.repeatTimes,
             "stepsPerMove": self.stepsPerMove,
-            "predictionMatch": self.predictionMatch,
-            "predictionValue": self.predictionValue if self.predictionMatch == "exact" else None,
             "goalKind": self.goalKind,
             "routeMet": self.routeMet,
             "structureMet": self.structureMet,
@@ -62,8 +58,6 @@ def build_facts(
     program_valid: bool,
     objects: list[dict[str, Any]] | None,
     task: dict[str, Any],
-    prediction_match: str = "none",
-    prediction_value: int | None = None,
     structure: dict[str, Any] | None = None,
 ) -> Facts:
     stage = next(
@@ -91,8 +85,6 @@ def build_facts(
         repeatTimes=int(repeat_times) if isinstance(repeat_times, (int, float)) else None,
         stepsPerMove=int(steps_per_move) if isinstance(steps_per_move, (int, float)) else None,
         suggestedStepsPerMove=int(suggested) if isinstance(suggested, (int, float)) else None,
-        predictionMatch=prediction_match,
-        predictionValue=prediction_value,
         goalKind=goal_kind,
         routeMet=route_met,
         structureMet=report.get("structure_met") if "structure_met" in report else report.get("structureMet"),

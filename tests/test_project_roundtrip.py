@@ -69,7 +69,6 @@ def test_positioned_stacks_save_reload_and_run_in_order(client) -> None:
     assert reopened["migratedFrom"] is None
     assert reopened["program"]["stacks"] == program["stacks"]
 
-    assert client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 0}).status_code == 200
     assert submit(client, reopened["program"], "multiple-stacks").status_code == 200
     _, result = drain(client, "multiple-stacks")
     assert result["status"] == "completed"

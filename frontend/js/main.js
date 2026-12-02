@@ -22,7 +22,6 @@ import { showSummary } from "./views/summary.js";
 import { createTaskReader } from "./views/taskReader.js";
 import { renderTaskTabs, shortTaskTitle } from "./views/taskTabs.js";
 import { renderToolbox } from "./views/toolbox.js";
-import { createTutor } from "./views/tutor.js";
 import { createTutorChat } from "./views/tutorChat.js";
 import {
   clearClassroomDraft,
@@ -35,6 +34,7 @@ import { createCourseWorkflow } from "./workflows/course.js";
 
 import { createProjectWorkflow } from "./workflows/projects.js";
 import { prepareWorkspaceChange } from "./workflows/workspace-change.js";
+import { DOM_IDS } from "./composition/domIds.js";
 
 window.__cmkApi = API;
 window.__cmkState = state;
@@ -53,110 +53,9 @@ let toastTimer = null;
 let switchingTask = false;
 
 function collectDom() {
-  const ids = [
-    "startup-banner",
-    "startup-title",
-    "startup-checks",
-    "startup-retry",
-    "startup-enter",
-    "startup-details-trigger",
-    "python-chip",
-    "version-chip",
-    "mode-chip",
-    "run-state-chip",
-    "system-info",
-    "system-info-trigger",
-    "system-info-body",
-    "save-state",
-    "student-controls",
-    "student-select",
-    "student-dialog",
-    "student-form",
-    "student-name",
-    "student-create",
-    "student-save",
-    "student-cancel",
-    "course-panel",
-    "course-content",
-
-
-    "undo-button",
-    "redo-button",
-    "toolbox",
-    "toolbox-list",
-    "block-canvas",
-    "canvas-empty",
-    "canvas-title",
-    "canvas-toolbar",
-    "code-preview-panel",
-    "a11y-mirror",
-    "code-preview-text",
-    "run-button",
-    "debug-button",
-    "debug-panel",
-    "debug-step",
-    "debug-play",
-    "debug-speed",
-    "debug-status",
-    "stop-button",
-    "reset-button",
-    "run-hint",
-    "run-locate",
-    "stage-path",
-    "object-meta",
-    "result-panel",
-    "result-tabs",
-    "result-tab-result",
-    "result-tab-tutor",
-    "result-content",
-    "result-details",
-    "result-detail-content",
-
-    "live-output",
-    "tutor-panel",
-    "tutor-chat",
-    "tutor-chat-log",
-    "tutor-chat-form",
-    "tutor-chat-input",
-    "tutor-chat-selection",
-    "tutor-chat-send",
-    "tutor-speech-button",
-    "tutor-voice-button",
-    "tutor-speech-note",
-    "tutor-legacy",
-    "tutor-message",
-    "tutor-detail",
-    "tutor-input",
-    "tutor-submit",
-    "tutor-ask",
-    "tutor-ask-toggle",
-    "tutor-more",
-    "tutor-mode-badge",
-    "summary-panel",
-    "summary-content",
-    "summary-variant",
-
-    "summary-finish",
-    "summary-close",
-    "toast",
-    "save-project",
-    "open-project",
-    "project-file",
-    "summary-open",
-    "confirm-dialog",
-    "confirm-title",
-    "confirm-text",
-    "task-tabs",
-    "project-menu",
-    "tutor-quick",
-    "tutor-expand",
-    "tutor-stage-mini",
-    "tutor-stage-mini-text",
-  ];
-  for (const id of ids) {
+  for (const id of DOM_IDS) {
     dom[id] = document.getElementById(id);
   }
-  dom.tutorButtons = Array.from(document.querySelectorAll(".tutor-actions button[data-choice]"));
 }
 
 function toast(message, bad = false) {
@@ -252,12 +151,7 @@ function returnToWorkspace(blockId = state.selectedBlockId) {
 
 function askForHint() {
   panels.showResultSlot("tutor");
-  if (tutor?.focus) {
-    tutor.focus();
-    return;
-  }
-  dom["tutor-message"].focus();
-  return tutor?.ask("hint");
+  tutor?.focus?.();
 }
 
 function refreshResultOwnership() {
@@ -304,7 +198,6 @@ function renderEditorToolbox() {
 function installArtifact(descriptor) {
   applyArtifact({ state, descriptor, dom, editor, renderAll, runner });
   dom["result-details"].open = false;
-  panels.close("tutorEvidence");
   updateObjectView(stageElements(), [], state.tasks.get(state.activeTaskId));
 }
 
@@ -700,10 +593,7 @@ async function boot() {
       onPhaseChange: () => notify("phase"),
     });
 
-    const chatEnabled = startup.tutorChatEnabled === true;
-    dom["tutor-chat"].hidden = !chatEnabled;
-    dom["tutor-legacy"].hidden = chatEnabled;
-    tutor = chatEnabled ? createTutorChat({
+    tutor = createTutorChat({
       elements: {
         log: dom["tutor-chat-log"],
         form: dom["tutor-chat-form"],
@@ -717,41 +607,17 @@ async function boot() {
       state, editor, onLocate: returnToWorkspace, onReplayFrame: showReplayFrame,
       speechEnabled: startup.tutorSpeechEnabled === true,
       onSpeechStart: () => taskReader.stop(),
-    }) : createTutor({
-      elements: {
-        message: dom["tutor-message"],
-        detail: dom["tutor-detail"],
-        input: dom["tutor-input"],
-        submit: dom["tutor-submit"],
-        buttons: dom.tutorButtons,
-      },
-      state,
-      editor,
-      toast,
-      onLocate: returnToWorkspace,
-      onAnswer: () => panels.open("tutorInput"),
-      onReplayFrame: showReplayFrame,
-      actions: {
-        run: () => runner?.run(),
-        edit_one: () => returnToWorkspace(),
-        open_next_task: ({ task }) => {
-          const next = nextTask(task);
-          return next ? switchTask(next.taskId) : openSummary();
-        },
-      },
     });
 
     const course = await API.course();
-    if (chatEnabled) {
-      await bindStudents({
-        elements: {
-          container: dom["student-controls"], select: dom["student-select"], dialog: dom["student-dialog"],
-          form: dom["student-form"], input: dom["student-name"], create: dom["student-create"],
-          save: dom["student-save"], cancel: dom["student-cancel"],
-        },
-        onInitial: setStudent, onSwitch: switchStudent, toast,
-      });
-    }
+    await bindStudents({
+      elements: {
+        container: dom["student-controls"], select: dom["student-select"], dialog: dom["student-dialog"],
+        form: dom["student-form"], input: dom["student-name"], create: dom["student-create"],
+        save: dom["student-save"], cancel: dom["student-cancel"],
+      },
+      onInitial: setStudent, onSwitch: switchStudent, toast,
+    });
     const recent = lastClassroomTask(state.studentId, course);
     if (course.tasks.some((task) => task.taskId === recent && task.enterable)) state.activeTaskId = recent;
     if (courses.installCourse(course) && startup.status === "ready") {

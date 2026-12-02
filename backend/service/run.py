@@ -65,7 +65,6 @@ class RunContext:
     content_version: str | None = None
     learning_key: str | None = None
     program_digest: str | None = None
-    prediction: dict[str, Any] | None = None
     support: str | None = None
     hint_level: int | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
@@ -159,7 +158,6 @@ class RunManager:
 
         limits = self._clamp_limits(payload.get("limits"))
         digest = digest_program(program) if key else None
-        prediction = None
         support = Support.UNKNOWN if (key or task.get("programCriteria") or task.get("executionCriteria")) else None
         hint_level = None
         if key:
@@ -191,7 +189,6 @@ class RunManager:
                 content_version=bundle.content_version,
                 learning_key=key,
                 program_digest=digest,
-                prediction=prediction,
                 support=support,
                 hint_level=hint_level,
                 debug=bool(payload.get("debug")),
@@ -293,7 +290,7 @@ class RunManager:
             try:
                 learning = build_learning(
                     program=program, task=context.task_snapshot, run_result=result,
-                    prediction=context.prediction, structure=structure,
+                    structure=structure,
                 )
                 if learning is not None:
                     if context.learning_key:
@@ -427,8 +424,6 @@ class RunManager:
                     "pattern": learning.get("pattern"),
                     "structureMet": learning.get("structureMet"),
                     "support": context.support,
-                    "predictionMatch": "none",
-                    "predictionCorrect": None,
                 },
             )
             if not context.session.memory_available:

@@ -22,7 +22,6 @@ export const state = {
   lastResultOwnership: null,
   workspaceId: null,
   studentId: null,
-  predictionIds: new Map(),
   seenHintIds: [],
   learningRunRequestId: null,
 

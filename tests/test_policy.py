@@ -98,7 +98,6 @@ def test_validate_program_raises_before_policy() -> None:
     assert exc.value.code == "PYTHON_VERSION_MISMATCH"
 
 def test_run_request_with_source_code_is_rejected(client) -> None:
-    client.post("/api/v1/session/prediction", json={"taskId": "main", "value": 2})
     program = simple_program()
     program["sourceCode"] = "print('hello')"
     body = {

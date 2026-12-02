@@ -19,18 +19,16 @@ from backend.infra.config import Settings
 from backend.infra.net_policy import ModelTargetError, validate_target
 
 SOURCE_DEFAULT = "default"
-SOURCE_ENVIRONMENT = "environment"
 SOURCE_WEB = "web"
-SOURCES = (SOURCE_DEFAULT, SOURCE_ENVIRONMENT, SOURCE_WEB)
+SOURCES = (SOURCE_DEFAULT, SOURCE_WEB)
 
 EFFECTIVE_MODE_MOCK = "mock"
 EFFECTIVE_MODE_MODEL = "model"
 EFFECTIVE_MODES = (EFFECTIVE_MODE_MOCK, EFFECTIVE_MODE_MODEL)
 
 ADAPTER_NONE = "none"
-ADAPTER_LEGACY = "legacy"
 ADAPTER_CHAT = "chat"
-ADAPTERS = (ADAPTER_NONE, ADAPTER_LEGACY, ADAPTER_CHAT)
+ADAPTERS = (ADAPTER_NONE, ADAPTER_CHAT)
 
 FAILURE_CATEGORIES = (
     "invalid",
@@ -194,12 +192,7 @@ class ModelConfigStore:
         self._restore()
 
     def _apply_environment(self) -> None:
-        settings = self._settings
-        if settings.tutor_mode == "model" and settings.model_endpoint and settings.model_key:
-            self._source = SOURCE_ENVIRONMENT
-            self._adapter = ADAPTER_LEGACY
-            self._mode = EFFECTIVE_MODE_MODEL if settings.tutor_mode == "model" else EFFECTIVE_MODE_MOCK
-            return
+        """环境变量不再提供模型通路；只有网页设置生效，缺省为演示回复。"""
         self._source = SOURCE_DEFAULT
         self._adapter = ADAPTER_NONE
         self._mode = EFFECTIVE_MODE_MOCK
@@ -261,7 +254,7 @@ class ModelConfigStore:
             revision=self._revision,
             baseUrl=self._web.baseUrl if self._web else None,
             model=self._web.model if self._web else None,
-            apiKeyConfigured=bool(self._web or tested or (self._adapter == ADAPTER_LEGACY and self._settings.model_key)),
+            apiKeyConfigured=bool(self._web or tested),
             testedConfig={"baseUrl": tested.baseUrl, "model": tested.model, "testId": tested.testId}
             if tested and tested.testId else None,
         )

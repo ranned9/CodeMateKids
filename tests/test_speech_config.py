@@ -73,7 +73,6 @@ def test_complete_credentials_enable_speech(tmp_path) -> None:
     assert app.state.speech.disabled_reason == ""
     with TestClient(app) as client:
         data = client.get("/api/v1/startup/check").json()["data"]
-        assert data["tutorChatEnabled"] is True
         assert data["tutorSpeechEnabled"] is True
 
 
@@ -87,16 +86,6 @@ def test_unconfigured_startup_projects_false(tmp_path) -> None:
     )
     with TestClient(create_app(settings)) as client:
         data = client.get("/api/v1/startup/check").json()["data"]
-        assert data["tutorSpeechEnabled"] is False
-        assert data["tutorChatEnabled"] is True
-
-
-def test_chat_disabled_forces_speech_projection_false(tmp_path) -> None:
-    env = _env_with_sis(tmp_path, CMK_TUTOR_CHAT_ENABLED="0")
-    settings = load_settings(env)
-    with TestClient(create_app(settings)) as client:
-        data = client.get("/api/v1/startup/check").json()["data"]
-        assert data["tutorChatEnabled"] is False
         assert data["tutorSpeechEnabled"] is False
 
 

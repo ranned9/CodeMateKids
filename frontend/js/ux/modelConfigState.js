@@ -1,7 +1,7 @@
 /** 模型接入配置的前端镜像：只做展示与表单状态，不参与任何判定。
  *  判定真源为 backend/tutor/model_config.py。 */
 
-export const SOURCES = Object.freeze(["default", "environment", "web"]);
+export const SOURCES = Object.freeze(["default", "web"]);
 export const EFFECTIVE_MODES = Object.freeze(["mock", "model"]);
 export const FAILURE_CATEGORIES = Object.freeze([
   "invalid",
@@ -47,7 +47,6 @@ export const FAILURE_TEXT = Object.freeze({
 
 export const SOURCE_TEXT = Object.freeze({
   default: "默认演示回复",
-  environment: "启动配置",
   web: "网页配置",
 });
 

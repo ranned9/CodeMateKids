@@ -6,7 +6,7 @@ import { addSeenHint, buildLearningContext, createWorkspaceId, workspaceLearning
 import { createReplayPlayer } from "../ux/replayPlayer.js";
 import { AUDIO_FORMAT, PLAYBACK_STATES, RECORDER_STATES, createSpeechRecorder, mergeDraft, nextPlaybackState, snapshotMatches, speechCapabilities } from "../ux/speechRecorder.js";
 import { appendDiv, appendParagraph, clearNode } from "../util/dom.js";
-import { ACTION_LABEL, renderReplay } from "./tutor.js";
+import { ACTION_LABEL, addButton, renderReplay } from "../ux/tutorShared.js";
 
 const PRESS_TO_TALK_MS = 350;
 
@@ -539,7 +539,7 @@ export function createTutorChat({ elements, state, editor, onLocate, onReplayFra
     const runId = state.lastResultOwnership === "current" ? state.lastRunContext?.requestId : null;
     const learningContext = buildLearningContext({
       scope, program: buildProgram(state.root, task), runRequestId: runId,
-      predictionId: state.predictionIds?.get(snapshot.taskId), seenHintIds: state.seenHintIds,
+      seenHintIds: state.seenHintIds,
       workspaceSource: state.artifactSource, turnId: createWorkspaceId("turn"), replyToTurnId: awaiting,
     });
 
@@ -627,13 +627,4 @@ function appendReplyDetails(parent, reply) {
     appendParagraph(details, "模型暂时无法完成这次回答。");
   }
   parent.appendChild(details);
-}
-
-function addButton(parent, label, callback) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "ghost-button";
-  button.textContent = label;
-  button.addEventListener("click", callback);
-  parent.appendChild(button);
 }
