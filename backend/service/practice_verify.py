@@ -18,7 +18,7 @@ from backend.domain.practice import (
     stage_snapshot,
     trace_expectation,
 )
-from backend.domain.program import ProgramError, evaluate_criteria, validate_program
+from backend.domain.program import TURN_KINDS, ProgramError, evaluate_criteria, validate_program
 from backend.runner.supervisor import run_program
 
 VERIFY_LIMITS = {"wallTimeMs": 1200, "memoryMb": 64, "maxOutputBytes": 8192, "maxRecursionDepth": 60}
@@ -106,7 +106,7 @@ def _mutants(task: dict[str, Any], reference: dict[str, Any]) -> list[tuple[str,
             variants.append(("比较方式换一种", mutated))
         body = condition.get("body") or []
         first = body[0] if body else None
-        if isinstance(first, dict) and first.get("kind") == "motion.turn":
+        if isinstance(first, dict) and first.get("kind") in TURN_KINDS:
             mutated = deepcopy(reference)
             target = next(node for node in _nodes(mutated["root"]) if node.get("blockId") == condition.get("blockId"))
             turn = (target.get("body") or [None])[0]

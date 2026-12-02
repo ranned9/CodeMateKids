@@ -29,7 +29,7 @@ def _square_root() -> dict:
             {"times": 4},
             body=[
                 node("b-move", "motion.move", {"steps": 2}),
-                node("b-turn", "motion.turn", {"degrees": 90}),
+                node("b-turn", "motion.turn_left", {"degrees": 90}),
             ],
         ),
     )
@@ -66,8 +66,8 @@ def test_r1_simple_repeat_matches_known_shape() -> None:
 
 def test_non_right_angle_turns_move_and_replay() -> None:
     move = node("move", "motion.move", {})
-    custom = node("custom", "motion.turn", {"degrees": -12.5}, nxt=move)
-    preset = node("preset", "motion.turn", {"degrees": 45}, nxt=custom)
+    custom = node("custom", "motion.turn_right", {"degrees": 12.5}, nxt=move)
+    preset = node("preset", "motion.turn_left", {"degrees": 45}, nxt=custom)
     root = node("start", "event.start", {}, nxt=preset)
     result = _run(root)
     assert result["status"] == "completed"
@@ -79,6 +79,7 @@ def test_non_right_angle_turns_move_and_replay() -> None:
     replay = analyze(root, result["events"], result["objects"])
     assert replay.quality == "verified", replay.reason
     assert [action["heading"] for action in replay.actions] == [45, 32.5, 32.5]
+    assert [action.get("degrees") for action in replay.actions] == [45, -12.5, None]
 
 
 def test_replay_degrades_on_empty_or_disordered_events() -> None:

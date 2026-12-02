@@ -67,7 +67,7 @@ export class FieldControls {
         let control = this.controls.get(key);
         if (!control || control.choices !== inputField.choices || control.suggestions !== inputField.suggestions) {
           control?.element.remove();
-          control = this.create(node.blockId, inputField);
+          control = this.create(node.blockId, inputField, node.kind);
           this.controls.set(key, control);
         }
         const { element, input, caption, preset } = control;
@@ -117,11 +117,14 @@ export class FieldControls {
     return Boolean(control);
   }
 
-  create(blockId, field) {
+  create(blockId, field, kind = null) {
     const element = document.createElement("div");
     element.className = "canvas-field-control";
     const input = document.createElement(field.choices ? "select" : "input");
-    const label = { times: "重复次数", degrees: "转弯角度", threshold: "比较步数", operator: "比较方式" }[field.name];
+    const facing = kind === "motion.face";
+    const label = facing
+      ? "面向方向"
+      : { times: "重复次数", degrees: "转弯角度", threshold: "比较步数", operator: "比较方式" }[field.name];
     input.setAttribute("aria-label", label || field.label || field.name);
     let caption = null;
     let preset = null;
@@ -139,11 +142,12 @@ export class FieldControls {
       element.className += " has-presets";
       if (field.name === "degrees") element.dataset.unit = "°";
       preset = document.createElement("select");
-      preset.setAttribute("aria-label", "选择预设角度");
-      preset.title = "选择预设角度";
+      const presetLabel = facing ? "选择常用方向" : "选择预设角度";
+      preset.setAttribute("aria-label", presetLabel);
+      preset.title = presetLabel;
       const placeholder = document.createElement("option");
       placeholder.value = "";
-      placeholder.textContent = "选择预设角度";
+      placeholder.textContent = presetLabel;
       placeholder.disabled = true;
       placeholder.hidden = true;
       preset.appendChild(placeholder);

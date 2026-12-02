@@ -48,7 +48,13 @@ export function renderReplay(parent, player, isCurrent, onFrame) {
     if (!isCurrent()) return;
     const action = frame.action;
     const round = action?.round ? `第 ${action.round} 轮，` : "";
-    const motion = action?.kind === "motion.turn" ? `转弯 ${action.degrees}°` : `累计走了 ${action?.totalSteps} 步`;
+    const motion = action?.kind === "motion.turn_left"
+      ? `左转 ${action.degrees}°`
+      : action?.kind === "motion.turn_right"
+        ? `右转 ${Math.abs(action.degrees)}°`
+        : action?.kind === "motion.face"
+          ? `面向 ${action.degrees}°`
+          : `累计走了 ${action?.totalSteps} 步`;
     text.textContent = action
       ? `${round}${motion}。第 ${frame.index} 步，共展示 ${frame.total} 步。${frame.atEnd && frame.hasMore ? "后面还有动作。" : ""}`
       : "海龟在起点。";

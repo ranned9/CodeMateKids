@@ -9,10 +9,17 @@ from backend.tutor.classroom import Reply
 
 
 _FIELDS = {
-    "times": ("control.repeat", "重复次数", "次", "它决定循环里的动作会做几轮。"),
-    "degrees": ("motion.turn", "转弯角度", "°", "它决定执行这块积木时转多少度。"),
+    "times": (("control.repeat",), "重复次数", "次", "它决定循环里的动作会做几轮。"),
+    "degrees": (("motion.turn_left", "motion.turn_right"), "转弯角度", "°", "它决定执行这块积木时转多少度。"),
 }
 _NUMBER = r"\d{1,3}|[零一二两三四五六七八九十百]{1,3}"
+
+
+def _block_matches(block, spec):
+    """一个字段可能挂在多种积木上（左转和右转共用一个角度字段）。"""
+    return block is not None and block["kind"] in spec[0]
+
+
 _EDIT_REQUEST = re.compile(
     rf"(?:请)?(?:帮我|替我|你帮我)?(?:把|将)(?P<target>[^，。？！,!?]{{1,32}}?)"
     rf"(?:改成|调成|改为|调到|设为|设置为|设成)\s*(?P<value>{_NUMBER})"
@@ -93,10 +100,10 @@ def _requested_field(target, unit, blocks, selected_id):
     if selected and selected["kind"] == "value.number":
         selected = next(
             (block for block in blocks.values() for key in _FIELDS
-             if block["kind"] == _FIELDS[key][0] and block["inputs"].get(key) is selected),
+             if _block_matches(block, _FIELDS[key]) and block["inputs"].get(key) is selected),
             None,
         )
-    selected_field = next((key for key, spec in _FIELDS.items() if selected and selected["kind"] == spec[0]), None)
+    selected_field = next((key for key, spec in _FIELDS.items() if _block_matches(selected, spec)), None)
     named_fields = [key for key, token in (("times", "次数"), ("degrees", "角度"))
                     if token in target]
     if len(named_fields) > 1:
@@ -104,7 +111,8 @@ def _requested_field(target, unit, blocks, selected_id):
     name = named_fields[0] if named_fields else None
     if name is None:
         name = next((key for key, words in (("times", ("重复", "循环")),
-                                           ("degrees", ("转弯", "转个弯"))) if any(word in target for word in words)), None)
+                                           ("degrees", ("转弯", "转个弯", "左转", "右转")))
+                     if any(word in target for word in words)), None)
     referring_to_selection = any(word in target for word in ("这块", "这个", "这里", "它"))
     field = name or (selected_field if referring_to_selection else None)
     if field is None or (unit and _FIELDS[field][2] != unit.replace("度", "°")):
@@ -113,7 +121,7 @@ def _requested_field(target, unit, blocks, selected_id):
         return (field, selected) if selected_field == field else (None, None)
     if selected_field == field:
         return field, selected
-    candidates = [block for block in blocks.values() if block["kind"] == _FIELDS[field][0]]
+    candidates = [block for block in blocks.values() if _block_matches(block, _FIELDS[field])]
     return field, candidates[0] if len(candidates) == 1 else None
 
 

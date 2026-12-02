@@ -59,8 +59,12 @@ function previewCode(root, definitions) {
         }
       } else if (current.kind === "motion.move") {
         lines.push(`${pad}stage.move(${numberInputValue(current.inputs?.steps) ?? 1})`);
-      } else if (current.kind === "motion.turn") {
-        lines.push(`${pad}stage.turn(${numberInputValue(current.inputs?.degrees) ?? 90})`);
+      } else if (current.kind === "motion.turn_left") {
+        lines.push(`${pad}stage.turn_left(${numberInputValue(current.inputs?.degrees) ?? 90})`);
+      } else if (current.kind === "motion.turn_right") {
+        lines.push(`${pad}stage.turn_right(${numberInputValue(current.inputs?.degrees) ?? 90})`);
+      } else if (current.kind === "motion.face") {
+        lines.push(`${pad}stage.face(${numberInputValue(current.inputs?.degrees) ?? 0})`);
       } else if (current.kind === "look.say") {
         lines.push(`${pad}stage.say(${JSON.stringify(current.inputs?.text ?? "")})`);
       } else if (current.kind === "text.print") {
@@ -665,7 +669,12 @@ export class EditorView {
       return false;
     }
     const block = findBlock(this.state.root, blockId);
-    const eligibleField = { "control.repeat": "times", "motion.turn": "degrees" }[block?.kind];
+    const eligibleField = {
+      "control.repeat": "times",
+      "motion.turn_left": "degrees",
+      "motion.turn_right": "degrees",
+      "motion.face": "degrees",
+    }[block?.kind];
     if (!eligibleField || field !== eligibleField || numberInputValue(block.inputs?.[field]) !== before) {
       return false;
     }

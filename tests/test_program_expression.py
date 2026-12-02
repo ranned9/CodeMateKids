@@ -115,8 +115,10 @@ def test_number_block_in_repeat_uses_count_limits(value) -> None:
     ("motion.move", "steps", 0),
     ("motion.move", "steps", 1.5),
     ("motion.move", "steps", 101),
-    ("motion.turn", "degrees", float("nan")),
-    ("motion.turn", "degrees", float("inf")),
+    ("motion.turn_left", "degrees", float("nan")),
+    ("motion.turn_left", "degrees", float("inf")),
+    ("motion.turn_right", "degrees", -1),
+    ("motion.turn_right", "degrees", 181),
 ])
 def test_number_block_respects_motion_parameter_limits(kind, field, value) -> None:
     with pytest.raises(ProgramError) as exc:
@@ -125,7 +127,7 @@ def test_number_block_respects_motion_parameter_limits(kind, field, value) -> No
 
 
 def test_motion_number_blocks_roundtrip_and_execution(client) -> None:
-    turn = node("b-turn", "motion.turn", {"degrees": number("b-angle", 90)})
+    turn = node("b-turn", "motion.turn_left", {"degrees": number("b-angle", 90)})
     move = node("b-move", "motion.move", {"steps": number("b-steps", 3)}, nxt=turn)
     loop = node("b-repeat", "control.repeat", {"times": number("b-times", 2)}, body=[move])
     data = program(node("b-start", "event.start", {}, nxt=loop))

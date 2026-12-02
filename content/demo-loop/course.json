@@ -37,7 +37,9 @@
         "event.start",
         "control.repeat",
         "motion.move",
-        "motion.turn",
+        "motion.turn_left",
+        "motion.turn_right",
+        "motion.face",
         "control.if",
         "control.else"
       ],
@@ -115,7 +117,7 @@
         "metadata": {"createdAt": "2026-11-20T00:00:00Z", "updatedAt": "2026-11-20T00:00:00Z"}
       },
       "expectedBehavior": "舞台上出现四条一样长的边。海龟回到起点，朝向和开始时一样。",
-      "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn", "control.if", "control.else"],
+      "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "control.if", "control.else"],
       "successCriteria": [
         {"code": "square_origin_x", "description": "海龟左右回到起点", "check": {"object": "stage", "field": "x", "op": "eq", "value": 0}},
         {"code": "square_origin_y", "description": "海龟上下回到起点", "check": {"object": "stage", "field": "y", "op": "eq", "value": 0}},
@@ -141,7 +143,7 @@
       "taskId": "branch-crossroad",
       "type": "variant",
       "title": "走到路口再转弯",
-      "objective": "让海龟先直走 3 步到路口，用「如果」判断走过的步数。到路口时向上转 90°，再向前走 2 步。",
+      "objective": "让海龟先直走 3 步到路口，用「如果」判断走过的步数。到路口时左转 90°，再向前走 2 步。",
 
       "durationHint": "大约 5 分钟",
       "teaching": {
@@ -172,7 +174,7 @@
         "metadata": {"createdAt": "2026-11-26T00:00:00+08:00", "updatedAt": "2026-11-26T00:00:00+08:00"}
       },
       "expectedBehavior": "海龟先直走到路口，只在累计走了 3 步时转向上方，然后到达终点。",
-      "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn", "control.if", "control.else"],
+      "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "control.if", "control.else"],
       "successCriteria": [
         {"code": "crossroad_x", "description": "海龟先向右走满 3 步", "check": {"object": "stage", "field": "x", "op": "eq", "value": 3}},
         {"code": "crossroad_y", "description": "转弯后海龟向上走了 2 步", "check": {"object": "stage", "field": "y", "op": "eq", "value": 2}},
@@ -183,7 +185,7 @@
         {
           "code": "crossroad_conditional_turn",
           "description": "让「如果」里面的转弯在累计走了 3 步时执行。",
-          "check": {"kind": "motion.turn", "inside": "control.if", "atSteps": 3, "only": true}
+          "check": {"kind": "motion.turn_left", "inside": "control.if", "atSteps": 3, "only": true}
         }
       ],
       "commonErrors": [

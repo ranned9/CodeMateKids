@@ -31,8 +31,20 @@ ALLOWED_METADATA_KEYS = {"createdAt", "updatedAt"}
 
 # 程序树里的积木 kind：执行回放与正方形结构判定共用的拼写，不要各写一份。
 MOVE_KIND = "motion.move"
-TURN_KIND = "motion.turn"
+TURN_LEFT_KIND = "motion.turn_left"
+TURN_RIGHT_KIND = "motion.turn_right"
+TURN_KINDS = (TURN_LEFT_KIND, TURN_RIGHT_KIND)
+FACE_KIND = "motion.face"
+MAX_TURN_DEGREES = 180
+MAX_FACE_DEGREES = 360
 REPEAT_KIND = "control.repeat"
+
+
+def signed_turn_degrees(kind: str, degrees: Any) -> Any:
+    """把「方向 + 度数」还原成舞台的带符号转角：左转为正、右转为负。"""
+    if not isinstance(degrees, (int, float)) or isinstance(degrees, bool):
+        return degrees
+    return degrees if kind == TURN_LEFT_KIND else -degrees
 
 
 class ProgramError(ValueError):

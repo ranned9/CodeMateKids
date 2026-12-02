@@ -352,9 +352,9 @@ def test_chat_fallback_answers_the_question_when_model_repeats_or_fails(client, 
     first = _chat(client, app, scope, snapshot, "first", "我该从哪块积木开始？")
     assert first["mode"] == "model" and first["message"] == repeated_question
 
-    second = _chat(client, app, scope, snapshot, "second", "转个弯怎么用？", reply_to="first")
+    second = _chat(client, app, scope, snapshot, "second", "左转怎么用？", reply_to="first")
     assert second["mode"] == "mock" and second["fallbackReason"] == "repeated_question"
-    assert second["action"] == "explain" and "改变" in second["message"]
+    assert second["action"] == "explain" and "左转" in second["message"]
 
     third = _chat(client, app, scope, snapshot, "third", "这题要做什么？")
     assert third["mode"] == "mock" and third["fallbackReason"] == "invalid_response"
@@ -437,7 +437,7 @@ def test_square_chat_distinguishes_route_from_loop_structure(client, app):
     scope = _scope(client, "transfer-square", "square-lesson")
     chain = None
     for index in range(4):
-        turn = node(f"turn-{index}", "motion.turn", {"degrees": 90}, nxt=chain)
+        turn = node(f"turn-{index}", "motion.turn_left", {"degrees": 90}, nxt=chain)
         chain = node(f"move-{index}", "motion.move", {"steps": 2}, nxt=turn)
     unrolled = program(node("start", "event.start", {}, nxt=chain), "transfer-square")
     result = _run(client, app, student, scope, unrolled, "unrolled-square")

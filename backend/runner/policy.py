@@ -66,7 +66,9 @@ ALLOWED_BUILTIN_CALLS = {
     "round",
 }
 
-ALLOWED_STAGE_ATTRS = {"move", "turn", "say", "x", "y", "heading", "steps", "said"}
+ALLOWED_STAGE_ATTRS = {
+    "move", "turn_left", "turn_right", "face", "say", "x", "y", "heading", "steps", "said",
+}
 
 
 @dataclass

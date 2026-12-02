@@ -159,12 +159,12 @@ def test_same_program_is_deterministic() -> None:
 def test_repeat_executes_every_body_chain_in_order() -> None:
     data = simple_program()
     repeat = data["root"]["next"]
-    repeat["body"][0]["next"] = node("b-turn", "motion.turn", {"degrees": 90})
+    repeat["body"][0]["next"] = node("b-turn", "motion.turn_left", {"degrees": 90})
     repeat["body"].append(
         node("b-second-move", "motion.move", {"steps": 3}, nxt=node("b-say", "look.say", {"text": "完成"}))
     )
 
-    assert "向前走、转个弯、向前走、说句话" in validate_program(data).summary
+    assert "向前走、左转、向前走、说句话" in validate_program(data).summary
     result = _run(data)
     assert result["status"] == "completed"
     stage = result["objects"][0]

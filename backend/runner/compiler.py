@@ -86,9 +86,15 @@ class _Emitter:
                 self.emit_line(f"{pad}    pass", block_id)
         elif kind == "motion.move":
             self.emit_line(f"{pad}stage.move({move_step_count(node)})", block_id)
-        elif kind == "motion.turn":
+        elif kind == "motion.turn_left":
             degrees = number_input_value(inputs["degrees"])
-            self.emit_line(f"{pad}stage.turn({degrees!r})", block_id)
+            self.emit_line(f"{pad}stage.turn_left({degrees!r})", block_id)
+        elif kind == "motion.turn_right":
+            degrees = number_input_value(inputs["degrees"])
+            self.emit_line(f"{pad}stage.turn_right({degrees!r})", block_id)
+        elif kind == "motion.face":
+            degrees = number_input_value(inputs["degrees"])
+            self.emit_line(f"{pad}stage.face({degrees!r})", block_id)
         elif kind == "look.say":
             text = inputs.get("text", "")
             if not isinstance(text, str):

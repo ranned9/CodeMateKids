@@ -16,9 +16,9 @@ LIMITS = {"wallTimeMs": 3000, "memoryMb": 128, "maxOutputBytes": 16384, "maxRecu
 @pytest.mark.parametrize("debug", [False, True])
 def test_only_the_matching_branch_runs(steps, heading, debug):
     condition = node("if", "control.if", {"operator": ">=", "threshold": 1}, body=[
-        node("left", "motion.turn", {"degrees": 90}),
+        node("left", "motion.turn_left", {"degrees": 90}),
     ])
-    fallback = node("else", "control.else", {}, body=[node("right", "motion.turn", {"degrees": 270})])
+    fallback = node("else", "control.else", {}, body=[node("right", "motion.turn_right", {"degrees": 90})])
     repeat = node("loop", "control.repeat", {"times": 1}, body=[condition, fallback, node("last", "motion.move", {})])
     entry = node("first", "motion.move", {}, nxt=repeat) if steps else repeat
     payload = program(node("start", "event.start", {}, nxt=entry))
@@ -68,7 +68,7 @@ def test_crossroad_lesson_checks_route_and_executed_condition(client, attempt):
     task = next(task for task in body["tasks"] if task["taskId"] == task_id)
     payload = task["initialProgram"]
     loop = payload["root"]["next"]
-    turn = node("corner-turn", "motion.turn", {"degrees": 90})
+    turn = node("corner-turn", "motion.turn_left", {"degrees": 90})
     if attempt == "unguarded":
         loop["inputs"]["times"] = 3
         loop["next"] = {**turn, "next": node("after-corner", "control.repeat", {"times": 2}, body=[
@@ -78,7 +78,10 @@ def test_crossroad_lesson_checks_route_and_executed_condition(client, attempt):
         threshold = {"early": 2, "never_taken": 6}.get(attempt, 3)
         loop["body"].append(node("at-corner", "control.if", {"operator": "==", "threshold": threshold}, body=[turn]))
         if attempt == "extra_turn":
-            loop["next"] = node("extra-spin", "motion.turn", {"degrees": 360})
+            loop["next"] = node(
+                "extra-spin", "motion.turn_left", {"degrees": 180},
+                nxt=node("extra-spin-back", "motion.turn_left", {"degrees": 180}),
+            )
 
     request_id = f"run-crossroad-{attempt}"
     assert submit(client, payload, request_id).status_code == 200

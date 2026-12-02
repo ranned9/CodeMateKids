@@ -34,7 +34,7 @@ def _square_program() -> dict:
             "b-repeat",
             "control.repeat",
             {"times": 4},
-            body=[node("b-move", "motion.move", {"steps": 2}), node("b-turn", "motion.turn", {"degrees": 90})],
+            body=[node("b-move", "motion.move", {"steps": 2}), node("b-turn", "motion.turn_left", {"degrees": 90})],
         ),
     )
     return program(root, "transfer-square")

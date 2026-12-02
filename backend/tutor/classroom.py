@@ -28,7 +28,9 @@ _BLOCK_EXPLANATIONS = {
     "control.if": "「如果」会比较海龟已经走过的步数。条件成立时，就执行里面的动作。",
     "control.else": "把「否则」接在「如果」下面。条件不成立时，就执行「否则」里的动作。",
     "motion.move": "「向前走」让海龟朝当前方向走一步。",
-    "motion.turn": "转弯积木改变海龟面向的方向。接下来的前进会朝新的方向走。",
+    "motion.turn_left": "「左转」让海龟向左边转过一个角度，接下来的前进会朝新的方向走。",
+    "motion.turn_right": "「右转」让海龟向右边转过一个角度，接下来的前进会朝新的方向走。",
+    "motion.face": "「面向方向」让海龟直接朝一个方向站好。右边是 0 度，往上 90 度，往左 180 度，往下 270 度。",
     "event.start": "点击运行后，海龟会从开始积木接着往下做。",
     "value.number": "数字积木给旁边的指令提供一个数，例如重复次数或转弯角度。",
     "look.say": "「说句话」让海龟在舞台上说出你填的文字。",
@@ -41,7 +43,9 @@ _BLOCK_NAMES = {
     "control.if": r"如果积木|「如果」",
     "control.else": r"否则积木|「否则」",
     "motion.move": r"向前走|前进积木",
-    "motion.turn": r"转个弯|转弯积木",
+    "motion.turn_left": r"左转|左转弯",
+    "motion.turn_right": r"右转|右转弯",
+    "motion.face": r"面向|朝向|面向方向",
     "look.say": r"说句话|说话积木",
     "text.print": r"显示结果|打印积木",
     "value.number": r"数字积木|数值积木",
@@ -63,7 +67,7 @@ _SOCIAL_REPLIES = (
     (r"(?:我)?(?:今天)?(?:很|好|真|挺|特别)?(?:开心|高兴|兴奋)(?:了|呀|啊|呢)?", "听你这么说，我也替你高兴。"),
 )
 _LESSON_WORDS = re.compile(
-    r"积木|重复次数|循环|(?:向前|前进)|步数|几步|转弯|转个弯|海龟|正方形|"
+    r"积木|重复次数|循环|(?:向前|前进)|步数|几步|转弯|转个弯|左转|右转|面向|朝向|海龟|正方形|"
     r"运行|程序|编程|回放|画布|这题|题目|任务|卡住|没反应|没成功|做不出来|"
     r"给.{0,3}提示|怎么算|(?:哪|哪个|什么)数字|再举个例子"
 )
@@ -248,6 +252,9 @@ def _teaching_reply(message: str, context: dict) -> Reply:
         named = [kind for kind, names in _BLOCK_NAMES.items() if re.search(names, message)]
         if len(named) == 1:
             return Reply(_BLOCK_EXPLANATIONS[named[0]], "explain")
+        if not named and re.search(r"转弯|转个弯", message):
+            return Reply("转弯积木改变海龟面向的方向。「左转」向左边转，「右转」向右边转，"
+                         "两个积木最多都只能转 180 度。", "explain")
     if selected in _BLOCK_EXPLANATIONS and re.search(r"这|它|干嘛|意思|作用|数字|怎么|为什么", message):
         return Reply(_BLOCK_EXPLANATIONS[selected], "explain")
     if re.search(r"前进.{0,4}(几次|次数)|移动次数", message):

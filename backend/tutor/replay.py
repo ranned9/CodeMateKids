@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from backend.domain.program import (
-    MOVE_KIND, REPEAT_KIND, TURN_KIND, move_step_count, number_input_value,
+    FACE_KIND, MAX_FACE_DEGREES, MAX_TURN_DEGREES, MOVE_KIND, REPEAT_KIND, TURN_KINDS,
+    TURN_LEFT_KIND, TURN_RIGHT_KIND, move_step_count, number_input_value, signed_turn_degrees,
 )
 from backend.runner.runtime_api import Stage
 from backend.runner.protocol import MAX_EVENTS
@@ -123,7 +124,7 @@ def analyze(
         if kind == REPEAT_KIND and block_id == repeat_id:
             repeat_entries += 1
             continue
-        if kind not in (MOVE_KIND, TURN_KIND):
+        if kind not in (MOVE_KIND, FACE_KIND, *TURN_KINDS):
             continue
         parameter = "steps" if kind == MOVE_KIND else "degrees"
         amount = move_step_count(node) if kind == MOVE_KIND else number_input_value((node.get("inputs") or {}).get(parameter))
@@ -131,10 +132,22 @@ def analyze(
             return ReplayResult("unavailable", reason="unknown_motion_amount")
         if kind == MOVE_KIND:
             movement.move(amount)
+            shown = amount
+        elif kind == FACE_KIND:
+            if not 0 <= amount <= MAX_FACE_DEGREES:
+                return ReplayResult("unavailable", reason="unknown_motion_amount")
+            movement.face(amount)
+            shown = movement.heading
+        elif not 0 <= amount <= MAX_TURN_DEGREES:
+            return ReplayResult("unavailable", reason="unknown_motion_amount")
+        elif kind == TURN_LEFT_KIND:
+            movement.turn_left(amount)
+            shown = signed_turn_degrees(kind, amount)
         else:
-            movement.turn(amount)
+            movement.turn_right(amount)
+            shown = signed_turn_degrees(kind, amount)
         actions.append({
-            "blockId": block_id, "kind": kind, parameter: amount,
+            "blockId": block_id, "kind": kind, parameter: shown,
             "round": repeat_entries if repeat_id and REPEAT_KIND in ancestor_kinds[block_id] else None,
             "x": movement.x, "y": movement.y, "heading": movement.heading,
             "totalSteps": movement.steps, "moves": movement.moves,

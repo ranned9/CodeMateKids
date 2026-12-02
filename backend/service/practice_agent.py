@@ -44,7 +44,10 @@ def _move(block_id: str, nxt: dict | None = None) -> dict[str, Any]:
 
 
 def _turn(block_id: str, degrees: int, nxt: dict | None = None) -> dict[str, Any]:
-    node = {"blockId": block_id, "kind": "motion.turn", "inputs": {"degrees": degrees}}
+    """带符号角度落到新积木上：逆时针（正）用「左转」，顺时针（负）用「右转」，都不超过 180 度。"""
+    signed = (degrees + 180) % 360 - 180
+    kind = "motion.turn_left" if signed > 0 else "motion.turn_right"
+    node = {"blockId": block_id, "kind": kind, "inputs": {"degrees": abs(signed)}}
     if nxt is not None:
         node["next"] = nxt
     return node
@@ -66,7 +69,9 @@ def _loop_spec(tag: str, steps: int) -> dict[str, Any]:
         "objective": f"让海龟走到终点。这次要走 {steps} 步，想想重复几次能走完。",
         "stageScene": "beach",
         "route": [[0, 0], [steps, 0]],
-        "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn"],
+        "allowedBlockKinds": [
+            "event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right",
+        ],
         "referenceRoot": root,
         "hintLadder": [
             _hint(1, "ask_question", "目标要往前走几步？先数一数相同动作出现了几次。", "数一数要走的步数"),
@@ -96,7 +101,9 @@ def _square_spec(tag: str, degrees: int, laps: int) -> dict[str, Any]:
         "objective": f"让海龟沿四条边走{circle}回到起点。每条边走一步再转一个直角，两个动作放进同一个重复。",
         "stageScene": "grid",
         "route": route,
-        "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn"],
+        "allowedBlockKinds": [
+            "event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right",
+        ],
         "referenceRoot": root,
         "hintLadder": [
             _hint(1, "ask_question", "走完一条边后，海龟要怎么面向下一条边？", "找一找能转弯的积木"),
@@ -128,7 +135,8 @@ def _crossroad_spec(tag: str, before: int, after: int, degrees: int) -> dict[str
         "stageScene": "road",
         "route": [[0, 0], [before, 0], [before, dy]],
         "allowedBlockKinds": [
-            "event.start", "control.repeat", "motion.move", "motion.turn", "control.if", "control.else",
+            "event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right",
+            "control.if", "control.else",
         ],
         "referenceRoot": root,
         "hintLadder": [
@@ -252,7 +260,7 @@ def _model_prompt(bundle, source_task: dict[str, Any], difficulty: int) -> list[
         "rules": [
             "只输出一个 JSON 对象，不要解释。",
             "积木节点字段：blockId（唯一字符串）、kind、inputs、body（仅容器积木）、next。",
-            "motion.move 每次走 1 步；control.repeat 用 inputs.times；motion.turn 用 inputs.degrees；",
+            "motion.move 每次走 1 步；control.repeat 用 inputs.times；motion.turn_left / motion.turn_right 用 inputs.degrees（0 到 180）；",
             "control.if 用 inputs.operator（>= == <）与 inputs.threshold，比较的是累计步数。",
             "只在需要一次转弯时用「==」，用「>=」会在每一轮都触发。",
             "route 必须与 referenceRoot 实际走出的拐点完全一致。",

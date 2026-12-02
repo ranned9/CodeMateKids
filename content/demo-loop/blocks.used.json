@@ -6,6 +6,8 @@
     "control.if",
     "control.else",
     "motion.move",
-    "motion.turn"
+    "motion.turn_left",
+    "motion.turn_right",
+    "motion.face"
   ]
 }

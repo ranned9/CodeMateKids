@@ -178,8 +178,8 @@
       "testCaseRefs": ["TC-MOVE-01", "TC-MOVE-NEG-EMPTY"]
     },
     {
-      "kind": "motion.turn",
-      "displayName": "转个弯",
+      "kind": "motion.turn_left",
+      "displayName": "左转",
       "symbol": "statement",
       "outputType": "statement",
       "syntaxCategory": "control_flow",
@@ -201,14 +201,83 @@
           "acceptsNumberBlock": true,
           "required": true,
           "defaultValue": 90,
-          "suggestions": [30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330]
+          "range": {"min": 0, "max": 180},
+          "suggestions": [30, 45, 60, 90, 120, 135, 150, 180]
         }
       ],
       "scopeRule": "none",
       "targetAnchor": "python.call",
-      "blockedHint": "可以直接输入转弯度数，或从下拉菜单选择常用角度。",
+      "blockedHint": "朝左边转一个弯，最多 180 度。可以直接输入度数，或从下拉菜单选择常用角度。",
       "runnable": true,
-      "testCaseRefs": ["TC-TURN-01", "TC-TURN-NEG-NUMBER"]
+      "testCaseRefs": ["TC-TURN-LEFT-01", "TC-TURN-LEFT-NEG-NUMBER"]
+    },
+    {
+      "kind": "motion.turn_right",
+      "displayName": "右转",
+      "symbol": "statement",
+      "outputType": "statement",
+      "syntaxCategory": "control_flow",
+      "definitionVersion": 1,
+      "ports": [
+        {
+          "id": "out_next",
+          "direction": "out",
+          "portType": "statement-next",
+          "accepts": ["statement-next"],
+          "required": false
+        }
+      ],
+      "fields": [
+        {
+          "name": "degrees",
+          "label": "角度",
+          "valueType": "number",
+          "acceptsNumberBlock": true,
+          "required": true,
+          "defaultValue": 90,
+          "range": {"min": 0, "max": 180},
+          "suggestions": [30, 45, 60, 90, 120, 135, 150, 180]
+        }
+      ],
+      "scopeRule": "none",
+      "targetAnchor": "python.call",
+      "blockedHint": "朝右边转一个弯，最多 180 度。可以直接输入度数，或从下拉菜单选择常用角度。",
+      "runnable": true,
+      "testCaseRefs": ["TC-TURN-RIGHT-01", "TC-TURN-RIGHT-NEG-NUMBER"]
+    },
+    {
+      "kind": "motion.face",
+      "displayName": "面向方向",
+      "symbol": "statement",
+      "outputType": "statement",
+      "syntaxCategory": "control_flow",
+      "definitionVersion": 1,
+      "ports": [
+        {
+          "id": "out_next",
+          "direction": "out",
+          "portType": "statement-next",
+          "accepts": ["statement-next"],
+          "required": false
+        }
+      ],
+      "fields": [
+        {
+          "name": "degrees",
+          "label": "方向",
+          "valueType": "number",
+          "acceptsNumberBlock": true,
+          "required": true,
+          "defaultValue": 0,
+          "range": {"min": 0, "max": 360},
+          "suggestions": [0, 90, 180, 270]
+        }
+      ],
+      "scopeRule": "none",
+      "targetAnchor": "python.call",
+      "blockedHint": "让海龟直接面向一个方向。右边是 0 度，往上 90 度，最多到 360 度。",
+      "runnable": true,
+      "testCaseRefs": ["TC-FACE-01", "TC-FACE-NEG-NUMBER"]
     },
     {
       "kind": "look.say",

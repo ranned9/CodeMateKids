@@ -14,7 +14,9 @@ EXPECTED_KINDS = {
     "event.start",
     "control.repeat",
     "motion.move",
-    "motion.turn",
+    "motion.turn_left",
+    "motion.turn_right",
+    "motion.face",
     "control.if",
     "control.else",
 }

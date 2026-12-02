@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.domain.blocks import BlocksRegistry, load_blocks
-from backend.domain.program import ProgramError, valid_stage_goal, validate_program
+from backend.domain.program import TURN_KINDS, ProgramError, valid_stage_goal, validate_program
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError
 from backend.infra.patterns import CONTENT_VERSION_RE, IDENTIFIER_RE
@@ -353,7 +353,7 @@ def _validate_execution_criteria(task: dict[str, Any]) -> None:
         required = {"kind", "inside", "atSteps"}
         if (
             not isinstance(check, dict) or not required <= check.keys() or check.keys() - required - {"only"}
-            or check["kind"] != "motion.turn" or check["inside"] not in ("control.if", "control.else")
+            or check["kind"] not in TURN_KINDS or check["inside"] not in ("control.if", "control.else")
             or type(check["atSteps"]) is not int or check["atSteps"] < 0
             or type(check.get("only", False)) is not bool
             or not _short_text(rule.get("code"), 64) or not _short_text(rule.get("description"))

@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from math import isfinite
 from typing import Any
 
-from backend.domain.program import MOVE_KIND, REPEAT_KIND, TURN_KIND, move_step_count
+from backend.domain.program import (
+    FACE_KIND, MOVE_KIND, REPEAT_KIND, TURN_KINDS, move_step_count, signed_turn_degrees,
+)
 from backend.domain.program import number_input_value as _number
 from backend.runner.runtime_api import turn_heading
 
@@ -63,7 +65,7 @@ def inspect(root: dict[str, Any] | list[dict[str, Any]] | None, suggested_steps_
                     nested_repeat = True
                 for child in item.get("body") or []:
                     walk(child, True)
-            elif kind in (MOVE_KIND, TURN_KIND):
+            elif kind in (MOVE_KIND, FACE_KIND, *TURN_KINDS):
                 if not inside_repeat:
                     outside_moves += 1
                 if kind == MOVE_KIND:
@@ -90,7 +92,7 @@ def inspect(root: dict[str, Any] | list[dict[str, Any]] | None, suggested_steps_
     report.repeat_times = int(times) if isinstance(times, (int, float)) else None
     body = _flat_body(loop)
     moves = [item for item in body if item.get("kind") == MOVE_KIND]
-    turns = [item for item in body if item.get("kind") == TURN_KIND]
+    turns = [item for item in body if item.get("kind") in TURN_KINDS]
     if len(moves) == 1:
         steps = move_step_count(moves[0])
         report.steps_per_move = int(steps) if isinstance(steps, (int, float)) else None
@@ -98,7 +100,7 @@ def inspect(root: dict[str, Any] | list[dict[str, Any]] | None, suggested_steps_
     if len(turns) == 1:
         degrees = _number((turns[0].get("inputs") or {}).get("degrees"))
         if type(degrees) is int or (type(degrees) is float and isfinite(degrees)):
-            report.turn_degrees = turn_heading(0, degrees)
+            report.turn_degrees = turn_heading(0, signed_turn_degrees(turns[0].get("kind"), degrees))
 
     motion = [item.get("kind") for item in body if item.get("kind") not in HARMLESS_KINDS]
     report.simple_move_loop = report.single_repeat and outside_moves == 0 and motion == [MOVE_KIND]
@@ -109,7 +111,9 @@ def inspect(root: dict[str, Any] | list[dict[str, Any]] | None, suggested_steps_
         and (suggested_steps_per_move is None or report.steps_per_move == suggested_steps_per_move)
         and report.turn_degrees in (90, 270)
         and report.repeat_times == 4
-        and motion == [MOVE_KIND, TURN_KIND]
+        and len(motion) == 2
+        and motion[0] == MOVE_KIND
+        and motion[1] in TURN_KINDS
     )
     if not report.body_ok:
         report.reasons.append("loop_body_not_square")

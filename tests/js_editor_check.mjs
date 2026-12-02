@@ -283,7 +283,7 @@ assert.equal(selfPlan.root, richRoot);
 const bodyRoot = model.createBlock(definitions.get("event.start"));
 const bodyRepeat = model.createBlock(definitions.get("control.repeat"));
 const firstChild = model.createBlock(definitions.get("motion.move"));
-const lastChild = model.createBlock(definitions.get("motion.turn"));
+const lastChild = model.createBlock(definitions.get("motion.turn_left"));
 firstChild.next = lastChild;
 bodyRepeat.body = [firstChild];
 bodyRoot.next = bodyRepeat;
@@ -299,8 +299,8 @@ assert.equal(insertedChain.next.blockId, insertPlan.node.blockId);
 assert.equal(insertedChain.next.next.blockId, lastChild.blockId);
 const movePlan = model.planDrop(insertPlan.root, {
   blockId: lastChild.blockId,
-  kind: "motion.turn",
-  definition: definitions.get("motion.turn"),
+  kind: "motion.turn_left",
+  definition: definitions.get("motion.turn_left"),
   targetId: `root@after:${bodyRoot.blockId}`,
 });
 assert.equal(movePlan.ok, true);
@@ -342,7 +342,7 @@ EditorView.prototype.refresh.call({
   measure() {},
   render() {},
 });
-const firstChainEnd = preview.textContent.indexOf("    stage.turn(");
+const firstChainEnd = preview.textContent.indexOf("    stage.turn_left(");
 assert.ok(firstChainEnd >= 0);
 assert.ok(preview.textContent.indexOf('    stage.say("第二条链")') > firstChainEnd);
 

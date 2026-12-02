@@ -64,7 +64,7 @@
 
 - `GET /course` 返回 `CMK_COURSE_DIR` 配置的活动课包。旧入口 `GET /course/{course_id}` 仍可用，路径 ID 需与活动课包的 `courseId` 一致。
 - 响应中的 `entryTaskId` 指向主任务。任务的 `nextTaskId`、`successCriteria`、`programCriteria`、`executionCriteria` 和 `teaching` 来自课包。总结按任务链接推荐首个可运行且尚未完成的关卡。
-- 执行条件 `{kind:"motion.turn", inside:"control.if", atSteps:3, only:true}` 校验已执行动作属于指定分支，且发生时累计步数为 3。开启 `only` 时整轮只允许该类动作出现一次。后端用完整事件和舞台终态核对，证据不完整时该条件无法通过。
+- 执行条件 `{kind:"motion.turn_left", inside:"control.if", atSteps:3, only:true}` 校验已执行动作属于指定分支，且发生时累计步数为 3。`kind` 取 `motion.turn_left` 或 `motion.turn_right`，两种转向积木的度数都不超过 180 度（`degrees` 记为正数，方向由积木种类决定）。开启 `only` 时整轮只允许该类动作出现一次。后端用完整事件和舞台终态核对，证据不完整时该条件无法通过。
 - 课程加载期对每个任务 `initialProgram` 执行完整程序结构校验：
   - 结构/规模/课程引用错误 → 课程加载失败（既有 `COURSE_VERSION_UNSUPPORTED`，开发者详情含 `task/code/block`）；
   - 含不可运行积木 → 仅该任务 `blocked`，其他任务不受影响。
@@ -77,7 +77,7 @@
 
 ## 7. 当前作品与程序校验
 
-- 重复次数接受 `1–100` 的整数。新放置的「向前走」每次走一步，旧作品的 `steps` 仍接受 `1–100` 的整数。转角接受有限数值，含负数和小数。正方形按归一化后的 `90°` 或 `270°` 验证直角。这些参数在作品格式中也可存放 `value.number` 积木。移走数字积木后恢复字段默认值。
+- 重复次数接受 `1–100` 的整数。新放置的「向前走」每次走一步，旧作品的 `steps` 仍接受 `1–100` 的整数。转角接受 `0–180` 的有限数值（含小数），方向由积木种类决定：「左转」沿逆时针、「右转」沿顺时针。「面向方向」接受 `0–360` 的有限数值（含小数），直接设定朝向：`0` 是右边（`+x`），角度按逆时针增大，`360` 等同 `0`。正方形按归一化后的 `90°` 或 `270°` 验证直角。这些参数在作品格式中也可存放 `value.number` 积木。移走数字积木后恢复字段默认值。
 - 循环体按 `body` 数组顺序处理每条语句链，各链自头部沿 `next` 执行。
 - 当前作品格式的 `courseRef.version` 必须是正整数。格式不合法时，保存和打开返回 `422 PROGRAM_SCHEMA_INVALID`。课程版本格式合法但本机缺失时，保存返回 `409 COURSE_VERSION_UNSUPPORTED`，打开返回只读结果和原因。
 - 旧版作品迁移时可将整数版本字符串转换为整数。无法转换的旧版版本字符串返回 `422 PROGRAM_MIGRATION_FAILED`。

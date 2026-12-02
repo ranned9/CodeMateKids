@@ -150,7 +150,11 @@ toolboxItems.children[0].click();
 assert.match(element("toast").textContent, /演示课不使用类/);
 categories.children.find((item) => item.dataset.category === "全部").click();
 assert.deepEqual(toolboxItems.children.map((item) => item.dataset.kind).sort(),
-  ["event.start", "control.repeat", "control.if", "control.else", "motion.move", "motion.turn"].sort());
+  ["event.start", "control.repeat", "control.if", "control.else", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face"].sort());
+categories.children.find((item) => item.dataset.category === "动作").click();
+assert.deepEqual(toolboxItems.children.map((item) => item.dataset.kind),
+  ["motion.move", "motion.turn_left", "motion.turn_right", "motion.face"]);
+categories.children.find((item) => item.dataset.category === "全部").click();
 const startItem = toolboxItems.children.find((item) => item.dataset.kind === "event.start");
 startItem.listeners.get("pointerdown")({
   button: 0, pointerId: 1, clientX: 360, clientY: 230, preventDefault: noOp,
@@ -362,21 +366,27 @@ assert.deepEqual(state.root.next.body[0].inputs, {});
 assert.match(element("code-preview-text").textContent, /stage\.move\(1\)/);
 
 editor.selectBlock(moveId);
-assert.equal(editor.insertFromToolbox("motion.turn"), true);
+assert.equal(editor.insertFromToolbox("motion.turn_left"), true);
 const turnId = state.selectedBlockId;
 const angleControl = editor.fieldControls.get(turnId, "degrees");
 assert.equal(angleControl.input.type, "number");
 assert.deepEqual(angleControl.preset.children.slice(1).map((option) => Number(option.value)),
-  Array.from({ length: 359 }, (_, index) => index + 1).filter((angle) => angle % 30 === 0 || angle % 45 === 0));
-setControl(angleControl, 360);
-assert.match(element("code-preview-text").textContent, /stage\.turn\(360\)/);
+  [30, 45, 60, 90, 120, 135, 150, 180]);
+assert.match(element("code-preview-text").textContent, /stage\.turn_left\(90\)/);
+setControl(angleControl, 181);
+assert.equal(angleControl.input.value, "90");
+assert.match(element("toast").textContent, /不能大于 180/);
 setControl({ input: angleControl.preset }, 45);
 assert.equal(angleControl.input.value, "45");
-assert.match(element("code-preview-text").textContent, /stage\.turn\(45\)/);
+assert.match(element("code-preview-text").textContent, /stage\.turn_left\(45\)/);
 setControl(angleControl, -32.5);
-assert.match(element("code-preview-text").textContent, /stage\.turn\(-32\.5\)/);
+assert.equal(angleControl.input.value, "45");
+assert.match(element("toast").textContent, /不能小于 0/);
 setControl(angleControl, "Infinity");
-assert.equal(angleControl.input.value, "-32.5");
+assert.equal(angleControl.input.value, "45");
+setControl(angleControl, 180);
+assert.match(element("code-preview-text").textContent, /stage\.turn_left\(180\)/);
+setControl(angleControl, 90);
 const angleTarget = editor.layout.targets.find((target) => target.id === `expr:${turnId}.degrees`);
 const anglePoint = { x: angleTarget.rect.x + angleTarget.rect.w / 2, y: angleTarget.rect.y + angleTarget.rect.h / 2 };
 const anglePreview = editor.dnd.buildPreview(anglePoint, {
@@ -386,13 +396,35 @@ const anglePreview = editor.dnd.buildPreview(anglePoint, {
 assert.equal(anglePreview.valid, true);
 assert.equal(editor.commitDrop(null, "value.number", anglePreview), true);
 const angleId = state.selectedBlockId;
-assert.match(element("code-preview-text").textContent, /stage\.turn\(1\)/);
+assert.match(element("code-preview-text").textContent, /stage\.turn_left\(1\)/);
 editor.commitFieldValue(angleId, "value", "91.5");
-assert.match(element("code-preview-text").textContent, /stage\.turn\(91\.5\)/);
+assert.match(element("code-preview-text").textContent, /stage\.turn_left\(91\.5\)/);
 setControl(editor.fieldControls.get(angleId, "value"), 270);
-assert.match(element("code-preview-text").textContent, /stage\.turn\(270\)/);
+assert.equal(editor.fieldControls.get(angleId, "value").input.value, "91.5");
+assert.match(element("toast").textContent, /不能大于 180/);
 assert.equal(editor.deleteBlock(angleId), true);
-assert.match(element("code-preview-text").textContent, /stage\.turn\(90\)/);
+assert.match(element("code-preview-text").textContent, /stage\.turn_left\(90\)/);
+
+editor.selectBlock(turnId);
+assert.equal(editor.insertFromToolbox("motion.face"), true);
+const faceId = state.selectedBlockId;
+const faceControl = editor.fieldControls.get(faceId, "degrees");
+assert.match(element("code-preview-text").textContent, /stage\.face\(0\)/);
+assert.deepEqual(faceControl.preset.children.slice(1).map((option) => Number(option.value)),
+  [0, 90, 180, 270]);
+setControl(faceControl, 361);
+assert.equal(faceControl.input.value, "0");
+assert.match(element("toast").textContent, /不能大于 360/);
+setControl(faceControl, -1);
+assert.equal(faceControl.input.value, "0");
+assert.match(element("toast").textContent, /不能小于 0/);
+setControl({ input: faceControl.preset }, 180);
+assert.equal(faceControl.input.value, "180");
+assert.match(element("code-preview-text").textContent, /stage\.face\(180\)/);
+setControl(faceControl, 360);
+assert.match(element("code-preview-text").textContent, /stage\.face\(360\)/);
+assert.equal(editor.deleteBlock(faceId), true);
+assert.equal(element("code-preview-text").textContent.includes("stage.face"), false);
 
 editor.selectBlock(loopId);
 assert.equal(editor.insertFromToolbox("control.if"), true);
@@ -424,8 +456,8 @@ const crossroadIf = state.selectedBlockId;
 assert.equal(document.activeElement.dataset.blockId, crossroadIf);
 editor.commitFieldValue(crossroadIf, "operator", "==");
 editor.commitFieldValue(crossroadIf, "threshold", "3");
-assert.equal(editor.insertFromToolbox("motion.turn"), true);
-assert.match(element("code-preview-text").textContent, /if stage\.steps == 3:\n        stage\.turn\(90\)/);
+assert.equal(editor.insertFromToolbox("motion.turn_left"), true);
+assert.match(element("code-preview-text").textContent, /if stage\.steps == 3:\n        stage\.turn_left\(90\)/);
 await element("reset-button").click();
 
 function memoryStorage() {
@@ -493,13 +525,13 @@ currentEditor.commitFieldValue(conditionId, "operator", "<");
 assert.equal(currentEditor.insertFromToolbox("motion.move"), true);
 currentEditor.selectBlock(conditionId);
 assert.equal(currentEditor.insertFromToolbox("control.else"), true);
-assert.equal(currentEditor.insertFromToolbox("motion.turn"), true);
+assert.equal(currentEditor.insertFromToolbox("motion.turn_right"), true);
 const condition = state.root.next;
 assert.deepEqual(condition.inputs, { operator: "<", threshold: 2 });
 assert.equal(condition.body[0].kind, "motion.move");
 assert.equal(condition.next.kind, "control.else");
-assert.equal(condition.next.body[0].kind, "motion.turn");
-assert.match(element("code-preview-text").textContent, /if stage\.steps < 2:\n    stage\.move\(1\)\nelse:\n    stage\.turn\(90\)/);
+assert.equal(condition.next.body[0].kind, "motion.turn_right");
+assert.match(element("code-preview-text").textContent, /if stage\.steps < 2:\n    stage\.move\(1\)\nelse:\n    stage\.turn_right\(90\)/);
 currentEditor.selectBlock(conditionId);
 assert.equal(currentEditor.insertFromToolbox("control.else"), false);
 

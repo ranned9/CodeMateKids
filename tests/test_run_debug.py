@@ -14,7 +14,7 @@ from tests.helpers import drain, node, program, simple_program, submit
 def test_debug_run_pauses_and_steps_through_loop(client, app):
     root = node("start", "event.start", {}, nxt=node(
         "repeat", "control.repeat", {"times": 2},
-        body=[node("move", "motion.move", {"steps": 2}), node("turn", "motion.turn", {"degrees": 90})],
+        body=[node("move", "motion.move", {"steps": 2}), node("turn", "motion.turn_left", {"degrees": 90})],
         nxt=node("say", "look.say", {"text": "完成啦"}),
     ))
     payload = program(root)
