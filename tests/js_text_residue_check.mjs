@@ -17,9 +17,6 @@ const PREDICTION_FILES = [
 
 function listFiles(directory, extensions) {
   return readdirSync(directory).flatMap((name) => {
-    if (name.startsWith("backup-")) {
-      return [];
-    }
     const full = path.join(directory, name);
     if (statSync(full).isDirectory()) {
       return listFiles(full, extensions);
@@ -53,7 +50,6 @@ scan(PREDICTION_FILES.map((file) => path.join(root, file)), EXAMPLE_KEYWORDS, "�
 const walkFiles = [
   path.join(root, "README.md"),
   ...listFiles(path.join(root, "docs"), [".md"]),
-  ...listFiles(path.join(root, "mockups"), [".html"]),
   ...PREDICTION_FILES.map((file) => path.join(root, file)),
 ];
 scan(walkFiles, WALK_KEYWORDS, "「走六步」相关文案");

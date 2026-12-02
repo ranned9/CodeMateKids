@@ -29,6 +29,7 @@ oh_modules/
 .merkle-snapshot.json
 .codeartsdoer/
 .arts/
+.dsh-screen-only/
 .idea/
 .vscode/
 

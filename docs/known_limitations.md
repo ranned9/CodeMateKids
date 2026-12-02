@@ -26,7 +26,7 @@
 
 作品格式依照[当前接口契约](api-contract.md)验证。实际回滚演练仍待执行，回滚时以同一交付点的前端与课程包复验作品副本。
 
-历史回滚方案及阶段结果见[拖放修复指南](archive/toolbox-drag-and-nesting-fix-guide.md)、[交互恢复计划](archive/interactive-blocks-recovery-plan.md)和[验收记录](acceptance.md)。
+历史设计资料见[归档说明](archive/README.md)，各阶段结果见[验收记录](acceptance.md)。
 
 ### 教学增强的验证边界
 

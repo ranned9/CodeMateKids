@@ -150,6 +150,23 @@ def test_course_schema_accepts_current_pack() -> None:
     assert validate(_course(), schema) == []
 
 
+def test_course_schema_enforces_unique_items_and_length_limits() -> None:
+    """helper 曾漏实现 uniqueItems/minLength/maxLength，这些坏数据过去会被断成通过。"""
+    schema = _json("schemas/course.v1.json")
+
+    duplicated = copy.deepcopy(_course())
+    duplicated["tasks"][0]["teaching"]["knowledgePointIds"] = ["kp.loop", "kp.loop"]
+    assert validate(duplicated, schema), "uniqueItems 必须拒绝重复的知识点"
+
+    blank_title = copy.deepcopy(_course())
+    blank_title["title"] = ""
+    assert validate(blank_title, schema), "minLength 必须拒绝空标题"
+
+    long_title = copy.deepcopy(_course())
+    long_title["title"] = "超" * 21
+    assert validate(long_title, schema), "maxLength 必须拒绝超长标题"
+
+
 def test_legacy_example_content_pack_loads_and_runs(settings, tmp_path) -> None:
     pack = tmp_path / "legacy-example-pack"
     shutil.copytree(ROOT / "content" / "demo-loop", pack)

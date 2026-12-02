@@ -55,9 +55,13 @@ def validate(instance: Any, schema: dict[str, Any], root: dict[str, Any] | None 
     if "const" in schema and instance != schema["const"]:
         errors.append(f"{path}: 应等于常量 {schema['const']!r}")
 
-    if isinstance(instance, str) and "pattern" in schema:
-        if re.search(schema["pattern"], instance) is None:
+    if isinstance(instance, str):
+        if "pattern" in schema and re.search(schema["pattern"], instance) is None:
             errors.append(f"{path}: {instance!r} 不匹配 {schema['pattern']}")
+        if "minLength" in schema and len(instance) < schema["minLength"]:
+            errors.append(f"{path}: 长度 {len(instance)} 小于 {schema['minLength']}")
+        if "maxLength" in schema and len(instance) > schema["maxLength"]:
+            errors.append(f"{path}: 长度 {len(instance)} 大于 {schema['maxLength']}")
 
     if isinstance(instance, (int, float)) and not isinstance(instance, bool):
         if "minimum" in schema and instance < schema["minimum"]:
@@ -82,6 +86,12 @@ def validate(instance: Any, schema: dict[str, Any], root: dict[str, Any] | None 
             errors.append(f"{path}: 元素数 {len(instance)} 小于 {schema['minItems']}")
         if "maxItems" in schema and len(instance) > schema["maxItems"]:
             errors.append(f"{path}: 元素数 {len(instance)} 大于 {schema['maxItems']}")
+        if schema.get("uniqueItems"):
+            seen: list[Any] = []
+            for index, item in enumerate(instance):
+                if item in seen:
+                    errors.append(f"{path}: 第 {index} 个元素重复（uniqueItems）")
+                seen.append(item)
         item_schema = schema.get("items")
         if item_schema:
             for index, item in enumerate(instance):

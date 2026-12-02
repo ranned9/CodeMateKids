@@ -137,8 +137,3 @@ def test_replay_clips_actions_and_reports_has_more() -> None:
 def test_replay_without_stage_is_unavailable() -> None:
     result = _run(_square_root(), "transfer-square")
     assert analyze(_square_root(), result["events"], []).quality == "unavailable"
-
-
-@pytest.mark.skipif(False, reason="占位：环境已是 Python 3.12")
-def test_python_version_guard_placeholder() -> None:
-    assert True

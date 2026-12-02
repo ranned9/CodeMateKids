@@ -1,10 +1,10 @@
 # Python 3.12 能力矩阵快照
 
-> 生成时间：2026-11-14（本地）
-> 规则：仅当正向、负向、运行语义与安全测试全部通过才可标记 tested；本期没有条目达到 tested。
+> 本页由 `scripts/gen_matrix_doc.py` 从 `schemas/feature_matrix.v1.json` 生成，请勿手工编辑。
+> 规则：仅当正向、负向、运行语义与安全测试全部通过才可标记 tested
 
-- 条目总数：19
-- implemented：3
+- 条目总数：20
+- implemented：4
 - limited：1
 - not_started：13
 - rejected_by_policy：2
@@ -18,6 +18,7 @@
 | operators.expression | operators | 算术/比较/布尔/条件表达式 | value.calc | 是 | 是 | allowed | implemented | 仅提供四则运算积木 |
 | assignment.statement | assignment | 简单/链式/增强赋值、解包、del、海象 | — | 否 | 否 | limited | not_started | 未提供对应积木 |
 | control_flow.loop | control_flow | for/while/break/continue | control.repeat | 是 | 是 | allowed | implemented | 仅固定次数循环，不含 while |
+| control_flow.branch | control_flow | if/else | control.if | 是 | 是 | allowed | implemented | 比较角色累计步数，支持可选的否则分支 |
 | comprehension.expression | comprehension | 列表/集合/字典推导式、生成器表达式 | — | 否 | 否 | limited | not_started | 未提供对应积木 |
 | function.definition | function | def/return/递归/全部参数形式 | — | 否 | 否 | limited | not_started | 运行器设置递归深度 200 上限 |
 | lambda.closure | lambda_closure | lambda、闭包、nonlocal | — | 否 | 否 | limited | not_started | 未提供对应积木 |

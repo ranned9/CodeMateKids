@@ -12,10 +12,20 @@
 | [AI 老师对话与学习记忆开发文档](CodeMateKids_AI老师对话与学习记忆开发文档.md) | 0.6.0 多轮对话、学习记忆与档案 | 对话协议已由[接口契约第 9 节](../api-contract.md)取代 |
 | [网页模型接入与教学Agent开发文档](CodeMateKids_网页模型接入与教学Agent开发文档.md) | 0.7.0 网页模型接入与教学 Agent | 接入方式见 `docs/api-contract.md` |
 | [AI 老师语音对话开发文档](CodeMateKids_AI老师语音对话开发文档.md) | 0.8.0 语音对话设计 | 仍在用的行为见 `docs/run.md` |
-| [UI/UX 改造建议](CodeMateKids_UI_UX_改造建议.md) | 0.3.0 界面改造建议 | 已被综合改造方案取代 |
 | [UI/UX 综合改造方案](CodeMateKids_UI_UX_综合改造方案.md) | 0.4.0 界面改造实施方案与任务拆分 | 已实施，仅留作设计依据 |
-| [缺陷审查与修复计划](bug-audit-and-fix-plan.md) | 0.1.0 缺陷清单与修复顺序 | 所列缺陷已修复 |
-| [互动积木恢复方案](interactive-blocks-recovery-plan.md) | 拖放与嵌套缺陷的恢复步骤 | 已修复 |
-| [工具箱拖放与嵌套修复指南](toolbox-drag-and-nesting-fix-guide.md) | 工具箱拖放的早期修复说明 | 被恢复方案取代 |
 
 新增归档时同时在本表登记一行，并说明它与当前实现的关系。
+
+## 已清理（只留索引，不留原文）
+
+2026-12-02 清理了 4 篇当时已自我标注为「已被取代」或「所列缺陷已修复」的文档，原文可在 git 历史中按路径取回：
+
+| 文档 | 内容 | 清理原因 |
+|---|---|---|
+| `CodeMateKids_UI_UX_改造建议.md` | 0.3.0 界面改造建议 | 与综合改造方案章节一一对应，内容被完全取代 |
+| `bug-audit-and-fix-plan.md` | 0.1.0 缺陷清单与修复顺序 | 所列缺陷均已修复 |
+| `interactive-blocks-recovery-plan.md` | 拖放与嵌套缺陷的恢复步骤 | 已修复，恢复步骤对应的是当前拖放实现之前的版本 |
+| `toolbox-drag-and-nesting-fix-guide.md` | 工具箱拖放的早期修复说明 | 被恢复方案取代，且早于当前实现 |
+
+取回方式：`git log -- <路径>` 找到对应提交后 `git show <提交>:<路径>`。
+

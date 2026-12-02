@@ -123,7 +123,7 @@
 - [x] 自研编辑器说明、积木 schema、项目格式与迁移（`schemas/`、`docs/run.md`）
 - [x] Python 3.12 能力矩阵逐项状态（`docs/matrix.md`、`/api/v1/matrix`）
 - [x] 主课程配置、主任务/变式、提示阶梯与成功标准（`content/demo-loop/course.json`）
-- [x] Tutor 协议、模拟模式说明、固定回归用例（`schemas/tutor_protocol.v1.json`、`tests/test_tutor_guard.py`）
+- [x] 辅导输出校验、模拟模式说明、固定回归用例（`backend/tutor/guard.py`、`docs/run.md`、`tests/test_classroom_chat.py`）
 - [x] 测试报告与已知问题（本文件、`docs/known_limitations.md`）
 - [x] 鸿蒙示例工程与阻断记录（`harmony/README.md`）
 - [x] 安全边界与数据说明（`docs/known_limitations.md`）
@@ -166,13 +166,13 @@
 | P2-2 标识约束与重复拒绝 | 通过 | `tests/test_run_ids.py`；日志无 cancelToken |
 | P2-3 stderr 持续消费 | 通过 | `tests/test_supervisor_stderr.py`：1MB stderr 下 ≤4s 收敛，摘要 ≤160 且脱敏 |
 | P2-4 内容版本一致刷新 | 通过（后端） | `tests/test_course_refresh.py`：指纹失效、同请求同 Bundle、运行任务快照隔离；浏览器 RG-10 未执行 |
-| P2-5 回复包逐条校验 | 通过 | `tests/test_content_validation.py`：七类坏条目、诊断定位、tutor 不返回 500 |
+| P2-5 回复包逐条校验 | 部分（证据已改挂） | 原 `tests/test_content_validation.py` 不存在。现存覆盖：`tests/test_classroom_chat.py` 的坏回复降级、非法可选动作、回落应答；「七类坏条目」逐条清单无对应用例 |
 | P2-6 初始程序完整校验 | 通过 | `tests/test_course_initial_program.py`：五类整体失败、不可运行积木仅该任务 blocked |
 | P2-7 小窗口布局 | 代码完成，未验收 | 三段断点与提示条已实现；1024×768/1280×720 手工 RG-13 未执行 |
 | P2-8 动态文案纯文本 | 通过（纯逻辑） | `tests/js_dom_text_check.mjs`；真实浏览器 RG-14 未执行 |
 | P2-9 异步归属 | 通过（纯逻辑） | `tests/js_view_context_check.mjs`；浏览器 RG-15 未执行 |
-| P2-10 提示等级 0 | 通过 | `tests/test_tutor_level_zero.py`：0 级不记账、独立完成判定正确、model/mock 一致 |
-| P2-11 模型证据映射 | 通过 | `tests/test_tutor_model_evidence.py`：四类证据映射、坏证据降级、适配异常回落 |
+| P2-10 提示等级 0 | **未验证** | 原 `tests/test_tutor_level_zero.py` 不存在，当前无任何用例覆盖「0 级不记账 / 独立完成判定」；不得计为通过 |
+| P2-11 模型证据映射 | 部分（证据已改挂） | 原 `tests/test_tutor_model_evidence.py` 不存在。现存覆盖：`tests/test_diagnosis.py`（歧义证据置 unknown、facts 保 null）、`tests/test_session.py`（证据字段完整）；四类证据到提示词的映射、适配异常回落无对应用例 |
 
 ### 10.4 条件项与验证项
 
@@ -351,14 +351,14 @@ ED-AC-01～ED-AC-20 的真实浏览器操作尚未执行，状态统一为“未
 
 > 本轮只执行 `tasks-ai-teaching-0.5.0.md` 1.9 节白名单：不依赖 Q-AI-01～13 与 design 2.9 的未定取值。**阶段 1 条件性任务、阶段 3、阶段 4 均未执行**。
 
-### 16.1 门禁状态
+### 18.1 门禁状态
 
 - G-0：**未放行**。Q-AI-01～13 全部未确认，见 `decisions-ai-teaching-0.5.0.md`。
 - G-0b：**未放行**。design 2.9 的 7 项未确认；迁移题/双维舞台/模型模式均未启用。
 - G-1：**放行**。AT-CP-01～09 按 spec 8.2 处置，0.4.0 决策文件未修改。
 - 阶段 0 实际落盘 `contentVersion`：仍为 `1.2.1`，**未落盘 1.3.0**。
 
-### 16.2 已交付（代码事实）
+### 18.2 已交付（代码事实）
 
 - 枚举单一真源 `backend/tutor/enums.py`（教学 10 + 非教学 4）与前端镜像 `frontend/js/ux/enums.js`；`content_validation.ERROR_PATTERNS` 改为引用真源。
 - DTO 可选字段：`LearningScope/LearningContext` 加入预测、运行、辅导三个请求；响应模型增加 `predictionId/learning/transfer/nextTaskId/observation`；旧请求体字段集合不变。
@@ -372,7 +372,7 @@ ED-AC-01～ED-AC-20 的真实浏览器操作尚未执行，状态统一为“未
 - 辅导决策优先 `backend/tutor/engine.py`（`decide_with_facts`）与 `backend/tutor/mock.py`（最终 action/level 取决策）。
 - 前端 `ux/learningContext.js`、`ux/replayPlayer.js`；`views/artifact.js` 在安装点时生成新的 `workspaceId`；`core/viewContext.js` 新增五项归属快照判定。
 
-### 16.3 自动化结论
+### 18.3 自动化结论
 
 | 检查 | 结果 |
 |---|---|
@@ -382,7 +382,7 @@ ED-AC-01～ED-AC-20 的真实浏览器操作尚未执行，状态统一为“未
 | R1 真实运行 | 正方形 28 事件、4 轮、末态 `(0,0,0,8)`、moves=4；简单重复 12 事件、2 轮 |
 | 回放降级矩阵 | 空/乱序/配对失败/超限/坐标不符/`truncated` 无因果/裁剪 hasMore 均通过 |
 
-### 16.4 未执行 / 未验证（不得计为通过）
+### 18.4 未执行 / 未验证（不得计为通过）
 
 - `learning` 附加尚未接入 `service/run.py` 与 SSE `result`；`learningContext` 尚未由前端请求携带。
 - 辅导 `learning` 附加、回放入口与分步控件、二维舞台、第三任务、推荐链、`transfer` 聚合均未实现。
@@ -416,7 +416,7 @@ ED-AC-01～ED-AC-20 的真实浏览器操作尚未执行，状态统一为“未
 - `backend/infra/net_policy.py`：七步地址校验、DNS 复验、禁代理、3xx 立即失败、`chat_url` 拼接。
 - `backend/tutor/chat_adapter.py`：Chat Completions 6 键构造、单跳发送、解析与失败分类。
 - `backend/api/routers/model_config.py`：四个配置入口、`no-store`、零新增错误码（`category` 承载细分）、`cfg-<12hex>` 仅入日志。
-- `tests/test_model_config.py`、`tests/test_net_policy.py`、`tests/test_model_legacy_payload.py`、`tests/test_model_dto_compat.py`、`tests/test_model_logging.py`、`tests/js_model_config_check.mjs`。
+- `tests/test_model_config.py`、`tests/test_net_policy.py`、`tests/test_model_dto_compat.py`、`tests/test_model_logging.py`、`tests/js_model_config_check.mjs`。（原文另列的 `tests/test_model_legacy_payload.py` 不存在）
 
 ### 20.2 骨架自动化结论
 
@@ -424,7 +424,7 @@ ED-AC-01～ED-AC-20 的真实浏览器操作尚未执行，状态统一为“未
 |---|---|
 | 0.6.0 契约/安全/既有锚点定向回归 | **101 passed** |
 | 全部 `tests/js_*.mjs` | 全部通过 |
-| 旧网关载荷 | 顶层恰好 9 键；`tutor_protocol.v1.json` 未改 |
+| 旧网关载荷 | **证据缺失**：本行断言基于 `tutor_protocol.v1.json`，该文件已不在仓库中 |
 | 错误码 | `ERROR_SPECS` 无 `MODEL_*` 键，键集合零新增 |
 | 配置接口 | GET/POST 同源拒绝、`no-store`、四入口流程通过（假探针） |
 | 地址策略 | 13 类拒绝样例、公网 HTTPS 通过、DNS 复验 2 次、代理禁用 |
