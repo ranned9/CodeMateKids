@@ -72,4 +72,31 @@ assert.equal(objectiveBlock(render({ course: { course: {} }, tasks: new Map([["m
 const invalid = render(makeState(["有效目标", "", 42, null, "  ", "第二条目标"]));
 assert.deepEqual(objectiveBlock(invalid).children[1].children.map((item) => item.textContent), ["有效目标", "第二条目标"]);
 
+// 相似题是做对之后才出的，不能再提示「主任务还没完成」
+const cardText = (node) => [node.textContent, ...(node.children || []).map(cardText)].join(" ");
+const practiceTask = {
+  ...task,
+  taskId: "practice-1",
+  type: "variant",
+  title: "走 3 步再转弯",
+  teaching: { badge: "相似题" },
+  practice: { sourceTaskId: "main", difficulty: 2 },
+};
+const practiceCard = render({
+  course: { course: { learningObjectives: [] } },
+  tasks: new Map([["practice-1", practiceTask]]),
+  activeTaskId: "practice-1",
+  mainCompletedHint: false,
+}).children[0];
+assert.doesNotMatch(cardText(practiceCard), /主任务还没完成/);
+assert.equal(practiceCard.children[0].children[0].textContent, "走 3 步再转弯");
+
+const variantCard = render({
+  course: { course: { learningObjectives: [] } },
+  tasks: new Map([["variant", { ...task, taskId: "variant", type: "variant" }]]),
+  activeTaskId: "variant",
+  mainCompletedHint: false,
+}).children[0];
+assert.match(cardText(variantCard), /主任务还没完成/, "正式变式任务仍保留该提示");
+
 console.log("JS-COURSE-PANEL-CHECK PASSED");

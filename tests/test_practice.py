@@ -1,0 +1,224 @@
+"""临时练习：出题、验题、归属、判题与正式档案隔离。"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+
+import pytest
+
+from backend.domain.practice import PracticeError, compile_task, public_task, structure_failures
+from backend.service.course import load_course
+from backend.service.practice_agent import _crossroad_spec, build_practice, local_spec
+from backend.service.practice_verify import verify
+from tests.helpers import drain, node, program, submit
+from tests.test_classroom_chat import _post
+from tests.test_teaching import _browser_headers
+
+GUEST_A = "guest-" + "a" * 32
+GUEST_B = "guest-" + "b" * 32
+
+
+def _create(client, app, task: str = "main", student: str | None = None, status: int = 200, **extra):
+    return _post(client, app, "practices", {"taskId": task, **extra}, student, status)
+
+
+def _open(client, app, practice_id: str, student: str | None = None, status: int = 200):
+    headers = _browser_headers(app)
+    if student:
+        headers["X-CMK-Student-Id"] = student
+    reply = client.get(f"/api/v1/practices/{practice_id}", headers=headers)
+    assert reply.status_code == status, reply.text
+    payload = reply.json()
+    return payload["data"] if status == 200 else payload["error"]
+
+
+def _target_steps(task: dict) -> int:
+    for item in task["successCriteria"]:
+        if item["check"]["field"] == "steps":
+            return int(item["check"]["value"])
+    raise AssertionError("练习没有步数条件")
+
+
+def _loop_program(task_id: str, times: int) -> dict:
+    return program(
+        node("p-start", "event.start", {}, nxt=node(
+            "p-loop", "control.repeat", {"times": times}, body=[node("p-move", "motion.move", {})],
+        )),
+        task_id,
+    )
+
+
+def _flat_program(task_id: str, steps: int) -> dict:
+    return program(
+        node("p-start", "event.start", {}, nxt=node("p-move", "motion.move", {"steps": steps})),
+        task_id,
+    )
+
+
+def _run(client, snapshot: dict, request_id: str) -> dict:
+    reply = submit(client, snapshot, request_id)
+    assert reply.status_code == 200, reply.text
+    _, result = drain(client, request_id)
+    assert result is not None
+    return result
+
+
+def test_build_practice_publishes_only_after_verification(settings) -> None:
+    bundle = load_course(settings)
+    built = build_practice(
+        bundle=bundle, source_task=bundle.tasks["main"], difficulty=2,
+        practice_id="practice-unit01", model_deps=None, seed=7,
+    )
+    task = built["task"]
+    assert task["taskId"] == "practice-unit01"
+    assert task["practice"]["sourceTaskId"] == "main"
+    assert task["teaching"]["badge"] == "相似题"
+    assert task["successCriteria"], "判题条件必须由验题反推"
+    descriptions = [item["description"] for item in task["successCriteria"]]
+    assert all("舞台的" not in text for text in descriptions), "完成标准要写给孩子看，不能出现字段名"
+    assert descriptions[0].endswith(("到达终点", "步")) or "回到起点" in descriptions[0]
+    steps = _target_steps(task)
+    assert [(item["kind"], item["containers"]) for item in task["practiceJudge"]["trace"]["actions"]] == [
+        ("motion.move", ["control.repeat"]),
+    ] * steps
+    assert built["report"]["ok"] is True
+    assert "practiceJudge" not in public_task(task)
+
+
+def test_practice_route_publishes_verified_task(client, app) -> None:
+    created = _create(client, app)
+    assert created["status"] == "ready"
+    offer = created["offer"]
+    assert offer["sourceTaskId"] == "main"
+    assert offer["title"] and offer["summary"]
+    opened = _open(client, app, created["practiceId"])
+    task = opened["task"]
+    assert task["practice"]["sourceTaskId"] == "main"
+    assert task["initialProgram"]["courseRef"]["taskId"] == created["practiceId"]
+    assert "practiceJudge" not in task
+
+
+def test_practice_owner_isolation(client, app) -> None:
+    created = _create(client, app, student=GUEST_A)
+    _open(client, app, created["practiceId"], student=GUEST_A)
+    _open(client, app, created["practiceId"], student=GUEST_B, status=404)
+
+
+def test_practice_falls_back_when_disabled(client, app) -> None:
+    app.state.settings = replace(app.state.settings, practice_enabled=False)
+    error = _create(client, app, status=503)
+    assert error["code"] == "PRACTICE_UNAVAILABLE"
+
+
+def test_correct_solution_passes_and_wrong_structure_is_flagged(client, app) -> None:
+    created = _create(client, app)
+    task = _open(client, app, created["practiceId"])["task"]
+    steps = _target_steps(task)
+
+    good = _run(client, _loop_program(task["taskId"], steps), f"run-{created['practiceId']}-ok")
+    assert good["status"] == "completed"
+    assert good["success"] is True, good.get("failures")
+
+    flat = _run(client, _flat_program(task["taskId"], steps), f"run-{created['practiceId']}-flat")
+    assert flat["status"] == "completed"
+    assert flat["success"] is False
+    assert any("重复" in item for item in flat["failures"])
+
+
+def test_practice_run_stays_out_of_summary(client, app) -> None:
+    created = _create(client, app)
+    task = _open(client, app, created["practiceId"])["task"]
+    _run(client, _loop_program(task["taskId"], _target_steps(task)), f"run-{created['practiceId']}-ok")
+    summary = client.get("/api/v1/session/summary", headers=_browser_headers(app)).json()["data"]
+    assert summary["completedTasks"] == []
+    assert all(created["practiceId"] not in str(item) for item in summary["completedTasks"])
+
+
+def test_verify_rejects_reference_that_disagrees_with_its_route(settings) -> None:
+    bundle = load_course(settings)
+    spec = _crossroad_spec("pbad", 2, 3, 90)
+    spec["referenceRoot"]["next"]["body"][0]["next"]["inputs"]["operator"] = ">="
+    task, reference = compile_task(
+        spec,
+        practice_id="practice-bad01",
+        course_id=bundle.course["courseId"],
+        course_version=int(bundle.course["version"]),
+        content_version=bundle.content_version,
+        source_task=bundle.tasks["main"],
+        knowledge_point_ids=["kp.branch"],
+        registry=bundle.registry,
+    )
+    report = verify(task, reference, registry=bundle.registry)
+    assert report["ok"] is False
+    assert report["reason"] == "intent_mismatch"
+
+
+def test_compile_rejects_unknown_block(settings) -> None:
+    bundle = load_course(settings)
+    spec = _crossroad_spec("pbad", 2, 2, 90)
+    spec["allowedBlockKinds"] = ["event.start", "motion.move"]
+    with pytest.raises(PracticeError):
+        compile_task(
+            spec,
+            practice_id="practice-bad02",
+            course_id=bundle.course["courseId"],
+            course_version=int(bundle.course["version"]),
+            content_version=bundle.content_version,
+            source_task=bundle.tasks["main"],
+            knowledge_point_ids=["kp.branch"],
+            registry=bundle.registry,
+        )
+
+
+def test_structure_failures_returns_none_without_evidence() -> None:
+    task = {"practiceJudge": {"trace": {"rounds": 1, "actions": []}}}
+    assert structure_failures(task, {}, {"status": "failed"}) is None
+
+
+def test_compile_keeps_a_blank_canvas(settings) -> None:
+    """出题不碰画布：新题给空画布，孩子的积木由前端草稿保留。"""
+    bundle = load_course(settings)
+    spec = _crossroad_spec("pkeep", 2, 2, 90)
+    task, _reference = compile_task(
+        spec,
+        practice_id="practice-keep01",
+        course_id=bundle.course["courseId"],
+        course_version=int(bundle.course["version"]),
+        content_version=bundle.content_version,
+        source_task=bundle.tasks["main"],
+        knowledge_point_ids=["kp.branch"],
+        registry=bundle.registry,
+    )
+    initial = task["initialProgram"]
+    assert initial["root"] is None
+    assert initial["courseRef"]["taskId"] == "practice-keep01"
+
+
+def test_local_spec_changes_at_least_one_route(settings) -> None:
+    bundle = load_course(settings)
+    first = local_spec(bundle.tasks["main"], 2, 11)
+    key = json.dumps(first["route"], separators=(",", ":"))
+    second = local_spec(bundle.tasks["main"], 2, 11, {key})
+    assert json.dumps(second["route"], separators=(",", ":")) != key
+
+
+def test_chain_never_repeats_a_previous_problem(client, app) -> None:
+    """连续出题：新题与这一串里的每一道都不同。"""
+    routes = []
+    for _ in range(3):
+        created = _create(client, app)
+        task = _open(client, app, created["practiceId"])["task"]
+        routes.append(task["teaching"]["stageGoal"]["route"])
+    assert len({json.dumps(route, separators=(",", ":")) for route in routes}) == 3
+
+
+def test_crossroad_chain_keeps_total_steps(client, app) -> None:
+    """路口题连着出时总步数不变，孩子改一个数字就够。"""
+    totals = []
+    for _ in range(3):
+        created = _create(client, app, task="branch-crossroad")
+        route = _open(client, app, created["practiceId"])["task"]["teaching"]["stageGoal"]["route"]
+        totals.append(route[-2][0] + abs(route[-1][1]))
+    assert len(set(totals)) == 1, f"总步数应当保持一致，实际 {totals}"
+    assert totals[0] == 5, "与来源题「先走 3 步再走 2 步」保持一致"

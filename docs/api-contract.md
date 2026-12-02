@@ -6,6 +6,7 @@
 | --- | --- |
 | 启动、积木和课程 | `GET /startup/check`、`GET /blocks/schema`、`GET /course`、`GET /course/{course_id}` |
 | 反馈与总结 | `POST /session/feedback`、`GET /session/summary` |
+| 临时练习 | `POST /practices`、`GET /practices/{practice_id}` |
 | 运行 | `POST /runs`、`GET /runs/{request_id}`、`GET /runs/{request_id}/events`、`POST /runs/{request_id}/cancel` |
 | 作品 | `POST /projects/save`、`POST /projects/load` |
 | 辅导与诊断 | `POST /tutor/chat`、`GET /matrix`、`GET /diagnostics/logs` |
@@ -148,13 +149,13 @@
 
 模型日志使用 `modelSource`、`modelRevision`、`modelCategory` 等已有白名单字段，记录候选测试、配置冲突和课堂回退。密钥、上游正文与问答内容仅用于请求和本机课堂流程。
 
-## 10. AI 老师对话与学生档案
+## 10. AI 老师对话与会话身份
 
-- 辅导面板固定为对话形态，没有第二套界面，也没有切换开关。
+- 工作台只服务一个学生，界面上没有档案切换与“新建档案”。请求不再携带 `X-CMK-Student-Id`，课堂使用共享会话；下文的档案接口保留给脚本与旧客户端。
 - `POST /api/v1/tutor/chat` 接收任务、学生消息、带轮次 ID 的工作区上下文和可选的选中积木 ID。返回 `message`、`action`、`awaitingAnswer`、`supportLevel` 和有版本归属的 `controls`。服务端可能返回本地回复、`TUTOR_TURN_BUSY` 或 `TUTOR_TURN_CONFLICT`。重试需保留轮次 ID 和快照。
 - 聊天返回 `action=edit_block` 时附带 `edit`，包含积木 ID、参数名称、新旧值和可用的改前运行计数。每轮只允许改动一个现有的次数、步数或角度参数。浏览器核对提交时的工作区和原值后，通过编辑器应用改动、记入撤销记录，并在同一版积木运行完毕后解释实际结果。
 - `GET /api/v1/students` 读取档案，`POST /api/v1/students` 用昵称创建档案。 `GET /api/v1/students/{studentId}/progress` 返回该档案的学习观察。无效档案返回 `STUDENT_NOT_FOUND`，存储不可用返回 `LEARNING_STORE_UNAVAILABLE`。
-- 带档案的课堂 JSON 请求使用 `X-CMK-Student-Id`，SSE URL 使用 `studentId`。工作台为临时练习生成标签页标识。旧请求可以省略此标识。学生档案和观察使用 `CMK_LEARNING_DB_PATH`，默认 `data/learning.sqlite3`。返回 `memorySaved=false` 表示本轮课堂可以继续，学习观察暂不可保存。
+- 带档案的请求使用 `X-CMK-Student-Id`，SSE URL 使用 `studentId`。旧请求可以省略此标识。学生档案和观察使用 `CMK_LEARNING_DB_PATH`，默认 `data/learning.sqlite3`。返回 `memorySaved=false` 表示本轮课堂可以继续，学习观察暂不可保存。
 
 [首版开发和验收文档](archive/CodeMateKids_AI老师对话与学习记忆开发文档.md)
 
@@ -196,3 +197,43 @@
 ### 11.4 错误码与日志
 
 错误码表新增语音命名空间 3 键：`SPEECH_UNAVAILABLE`(503)、`SPEECH_PAYLOAD_TOO_LARGE`(413)、`SPEECH_AUDIO_INVALID`(422)；既有 32 键零变更，语音码不出现在课程/运行/作品/编辑器/模型配置/对话分支。日志白名单新增 `cloudTraceId`（16+1）；语音事件 `speech_recognize`/`speech_synthesize` 只记录耗时、类别与云端追踪 ID，不记录音频、转写原文、回复原文、turnId 与 AK/SK。
+
+## 12. 临时练习（生成题）
+
+模型或本地生成器只产出「题面 + 声明路线 + 参考解」。判题条件不由模型给出：后端用真实 Worker 跑一遍参考解，从终态反推舞台条件，用回放生成动作期望，再派生错误程序反向验证这道题能区分对错。任一环节不通过，这道题就不进课堂，也不会出现在任何响应里。
+
+### 12.1 `POST /api/v1/practices`
+
+| 项 | 值 |
+| --- | --- |
+| 请求头 | `Content-Type: application/json`；`X-CMK-Student-Id` 可选（缺省用共享课堂会话） |
+| 请求体 | `{ "taskId": string, "difficulty"?: 1..3 }`；`taskId` 可以是正式任务，也可以是已打开的相似题（取它的来源题） |
+| 成功 | `{ practiceId, status: "ready", mode: "model"\|"local", elapsedMs, offer: { practiceId, title, summary, expiresAt, difficulty, family, sourceTaskId } }` |
+| 停用或失败 | 503 `PRACTICE_UNAVAILABLE`「这道练习还没准备好，先接着原来的题试试。」 |
+
+- 提案顺序：已启用网页模型时先请模型出题，再依次尝试本地生成器的两组参数。每条提案都要通过结构校验、参考解运行、意图一致性、参考解自检与变异体检验。
+- 查重按「学生 + 来源题」记一整条链：服务端记住这道来源题已经出过的每一道题，新题的舞台路线必须与链上每一道都不同；模型提案重复时退回本地生成器换参数。
+- 出题不看孩子当前的积木。画布由前端在切换题目时存成新题的草稿，装载时恢复，因此出新题不会清空积木。
+- 失败只写开发日志 `practice_rejected`，`category` 取最后一个失败步骤，`stderrSummary` 记录各步骤代码。
+
+### 12.2 `GET /api/v1/practices/{practiceId}`
+
+- 返回 `{ practiceId, sourceTaskId, expiresAt, task }`。`task` 与 `GET /course` 的任务同构，另带 `practice` 字段（来源题、难度、family）；只给服务端用的判题期望不出现在响应里。
+- 题卡生成后 15 分钟内可打开，打开后 60 分钟无操作过期；内存最多保留 32 条，超出淘汰最旧。
+- 跨学生打开返回 404 `RUN_NOT_FOUND`；过期或服务重启同样返回 404，前端引导回原题。
+
+### 12.3 运行与判题的隔离
+
+- 临时练习复用同一套程序校验、Worker 执行与判题路径。它的 `courseRef.taskId` 就是 `practiceId`，`version` 仍是所属课包版本，因此运行、回放与语音朗读都按同一入口解析任务。
+- 判题分两条独立结论：舞台 `x/y/heading/steps` 由参考解终态反推；动作种类、所在容器与循环轮数由回放比对。命中「路线对、结构错」时给出结构提示，而不是误报成路线错误。
+- 临时练习不计入课堂总结、学习档案与本机观察，也不写入运行尝试记录。
+- 练习工作区不提供作品保存：保存入口提示「做完点返回原题」，避免产生指向不存在任务的 `courseRef`。
+
+### 12.4 界面上的相似题
+
+- 「出一道相似题」只在当前题最近一次运行成功后才可点；「做完了吗」由入口按钮把关，出题接口本身只负责查重。
+- 出题只做两件事：确认这道题做完了，确认新题与这一串里的每一道都不同。出题不读、也不修改孩子当前的积木。
+- 画布不受出题影响：切换题目时把当前积木存成新题的草稿，装载时恢复。孩子在原来的积木上改动，就能达到新目标。
+- 在相似题上继续出题时，服务端按来源题记住整条链，新题不会与链上任一道重复。
+- 新题顶替来源题的标签位，标签数量始终等于正式任务数量。相似题会一直占用该位置，切到别的题不会丢弃，可以点标签回去接着做。
+- 只有两种操作会结束相似题：聊天底部的「返回原题」，或直接打开那道正式题。两者都会丢弃练习题并恢复标签位。

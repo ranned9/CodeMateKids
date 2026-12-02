@@ -439,73 +439,50 @@ function memoryStorage() {
 
 window.localStorage = memoryStorage();
 globalThis.sessionStorage = memoryStorage();
-const student = "student-11111111111111111111111111111111";
-API.students = async () => ({ students: [{ studentId: student, displayName: "小林" }] });
 state.activeTaskId = "main";
 await import("../frontend/js/main.js?classroom-drafts");
 await setImmediate();
-const guest = state.studentId;
-assert.match(guest, /^guest-/);
+assert.equal(state.studentId, null, "工作台只服务一个学生，不再有档案身份");
 
 const selectTask = (taskId) => element("task-tabs").children
   .find((button) => button.title === state.tasks.get(taskId).title)?.click();
-const selectStudent = (value) => {
-  const select = element("student-select");
-  select.value = value;
-  return select.listeners.get("change")();
-};
 let currentEditor = window.__cmkEditor;
 assert.equal(currentEditor.insertFromToolbox("event.start"), true);
 assert.equal(currentEditor.insertFromToolbox("motion.move"), true);
-const guestMain = structuredClone(state.root);
-assert.equal(element("save-state").textContent, "草稿已自动保存");
+const mainDraft = structuredClone(state.root);
 assert.equal(await selectTask("transfer-square"), true);
 assert.equal(state.root, null);
 assert.equal(await selectTask("main"), true);
-assert.deepEqual(state.root, guestMain);
+assert.deepEqual(state.root, mainDraft, "切回题目时恢复草稿");
 
-await selectStudent(student);
-assert.equal(state.studentId, student);
-assert.equal(state.root, null);
 assert.equal(await selectTask("transfer-square"), true);
 assert.equal(currentEditor.commitDrop(null, "event.start", { valid: true, freePosition: { x: 120, y: 70 } }), true);
 assert.equal(currentEditor.insertFromToolbox("motion.move"), true);
-const studentOther = structuredClone(state.root);
+const squareDraft = structuredClone(state.root);
 
 globalThis.sessionStorage = memoryStorage();
 state.activeTaskId = "main";
 state.root = null;
 await import("../frontend/js/main.js?classroom-reopened");
 await setImmediate();
-assert.equal(state.studentId, student);
-assert.equal(state.activeTaskId, "transfer-square");
-assert.deepEqual(state.root, studentOther);
+assert.equal(state.activeTaskId, "transfer-square", "重新打开时回到上次的题目");
+assert.deepEqual(state.root, squareDraft, "草稿在重新打开后仍然在");
 assert.equal(state.dirty, false);
-assert.equal(element("save-state").textContent, "草稿已自动保存");
 currentEditor = window.__cmkEditor;
-
-await selectStudent("");
-assert.match(state.studentId, /^guest-/);
-assert.notEqual(state.studentId, guest);
-assert.equal(state.activeTaskId, "main");
-assert.deepEqual(state.root, guestMain);
-await selectStudent(student);
-assert.equal(state.activeTaskId, "transfer-square");
-assert.deepEqual(state.root, studentOther);
 
 acceptReset = false;
 await element("reset-button").click();
-assert.deepEqual(state.root, studentOther);
+assert.deepEqual(state.root, squareDraft);
 acceptReset = true;
 await element("reset-button").click();
 assert.equal(state.root, null);
-assert.equal(readClassroomDraft(student, state.tasks.get("transfer-square")), null);
-assert.deepEqual(readClassroomDraft(guest, state.tasks.get("main")).root, guestMain);
+assert.equal(readClassroomDraft(null, state.tasks.get("transfer-square")), null);
+assert.deepEqual(readClassroomDraft(null, state.tasks.get("main")).root, mainDraft);
 
 const writeDraft = window.localStorage.setItem;
 window.localStorage.setItem = () => { throw new Error("storage unavailable"); };
 assert.equal(currentEditor.insertFromToolbox("event.start"), true);
-assert.match(element("save-state").textContent, /自动保存失败/);
+assert.equal(state.draftSaveFailed, true, "草稿写不进去时要在状态里体现");
 window.localStorage.setItem = writeDraft;
 
 assert.equal(currentEditor.insertFromToolbox("control.else"), false);

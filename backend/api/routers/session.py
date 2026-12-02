@@ -8,8 +8,9 @@ from backend.api.dto import FeedbackRequest, StudentCreateRequest
 from backend.api.security import require_local, require_local_same_origin
 from backend.api.student_context import classroom_session
 from backend.infra.errors import ApiError, ok
-from backend.service.course import find_task, load_course
+from backend.service.course import load_course
 from backend.service.summary import build_summary
+from backend.service.task_resolver import resolve
 
 router = APIRouter(tags=["session"])
 
@@ -17,9 +18,13 @@ router = APIRouter(tags=["session"])
 @router.post("/session/feedback")
 def submit_feedback(body: FeedbackRequest, request: Request) -> dict:
     settings = request.app.state.settings
-    _, store = classroom_session(request)
+    student_id, store = classroom_session(request)
     bundle = load_course(settings)
-    task = find_task(settings, body.taskId, bundle)
+    resolved = resolve(settings, body.taskId, student_id=student_id, bundle=bundle)
+    if resolved.is_practice:
+        # 临时练习不进正式档案，跳过/自评都只是一次性反馈。
+        return ok({"taskId": body.taskId, "kind": body.kind, "skipped": False})
+    task = resolved.task
     course_id = bundle.course["courseId"]
     point = next(iter(task.get("teaching", {}).get("knowledgePointIds", [])), "kp.loop")
     skipped = False

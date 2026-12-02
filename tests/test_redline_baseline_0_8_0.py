@@ -87,7 +87,7 @@ def _requirement_names() -> set[str]:
 
 
 def test_error_codes_final_baseline() -> None:
-    assert set(ERROR_SPECS) == BASELINE_ERROR_CODES | SPEECH_ERROR_CODES
+    assert set(ERROR_SPECS) == BASELINE_ERROR_CODES | SPEECH_ERROR_CODES | {"PRACTICE_UNAVAILABLE"}
     assert len(BASELINE_ERROR_CODES) == 30
     assert len(SPEECH_ERROR_CODES) == 3
 

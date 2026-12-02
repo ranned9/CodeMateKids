@@ -20,6 +20,7 @@ from backend.service.speech import SpeechService
 from backend.session.store import SessionStore
 from backend.session.conversations import ConversationStore
 from backend.session.learning_store import LearningStore
+from backend.session.practice_store import PRACTICE_STORE
 from backend.tutor.model_config import ModelConfigStore
 from backend.tutor.chat_adapter import send as send_model_request
 
@@ -46,6 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.learning = LearningStore(settings.learning_db_path)
     app.state.student_sessions = StudentSessions(app.state.learning)
     app.state.conversations = ConversationStore()
+    PRACTICE_STORE.reset()
+    app.state.practices = PRACTICE_STORE
     app.state.runs = RunManager(settings, app.state.session)
     app.state.model_config = ModelConfigStore(settings, persist_path=settings.log_dir / "model-config.local.json")
     app.state.model_resolver = None

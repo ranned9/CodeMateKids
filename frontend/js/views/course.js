@@ -108,7 +108,7 @@ export function buildCurrentTask(task, state, callbacks = {}) {
     blocked.textContent = task.blockedReason || "这个任务暂时不能运行";
     card.appendChild(blocked);
   }
-  if (task.type === "variant" && !state.mainCompletedHint) {
+  if (task.type === "variant" && !task.practice && !state.mainCompletedHint) {
     const note = document.createElement("p");
     note.className = "muted";
     note.textContent = "可以试试，不过主任务还没完成哦。";

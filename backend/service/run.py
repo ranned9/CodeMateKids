@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Generator
 
 from backend.domain.program import ProgramError, evaluate_criteria, program_roots
+from backend.domain.practice import structure_failures as practice_structure_failures
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError, error_object
 from backend.infra.logging import write_log
@@ -21,6 +22,7 @@ from backend.service.course import load_course
 from backend.service.gate import evaluate_run_gate
 from backend.service.program_digest import digest_program
 from backend.service.startup import check_startup
+from backend.service.task_resolver import resolve
 from backend.service.teaching import (
     build_learning, described_edit, edit_signatures, execution_failures, learning_key,
     structure_facts, validate_snapshot,
@@ -128,10 +130,9 @@ class RunManager:
 
         startup = check_startup(self.settings)
         bundle = load_course(self.settings)
-        task = bundle.tasks.get(task_id)
-        if task is None:
-            raise ApiError("PROGRAM_SCHEMA_INVALID")
-        task_enterable = task_id not in bundle.blocked
+        resolved = resolve(self.settings, task_id, student_id=student_id, bundle=bundle)
+        task = resolved.task
+        task_enterable = resolved.is_practice or task_id not in bundle.blocked
         learning_context = payload.get("learningContext") or {}
         key = learning_key(learning_context, bundle, task_id)
         decision = evaluate_run_gate(
@@ -263,6 +264,9 @@ class RunManager:
             success, failures = evaluate_criteria(context.task_snapshot, result.get("objects", []))
             structure = None
             task = context.task_snapshot
+            practice_structure = practice_structure_failures(task, program, result) if task.get("practice") else None
+            if practice_structure:
+                failures.extend(practice_structure)
             if context.learning_key or task.get("programCriteria") or task.get("executionCriteria"):
                 roots = program_roots(program, runnable_only=True)
                 structure = structure_facts(roots, task)
@@ -272,6 +276,8 @@ class RunManager:
                     missed = execution_failures(roots, task, result)
                     structure["structure_met"] = not missed and structure["structure_met"] is not False
                     failures.extend(missed)
+                if practice_structure is not None:
+                    structure["structure_met"] = not practice_structure
             result["success"] = bool(success and not failures and result.get("status") == "completed")
             result["failures"] = failures
             result["memoryLimitMode"] = result.get("memoryLimitMode", "unavailable")
@@ -302,7 +308,7 @@ class RunManager:
                             "errorBlockId": (result.get("error") or {}).get("blockId"),
                             "editSignatures": signatures,
                         })
-                        if edit:
+                        if edit and not context.task_snapshot.get("practice"):
                             context.session.add_evidence(
                                 task_id=context.task_id, source_type="edit_trace", observed_fact=edit,
                                 interpretation_text="观察到一次积木调整。", confidence=1.0,
@@ -371,11 +377,14 @@ class RunManager:
             self._diagnose(context, "run_finalize_error", type(exc).__name__)
 
     def _record_outcome(self, context: RunContext, result: dict, course_id: str) -> None:
+        task = context.task_snapshot
+        if task.get("practice"):
+            # 临时练习只服务于当下卡点，不进正式学习档案与总结。
+            return
         status = str(result.get("status", "crashed"))
         outcome = OUTCOME_BY_STATUS.get(status, "crashed")
         if outcome == "succeeded" and not result.get("success"):
             outcome = "failed"
-        task = context.task_snapshot
         task_id = context.task_id
         context.session.record_attempt(
             task_id, context.request_id, outcome, context.hint_level,

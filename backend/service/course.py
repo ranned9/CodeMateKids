@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.domain.blocks import BlocksRegistry, load_blocks
-from backend.domain.program import ProgramError, validate_program
+from backend.domain.program import ProgramError, valid_stage_goal, validate_program
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError
 from backend.infra.patterns import CONTENT_VERSION_RE, IDENTIFIER_RE
@@ -336,18 +336,8 @@ def _validate_task(task: dict[str, Any]) -> None:
 
 
 def _valid_stage_goal(goal: Any) -> bool:
-    """舞台目标路线：从原点出发，相邻两点横平竖直、互不重合，坐标为 ±20 内的整数。"""
-    if not isinstance(goal, dict) or set(goal) != {"scene", "route"} or goal["scene"] not in ("grid", "road", "beach"):
-        return False
-    route = goal["route"]
-    if not isinstance(route, list) or not 2 <= len(route) <= 20:
-        return False
-    if not all(isinstance(point, list) and len(point) == 2
-               and all(type(value) is int and -20 <= value <= 20 for value in point) for point in route):
-        return False
-    if route[0] != [0, 0]:
-        return False
-    return all((ax == bx) != (ay == by) for (ax, ay), (bx, by) in zip(route, route[1:]))
+    """舞台目标路线校验；规则唯一真源在领域层，生成题与本课包共用同一份。"""
+    return valid_stage_goal(goal)
 
 
 def _short_text(value: Any, limit: int = 160) -> bool:

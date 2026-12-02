@@ -1,5 +1,5 @@
 /** 应用入口：装配编辑器、派生层、视图与工作流。 */
-import { API, setClassroomStudent } from "./api.js";
+import { API } from "./api.js";
 import { evaluateRunGate } from "./core/runGate.js";
 import { cloneTree, programWorkspace } from "./editor/model.js";
 import { History } from "./editor/undo.js";
@@ -8,7 +8,6 @@ import { classifyResult } from "./ux/runContext.js";
 import { deriveClassroomState, stateHintTone } from "./ux/classroomState.js";
 import { locateTarget } from "./ux/locate.js";
 import { applyPrimaryAction } from "./ux/primaryAction.js";
-import { deriveSaveState, saveStateClass } from "./ux/saveState.js";
 import { renderSystemInfo } from "./ux/systemInfo.js";
 import { bindWorkbenchPanels } from "./ux/workbenchPanels.js";
 import { applyArtifact } from "./views/artifact.js";
@@ -17,7 +16,6 @@ import { renderCourse } from "./views/course.js";
 import { createRunner } from "./views/runner.js";
 import { renderResult, updateObjectView } from "./views/result.js";
 import { bindModelConfig } from "./views/modelConfig.js";
-import { bindStudents } from "./views/students.js";
 import { showSummary } from "./views/summary.js";
 import { createTaskReader } from "./views/taskReader.js";
 import { renderTaskTabs, shortTaskTitle } from "./views/taskTabs.js";
@@ -33,6 +31,7 @@ import {
 import { createCourseWorkflow } from "./workflows/course.js";
 
 import { createProjectWorkflow } from "./workflows/projects.js";
+import { createPracticeWorkflow } from "./workflows/practice.js";
 import { prepareWorkspaceChange } from "./workflows/workspace-change.js";
 import { DOM_IDS } from "./composition/domIds.js";
 
@@ -46,6 +45,7 @@ let editor = null;
 let history = null;
 let runner = null;
 let tutor = null;
+let practice = null;
 let taskReader = null;
 let projects = null;
 
@@ -68,24 +68,6 @@ function toast(message, bad = false) {
   }, 3600);
 }
 
-
-function updateSaveState() {
-  const derived = deriveSaveState({
-    dirty: state.dirty,
-    saving: state.saveStateSaving,
-    lastSavedRevision: state.lastSavedRevision,
-    programRevision: state.programRevision,
-    lastError: state.saveError,
-    draftSaved: state.draftSavedRevision === state.programRevision,
-    draftFailed: state.draftSaveFailed,
-  });
-  const element = dom["save-state"];
-  if (element) {
-    if (element.textContent !== derived.label) element.textContent = derived.label;
-    element.className = `save-state ${saveStateClass(derived.status)}`;
-    element.title = derived.needsResave ? "再保存一次，新的改动就会写进作品。" : "";
-  }
-}
 
 function updateClassroom() {
   const task = state.tasks.get(state.activeTaskId);
@@ -117,7 +99,8 @@ function updateClassroom() {
 }
 
 function resultCallbacks() {
-  const next = nextTask(state.tasks.get(state.activeTaskId));
+  const task = state.tasks.get(state.activeTaskId);
+  const next = nextTask(task);
   return {
     details: dom["result-detail-content"],
     onBackToBlocks: () => returnToWorkspace(),
@@ -128,6 +111,8 @@ function resultCallbacks() {
     onNextTask: next ? () => switchTask(next.taskId) : null,
     nextTaskLabel: next ? `下一题：${shortTaskTitle(next.title)}` : "",
     onSummary: openSummary,
+    onPractice: task?.practice ? () => practice?.create() : null,
+    onReturnToSource: task?.practice ? () => practice?.close(task.taskId) : null,
   };
 }
 
@@ -179,8 +164,8 @@ function renderAll(reason = "all") {
   updateHistoryControls();
   tutor?.updateContext();
   renderSystemInfo(dom["system-info-body"], state.startup);
-  updateSaveState();
   runner?.updateControls();
+  practice?.sync();
   updateClassroom();
   if (reason === "variant-completed") {
     toast("变式完成啦，可以点“学习总结”看看这次的收获。");
@@ -220,6 +205,7 @@ function applyTask(taskId, { reset = false } = {}) {
     toast("这道题的草稿暂时无法清除，可以再试一次。", true);
     return false;
   }
+  practice?.releaseFor(taskId);
   installArtifact({
     source: "task",
     taskId,
@@ -262,37 +248,6 @@ async function switchTask(taskId, { restart = false } = {}) {
   }
 }
 
-
-function setStudent(studentId) {
-  state.studentId = studentId;
-  setClassroomStudent(studentId);
-}
-
-async function switchStudent(studentId) {
-  if (switchingTask || !state.course) return false;
-  switchingTask = true;
-  try {
-    const outcome = await prepareWorkspaceChange({
-      state, reason: "student", confirm: projects.confirmLeaveDirty, leaveRunContext,
-    });
-    if (outcome !== "ready") {
-      if (outcome === "run-pending") toast("等这次运行结束后再切换学生。", true);
-      return false;
-    }
-    setStudent(studentId);
-    const recent = lastClassroomTask(studentId, state.course);
-    const next = [recent, state.activeTaskId].find((taskId) => state.tasks.get(taskId)?.enterable)
-      ?? [...state.tasks.values()].find((task) => task.enterable)?.taskId;
-
-    state.mainCompletedHint = false;
-    state.lessonObservation = "";
-    if (dom["summary-panel"].open) closeSummary();
-    if (next) applyTask(next);
-    return true;
-  } finally {
-    switchingTask = false;
-  }
-}
 
 function stageElements() {
   return {
@@ -413,14 +368,19 @@ function handleStateChange(reason) {
     state.dirty = true;
     const task = state.tasks.get(state.activeTaskId);
     if (task?.enterable && !state.readonly) {
+      const wasFailed = state.draftSaveFailed;
       const saved = saveClassroomDraft(state.studentId, task, state.root);
       state.draftSavedRevision = saved ? state.programRevision : null;
       state.draftSaveFailed = !saved;
-      if (saved) rememberClassroomTask(state.studentId, task);
+      if (saved) {
+        rememberClassroomTask(state.studentId, task);
+      } else if (!wasFailed) {
+        // 草稿默认静默保存；只有存不下时提醒一次，避免刷新丢积木。
+        toast("草稿暂时存不下，先别刷新页面。", true);
+      }
     }
     refreshResultOwnership();
     tutor?.updateContext();
-    updateSaveState();
     updateHistoryControls();
   }
   if (reason === "program" || reason === "select") {
@@ -430,7 +390,6 @@ function handleStateChange(reason) {
     updateClassroom();
   }
   if (reason === "save") {
-    updateSaveState();
     updateClassroom();
   }
 }
@@ -608,15 +567,14 @@ async function boot() {
       onSpeechStart: () => taskReader.stop(),
     });
 
-    const course = await API.course();
-    await bindStudents({
-      elements: {
-        container: dom["student-controls"], select: dom["student-select"], dialog: dom["student-dialog"],
-        form: dom["student-form"], input: dom["student-name"], create: dom["student-create"],
-        save: dom["student-save"], cancel: dom["student-cancel"],
-      },
-      onInitial: setStudent, onSwitch: switchStudent, toast,
+    practice = createPracticeWorkflow({
+      state, api: API, applyTask, switchTask, renderAll, toast,
+      button: dom["tutor-practice"],
+      composer: dom["tutor-chat-form"],
     });
+    practice.bind();
+
+    const course = await API.course();
     const recent = lastClassroomTask(state.studentId, course);
     if (course.tasks.some((task) => task.taskId === recent && task.enterable)) state.activeTaskId = recent;
     if (courses.installCourse(course) && startup.status === "ready") {
@@ -624,7 +582,6 @@ async function boot() {
         ? "已恢复本题草稿，可以接着搭积木。"
         : "课堂准备好啦，先读一读目标，再搭积木。");
     }
-    updateSaveState();
     updateClassroom();
   } catch (error) {
     toast(error.messageForChild || "课堂没有加载成功，请刷新页面再试。", true);

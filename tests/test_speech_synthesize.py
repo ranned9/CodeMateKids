@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from types import SimpleNamespace
+
 from backend.api.routers import speech as speech_router
 from backend.service.course import find_task
 from backend.service.speech import SpeechServiceError
@@ -175,7 +177,10 @@ def test_task_speech_uses_current_course_text(client, app, monkeypatch) -> None:
 def test_task_speech_continues_past_sis_character_limit(client, app, monkeypatch) -> None:
     scope = _scope(client, "main", "long-task-audio")
     task = {**find_task(app.state.settings, "main"), "objective": "长" * 550}
-    monkeypatch.setattr(speech_router, "find_task", lambda *_: task)
+    monkeypatch.setattr(
+        speech_router, "resolve",
+        lambda *_, task=task, **__: SimpleNamespace(task=task),
+    )
     fake = FakeSynth()
     monkeypatch.setattr(app.state, "speech", fake)
     body = {"taskId": "main", "contentVersion": scope["contentVersion"]}

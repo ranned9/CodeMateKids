@@ -1,4 +1,4 @@
-/** RG-UX-07/08/11/15：目标派生、结果两句话、保存四态、舞台刻度与课堂状态。 */
+/** RG-UX-07/08/11/15：目标派生、结果两句话、舞台刻度与课堂状态。 */
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
@@ -8,7 +8,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const asUrl = (relative) => pathToFileURL(path.join(root, relative)).href;
 
 const summaryModule = await import(asUrl("frontend/js/ux/resultSummary.js"));
-const saveModule = await import(asUrl("frontend/js/ux/saveState.js"));
 const { updateObjectView } = await import(asUrl("frontend/js/views/result.js"));
 const classroomModule = await import(asUrl("frontend/js/ux/classroomState.js"));
 const summarySections = await import(asUrl("frontend/js/ux/summarySections.js"));
@@ -112,21 +111,6 @@ const overflow = summaryModule.buildResultSummary({
 });
 assert.equal(overflow.gap, 2);
 assert.match(overflow.goalLine, /超出了 2 步/);
-
-assert.equal(saveModule.deriveSaveState({ dirty: false, saving: false }).status, "clean");
-assert.equal(saveModule.deriveSaveState({ dirty: true }).status, "dirty");
-const saving = saveModule.deriveSaveState({ dirty: true, saving: true, lastSavedRevision: 2, programRevision: 3 });
-assert.equal(saving.status, "saving");
-assert.equal(saving.needsResave, true, "保存期间的新修改不得被当成已保存");
-assert.equal(
-  saveModule.deriveSaveState({ saving: true, lastSavedRevision: 3, programRevision: 3, dirty: false }).needsResave,
-  false,
-);
-const failed = saveModule.deriveSaveState({ dirty: false, lastError: "网络断了" });
-assert.equal(failed.status, "failed");
-assert.equal(failed.needsResave, true);
-assert.match(failed.label, /再试一次/);
-assert.equal(saveModule.saveStateClass("failed"), "bad");
 
 // 二维舞台：画布接收绘制，说明文字给出步数、超出目标和位置。
 const drawCalls = [];

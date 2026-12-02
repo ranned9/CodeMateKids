@@ -163,7 +163,12 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   } else if (summary.nextAction === "variant") {
     addAction("试试变式", callbacks.onVariant);
   } else if (summary.nextAction === "summary") {
-    addAction("看小结", callbacks.onSummary);
+    if (task?.practice && callbacks.onPractice) {
+      addAction("再来一道相似题", callbacks.onPractice);
+      if (callbacks.onReturnToSource) addAction("返回原题", callbacks.onReturnToSource);
+    } else {
+      addAction("看小结", callbacks.onSummary);
+    }
   }
   if (actions.childElementCount) container.appendChild(actions);
   if (detailActions.childElementCount) (callbacks.details || container).appendChild(detailActions);

@@ -104,6 +104,13 @@ class RunSubmitRequest(ApiModel):
     debug: bool = False
     learningContext: LearningContext | None = None
 
+class PracticeCreateRequest(ApiModel):
+    """出题只看来源题与期望难度：是否做完由入口把关，是否重复由服务端查重。"""
+
+    taskId: str = Field(min_length=1, max_length=64)
+    difficulty: int | None = Field(default=None, ge=1, le=3)
+
+
 class ModelConfigTestRequest(ApiModel):
     expectedRevision: int = Field(ge=0)
     baseUrl: str = Field(min_length=1, max_length=512)

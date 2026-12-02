@@ -33,6 +33,8 @@ class Settings:
     log_dir: Path
     app_version: str = APP_VERSION
     learning_db_path: Path = BASE_DIR / "data" / "learning.sqlite3"
+    practice_enabled: bool = True
+    practice_timeout_ms: int = 10000
     sis_region: str = SIS_DEFAULT_REGION
     sis_project_id: str = ""
     sis_ak: str = ""
@@ -72,6 +74,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     learning_db_path = BASE_DIR / (source.get("CMK_LEARNING_DB_PATH") or "data/learning.sqlite3")
 
     sis_region = (source.get("CMK_SIS_REGION") or SIS_DEFAULT_REGION).strip() or SIS_DEFAULT_REGION
+    practice_flag = (source.get("CMK_PRACTICE_ENABLED") or "1").strip().lower()
 
     return Settings(
         host=host,
@@ -84,6 +87,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         course_dir=course_dir,
         log_dir=log_dir,
         learning_db_path=learning_db_path,
+        practice_enabled=practice_flag not in ("0", "false", "off", "no"),
+        practice_timeout_ms=_int_env(source, "CMK_PRACTICE_TIMEOUT_MS", 10000, 1000),
         sis_region=sis_region,
         sis_project_id=(source.get("CMK_SIS_PROJECT_ID") or "").strip(),
         sis_ak=(source.get("CMK_SIS_AK") or "").strip(),

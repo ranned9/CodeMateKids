@@ -417,6 +417,21 @@ def _summarize_chain(root: dict[str, Any], registry: BlocksRegistry) -> str:
     return " → ".join(parts)
 
 
+def valid_stage_goal(goal: Any) -> bool:
+    """舞台目标路线：从原点出发，相邻两点横平竖直、互不重合，坐标为 ±20 内的整数。"""
+    if not isinstance(goal, dict) or set(goal) != {"scene", "route"} or goal["scene"] not in ("grid", "road", "beach"):
+        return False
+    route = goal["route"]
+    if not isinstance(route, list) or not 2 <= len(route) <= 20:
+        return False
+    if not all(isinstance(point, list) and len(point) == 2
+               and all(type(value) is int and -20 <= value <= 20 for value in point) for point in route):
+        return False
+    if route[0] != [0, 0]:
+        return False
+    return all((ax == bx) != (ay == by) for (ax, ay), (bx, by) in zip(route, route[1:]))
+
+
 def evaluate_criteria(task: dict[str, Any], objects: list[dict[str, Any]]) -> tuple[bool, list[str]]:
     by_id = {str(item.get("id")): item for item in objects if isinstance(item, dict)}
     failures: list[str] = []

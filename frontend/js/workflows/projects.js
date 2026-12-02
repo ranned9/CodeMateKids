@@ -67,6 +67,10 @@ export function createProjectWorkflow({ state, elements, editorReady, applyProje
       toast("这个作品没有对应的课程任务，暂时不能保存。", true);
       return false;
     }
+    if (task.practice) {
+      toast("这是临时练习，不用保存作品。做完点「返回原题」就回到正式课。");
+      return false;
+    }
     const requestId = ++saveRequestSequence;
     const ctx = captureContext(state);
     const revision = state.programRevision;

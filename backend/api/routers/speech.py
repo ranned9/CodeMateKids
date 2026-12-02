@@ -21,7 +21,8 @@ from backend.api.dto import SpeechRecognizeRequest, SpeechSynthesizeRequest, Tas
 from backend.api.student_context import classroom_session
 from backend.infra.errors import ApiError, ok
 from backend.infra.logging import write_log
-from backend.service.course import find_task, load_course
+from backend.service.course import load_course
+from backend.service.task_resolver import resolve
 from backend.service.speech import SpeechServiceError
 from backend.service.teaching import learning_key
 
@@ -104,7 +105,7 @@ async def synthesize_speech(body: SpeechSynthesizeRequest, request: Request):
     student_id, _store = classroom_session(request)
     bundle = load_course(settings)
     task_id = body.scope.taskId
-    find_task(settings, task_id, bundle)
+    resolve(settings, task_id, student_id=student_id, bundle=bundle)
     key = learning_key({"scope": body.scope.model_dump()}, bundle, task_id)
     if not key:
         raise ApiError("PROGRAM_SCHEMA_INVALID")
@@ -144,12 +145,12 @@ def _task_speech_parts(task: dict) -> list[str]:
 @router.post("/speech/task")
 async def synthesize_task(body: TaskSpeechRequest, request: Request):
     service = _require_speech(request)
-    classroom_session(request)
+    student_id, _ = classroom_session(request)
     settings = request.app.state.settings
     bundle = load_course(settings)
     if body.contentVersion != bundle.content_version:
         raise ApiError("COURSE_VERSION_UNSUPPORTED")
-    parts = _task_speech_parts(find_task(settings, body.taskId, bundle))
+    parts = _task_speech_parts(resolve(settings, body.taskId, student_id=student_id, bundle=bundle).task)
     if body.part >= len(parts):
         raise ApiError("PROGRAM_SCHEMA_INVALID")
 

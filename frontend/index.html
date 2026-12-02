@@ -30,12 +30,6 @@
     </div>
     <nav class="task-tabs" id="task-tabs" aria-label="本课任务"></nav>
     <div class="header-actions">
-      <span class="save-state" id="save-state" role="status" aria-live="polite">还没保存</span>
-      <div class="student-controls" id="student-controls" hidden>
-        <label for="student-select">当前学生</label>
-        <select id="student-select"><option value="">临时练习</option></select>
-        <button class="ghost-button" id="student-create" type="button">新建档案</button>
-      </div>
       <button type="button" class="ghost-button" id="summary-open">学习总结</button>
       <details class="header-menu" id="project-menu">
         <summary class="ghost-button">作品</summary>
@@ -202,6 +196,7 @@
             <button type="button" class="quick-chip" data-quick="给我一点提示">给我一点提示</button>
 
             <button type="button" class="quick-chip" data-quick="下一步做什么？">下一步做什么？</button>
+            <button type="button" class="quick-chip" id="tutor-practice" disabled title="先做完这道题，就能出一道相似的。">出一道相似题</button>
           </div>
           <form class="tutor-composer" id="tutor-chat-form">
             <label for="tutor-chat-input" class="sr-only">你的问题</label>
@@ -232,18 +227,6 @@
       </section>
     </div>
   </main>
-
-  <dialog id="student-dialog" aria-labelledby="student-dialog-title">
-    <form id="student-form">
-      <h2 id="student-dialog-title">新建学生档案</h2>
-      <label for="student-name">昵称</label>
-      <input id="student-name" maxlength="24" required autocomplete="off">
-      <div class="dialog-actions">
-        <button type="button" class="ghost-button" id="student-cancel">取消</button>
-        <button type="submit" class="primary-button" id="student-save">创建</button>
-      </div>
-    </form>
-  </dialog>
 
   <dialog class="summary-panel" id="summary-panel" aria-labelledby="summary-title">
     <div class="summary-inner">

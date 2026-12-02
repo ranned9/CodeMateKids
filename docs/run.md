@@ -36,6 +36,8 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 | `CMK_TUTOR_TIMEOUT_MS` | `8000` | 辅导模型单次调用超时 |
 | `CMK_COURSE_DIR`、`CMK_LOG_DIR` | `content/demo-loop`、`logs` | 课程包和脱敏日志目录 |
 | `CMK_LEARNING_DB_PATH` | `data/learning.sqlite3` | 本机学生档案和结构化学习观察 |
+| `CMK_PRACTICE_ENABLED` | `1` | 设为 `0` 关闭临时练习出题，接口返回 `PRACTICE_UNAVAILABLE` |
+| `CMK_PRACTICE_TIMEOUT_MS` | `10000` | 出题时模型提案的调用预算；验题另有时长上限，超时即不发布 |
 | `CMK_SIS_REGION` | `cn-north-4` | 华为云 SIS 区域，也支持 `cn-east-3`；其他区域视为不支持 |
 | `CMK_SIS_PROJECT_ID` | 空 | 已开通 SIS 的区域项目 ID |
 | `CMK_SIS_AK` | 空 | SIS 访问密钥 ID |
@@ -88,9 +90,9 @@ python scripts\check_sis.py --probe
 | 数据 | 位置与恢复方式 |
 |---|---|
 | 导出的作品 | 浏览器下载的 JSON，可通过「打开作品」载入 |
-| 课堂草稿 | 同一浏览器和站点地址的本地存储。回到同一档案和任务时可恢复 |
+| 课堂草稿 | 同一浏览器和站点地址的本地存储。回到同一任务时可恢复 |
 | 会话小结和当前运行 | 后端进程内存。重启后从新会话开始 |
-| 本机学生档案与学习观察 | `CMK_LEARNING_DB_PATH` 指定的 SQLite 文件。临时练习不写入学生档案 |
+| 本机学生档案与学习观察 | `CMK_LEARNING_DB_PATH` 指定的 SQLite 文件。工作台只服务一个学生、不再调用档案接口，因此这些观察不写入数据库 |
 | 网页模型配置 | 日志目录的 `model-config.local.json`，包括连接测试成功后保存的凭据 |
 
 要清理本机档案与网页模型配置，先退出服务，再按需备份和移除相应文件。浏览器数据可在浏览器中按站点清理。开发诊断和积木支持范围详见以下入口。[本机日志接口](http://127.0.0.1:8000/api/v1/diagnostics/logs?tail=20) · [能力矩阵](matrix.md)

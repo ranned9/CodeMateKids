@@ -148,6 +148,9 @@ def test_error_spec_keys_unchanged() -> None:
         "TUTOR_TURN_BUSY", "TUTOR_TURN_CONFLICT", "STUDENT_NOT_FOUND", "LEARNING_STORE_UNAVAILABLE",
     } | {
         "SPEECH_UNAVAILABLE", "SPEECH_PAYLOAD_TOO_LARGE", "SPEECH_AUDIO_INVALID",
+    } | {
+        # 临时练习：出题失败时的降级提示，只出现在 practices 路由。
+        "PRACTICE_UNAVAILABLE",
     }
     assert len(BASELINE_ERROR_CODES) == 26
 

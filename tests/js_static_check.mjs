@@ -75,6 +75,9 @@ const FORBIDDEN_IDS = [
   "task-list-trigger", "task-list-panel", "learning-objectives-panel", "other-themes-panel", "summary-skipped",
   // 0.8.0 的“提示式”辅导面板已并入对话面板，不得回流第二套辅导 UI。
   "tutor-legacy", "tutor-message", "tutor-detail", "tutor-input", "tutor-submit",
+  // 工作台只服务一个学生、改动默认存草稿，不再有档案入口与保存状态条。
+  "student-controls", "student-select", "student-dialog", "student-form", "student-name",
+  "student-create", "student-save", "student-cancel", "save-state",
 ];
 for (const id of FORBIDDEN_IDS) {
   if (idCounts.has(id)) {

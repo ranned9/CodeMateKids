@@ -11,6 +11,7 @@ def build_router() -> APIRouter:
         diagnostics,
         matrix,
         model_config,
+        practices,
         projects,
         runs,
         session,
@@ -24,6 +25,7 @@ def build_router() -> APIRouter:
     router.include_router(course.router)
     router.include_router(runs.router)
     router.include_router(tutor.router)
+    router.include_router(practices.router)
     router.include_router(speech.router)
     router.include_router(model_config.router)
     router.include_router(projects.router)

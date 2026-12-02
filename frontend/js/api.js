@@ -57,11 +57,7 @@ async function unwrap(response) {
   });
 }
 
-let classroomStudent = null;
-
-export function setClassroomStudent(studentId) {
-  classroomStudent = studentId;
-}
+/** 工作台只服务一个学生：请求不再带档案头，服务端按共享课堂会话处理。 */
 
 /** @param {string} path */
 export async function getJson(path, studentId = null) {
@@ -92,7 +88,7 @@ function speechTimeout(signal) {
 }
 
 /** @param {string} path @param {any} body @param {string|null} studentId @param {AbortSignal|null} signal */
-export function postSpeech(path, body, studentId = classroomStudent, signal = null) {
+export function postSpeech(path, body, studentId = null, signal = null) {
   return postJson(path, body, studentId, speechTimeout(signal));
 }
 
@@ -101,7 +97,7 @@ export function postSpeech(path, body, studentId = classroomStudent, signal = nu
  * @param {string} turnId @param {object} scope @param {string|null} studentId @param {AbortSignal|null} signal
  * @returns {Promise<{playable:true,blob:Blob}|{playable:false,reasonCode:string}>}
  */
-export async function fetchSpeechSynthesize(turnId, scope, studentId = classroomStudent, signal = null) {
+export async function fetchSpeechSynthesize(turnId, scope, studentId = null, signal = null) {
   return fetchSpeechAudio("/api/v1/speech/synthesize", { turnId, scope }, studentId, signal);
 }
 
@@ -131,24 +127,25 @@ export const API = {
   schema: () => getJson("/api/v1/blocks/schema"),
   course: (courseId) => getJson(courseId ? `/api/v1/course/${encodeURIComponent(courseId)}` : "/api/v1/course"),
   feedback: (taskId, kind, note = "") =>
-    postJson("/api/v1/session/feedback", { taskId, kind, note }, classroomStudent),
-  summary: () => getJson("/api/v1/session/summary", classroomStudent),
-  submitRun: (payload, studentId = classroomStudent) => postJson("/api/v1/runs", payload, studentId),
-  getRun: (requestId, studentId = classroomStudent) => getJson(`/api/v1/runs/${requestId}`, studentId),
-  cancelRun: (requestId, cancelToken, studentId = classroomStudent) =>
+    postJson("/api/v1/session/feedback", { taskId, kind, note }),
+  summary: () => getJson("/api/v1/session/summary"),
+  submitRun: (payload, studentId = null) => postJson("/api/v1/runs", payload, studentId),
+  getRun: (requestId, studentId = null) => getJson(`/api/v1/runs/${requestId}`, studentId),
+  cancelRun: (requestId, cancelToken, studentId = null) =>
     postJson(`/api/v1/runs/${requestId}/cancel`, { cancelToken }, studentId),
-  stepRun: (requestId, cancelToken, seq, studentId = classroomStudent) =>
+  stepRun: (requestId, cancelToken, seq, studentId = null) =>
     postJson(`/api/v1/runs/${requestId}/step`, { cancelToken, seq }, studentId),
-  chat: (payload, studentId = classroomStudent) => postJson("/api/v1/tutor/chat", payload, studentId),
-  speechRecognize: (audioBase64, signal = null, studentId = classroomStudent) =>
+  chat: (payload, studentId = null) => postJson("/api/v1/tutor/chat", payload, studentId),
+  createPractice: (payload, studentId = null) =>
+    postJson("/api/v1/practices", payload, studentId),
+  openPractice: (practiceId, studentId = null) =>
+    getJson(`/api/v1/practices/${encodeURIComponent(practiceId)}`, studentId),
+  speechRecognize: (audioBase64, signal = null, studentId = null) =>
     postSpeech("/api/v1/speech/recognize", { audioBase64 }, studentId, signal),
-  speechSynthesize: (turnId, scope, signal = null, studentId = classroomStudent) =>
+  speechSynthesize: (turnId, scope, signal = null, studentId = null) =>
     fetchSpeechSynthesize(turnId, scope, studentId, signal),
-  speechTask: (taskId, contentVersion, part, signal, studentId = classroomStudent) =>
+  speechTask: (taskId, contentVersion, part, signal, studentId = null) =>
     fetchSpeechAudio("/api/v1/speech/task", { taskId, contentVersion, part }, studentId, signal),
-  students: () => getJson("/api/v1/students"),
-  createStudent: (displayName) => postJson("/api/v1/students", { displayName }),
-  studentProgress: (studentId) => getJson(`/api/v1/students/${encodeURIComponent(studentId)}/progress`),
   modelConfig: () => getJson("/api/v1/tutor/model-config"),
   testModel: (payload) => postJson("/api/v1/tutor/model-config/test", payload),
   activateModel: (payload) => postJson("/api/v1/tutor/model-config/activate", payload),

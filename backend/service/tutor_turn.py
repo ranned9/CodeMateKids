@@ -19,8 +19,9 @@ from backend.infra.config import Settings
 from backend.infra.errors import ApiError
 from backend.infra.logging import write_log
 from backend.infra.net_policy import validate_target
-from backend.service.course import find_task, load_course
+from backend.service.course import load_course
 from backend.service.program_digest import digest_program
+from backend.service.task_resolver import resolve
 from backend.service.teaching import learning_key, structure_facts, teaching_anchor, validate_snapshot
 from backend.tutor import chat_adapter, classroom, small_edits
 from backend.tutor.diagnosis import build_facts
@@ -43,7 +44,7 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
     """处理一次课堂对话；body 为 TutorChatRequest，store 为该学生的会话存储。"""
     settings = deps.settings
     bundle = load_course(settings)
-    task = find_task(settings, body.taskId, bundle)
+    task = resolve(settings, body.taskId, student_id=student_id, bundle=bundle).task
     learning = body.learningContext
     key = learning_key(learning.model_dump(), bundle, body.taskId)
     if not key:
@@ -59,7 +60,7 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
         return cached
 
     try:
-        context = _scoped_context(body, bundle, store, key)
+        context = _scoped_context(body, bundle, store, key, task)
         _add_chat_context(context, body, task, store, key, history)
         points = task.get("teaching", {}).get("knowledgePointIds", [])
         context["memory"] = classroom.teaching_approach(store.learning_observations(bundle.course["courseId"], points))
@@ -144,10 +145,9 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
         conversations.abort(scope, learning.turnId)
 
 
-def _scoped_context(body, bundle, store, key: str) -> dict:
+def _scoped_context(body, bundle, store, key: str, task: dict) -> dict:
     learning = body.learningContext
     program = learning.program
-    task = bundle.tasks[body.taskId]
     digest = None
     invalid_block = None
     program_valid = getattr(body, "programValid", True)

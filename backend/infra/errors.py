@@ -104,6 +104,7 @@ ERROR_SPECS: dict[str, ErrorSpec] = {
     "SPEECH_UNAVAILABLE": ErrorSpec("speech_unavailable", 503, "语音小助手暂时不可用，可以先打字提问。", True),
     "SPEECH_PAYLOAD_TOO_LARGE": ErrorSpec("speech_payload", 413, "这段话太长啦，说得短一点再试。", True),
     "SPEECH_AUDIO_INVALID": ErrorSpec("speech_audio", 422, "没有听到声音，再按住说一次吧。", True),
+    "PRACTICE_UNAVAILABLE": ErrorSpec("practice", 503, "这道练习还没准备好，先接着原来的题试试。", True),
 }
 
 CHILD_SAFE_FORBIDDEN = (
