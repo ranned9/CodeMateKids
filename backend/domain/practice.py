@@ -15,6 +15,7 @@ from backend.domain.blocks import BlocksRegistry
 from backend.domain.program import (
     ProgramError,
     program_roots,
+    task_stage_elements,
     valid_stage_goal,
     validate_program,
 )
@@ -166,6 +167,9 @@ def compile_task(
     if scene not in SCENES:
         raise PracticeError("scene", str(scene))
     stage_goal = {"scene": scene, "route": spec.get("route")}
+    elements = spec.get("elements")
+    if elements is not None:
+        stage_goal["elements"] = elements
     if not valid_stage_goal(stage_goal):
         raise PracticeError("route", str(spec.get("route"))[:60])
 
@@ -271,18 +275,17 @@ def public_task(task: dict[str, Any]) -> dict[str, Any]:
 def derive_criteria(practice_id: str, stage: dict[str, Any], route: list[list[int]] | None = None) -> list[dict[str, Any]]:
     """从参考解终态反推舞台条件。
 
-    只取路线结果（位置、朝向、累计步数）；前进次数属于结构，交给动作期望比对，
-    否则「一块走完 6 步」会被误报成路线错误，而不是「该用循环」。
+    只取路线结果（位置、朝向、前进次数）；前进次数是「动了几次」，不是隐藏的累计步数。
     描述是给孩子看的：完成标准与失败原因都用这些句子，不出现字段名。
     """
     criteria: list[dict[str, Any]] = []
-    steps = stage.get("steps")
-    if type(steps) in (int, float):
+    moves = stage.get("moves")
+    if type(moves) is int:
         closed = bool(route) and list(route[0]) == [0, 0] and list(route[-1]) == [0, 0]
         description = (
-            f"沿路线回到起点，一共走 {int(steps)} 步" if closed else f"一共走 {int(steps)} 步到达终点"
+            f"沿路线回到起点，一共向前走 {moves} 次" if closed else f"一共向前走 {moves} 次到达终点"
         )
-        criteria.append(_criterion(practice_id, "steps", steps, description))
+        criteria.append(_criterion(practice_id, "moves", moves, description))
     fixed_x = bool(route) and len({point[0] for point in route}) == 1
     fixed_y = bool(route) and len({point[1] for point in route}) == 1
     for field, describe, fixed in (
@@ -334,12 +337,17 @@ def stage_snapshot(result: dict[str, Any]) -> dict[str, Any] | None:
     )
 
 
-def trace_expectation(program: dict[str, Any], result: dict[str, Any]) -> dict[str, Any] | None:
+def trace_expectation(
+    program: dict[str, Any], result: dict[str, Any], task: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
     """把一次运行压成「动作序列 + 所在容器 + 循环轮数」，作为结构判定基准。"""
     if result.get("status") != "completed":
         return None
     roots = program_roots(program, runnable_only=True)
-    replay = analyze(roots, result.get("events") or [], result.get("objects") or [], max_actions=MAX_ACTIONS)
+    replay = analyze(
+        roots, result.get("events") or [], result.get("objects") or [],
+        max_actions=MAX_ACTIONS, elements=task_stage_elements(task) if task else None,
+    )
     if not replay.replayable:
         return None
     actions = [
@@ -361,7 +369,7 @@ def structure_failures(task: dict[str, Any], program: dict[str, Any], result: di
     expected = (task.get("practiceJudge") or {}).get("trace")
     if not expected:
         return None
-    observed = trace_expectation(program, result)
+    observed = trace_expectation(program, result, task)
     if observed is None:
         return None
     if observed["rounds"] == expected["rounds"] and \

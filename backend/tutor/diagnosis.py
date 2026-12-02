@@ -65,11 +65,11 @@ def build_facts(
         None,
     )
     target = _target_steps(task)
-    actual = stage.get("steps") if isinstance(stage, dict) else None
     moves = stage.get("moves") if isinstance(stage, dict) else None
     teaching = task.get("teaching") or {}
     goal_kind = str(teaching.get("goalKind") or "distance")
     report = structure or {}
+    actual = report.get("actual_steps")
     repeat_times = report.get("repeat_times")
     steps_per_move = report.get("steps_per_move")
     suggested = teaching.get("suggestedStepsPerMove")
@@ -128,10 +128,19 @@ def classify(facts: Facts) -> str:
 
 
 def _target_steps(task: dict[str, Any]) -> int | None:
+    """目标一共走几步：优先看路线长度，没有路线时退回前进次数目标。
+
+    每个「向前走」默认走一格，所以「前进几次」和「走几格」在常规题里是同一个数。
+    """
+    route = ((task.get("teaching") or {}).get("stageGoal") or {}).get("route") or []
+    if len(route) >= 2:
+        total = sum(abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in zip(route, route[1:]))
+        if total:
+            return total
     values = set()
     for item in task.get("successCriteria") or []:
         check = item.get("check") or {}
-        if check.get("object") == "stage" and check.get("field") == "steps":
+        if check.get("object") == "stage" and check.get("field") == "moves":
             if check.get("op") != "eq":
                 return None
             value = check.get("value")

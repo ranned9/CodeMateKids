@@ -10,15 +10,27 @@ from backend.domain.blocks import load_blocks
 
 ROOT = Path(__file__).resolve().parents[1]
 COURSE_PATH = ROOT / "content" / "demo-loop" / "course.json"
-EXPECTED_KINDS = {
+LOOP_KINDS = {
     "event.start",
     "control.repeat",
+    "control.repeat_until",
     "motion.move",
     "motion.turn_left",
     "motion.turn_right",
     "motion.face",
     "control.if",
     "control.else",
+    "sense.front_obstacle",
+    "sense.front_clear",
+    "sense.at_label",
+    "sense.not_at_label",
+}
+# 判断积木是标准工具，每道题都在积木箱里；任务之间的差别在舞台元素和判题，不在工具箱。
+EXPECTED_KINDS = {
+    "main": LOOP_KINDS,
+    "transfer-square": LOOP_KINDS,
+    "branch-crossroad": LOOP_KINDS,
+    "branch-obstacle": LOOP_KINDS,
 }
 
 
@@ -32,7 +44,7 @@ def tasks() -> list[dict]:
 
 def test_toolbox_has_branches_and_omits_display_and_calculation() -> None:
     for task in tasks():
-        assert set(task["allowedBlockKinds"]) == EXPECTED_KINDS, task["taskId"]
+        assert set(task["allowedBlockKinds"]) == EXPECTED_KINDS[task["taskId"]], task["taskId"]
 
 
 def test_allowed_kinds_all_runnable() -> None:

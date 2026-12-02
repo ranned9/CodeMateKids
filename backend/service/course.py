@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from backend.domain.blocks import BlocksRegistry, load_blocks
-from backend.domain.program import TURN_KINDS, ProgramError, valid_stage_goal, validate_program
+from backend.domain.program import (
+    MARKER_KINDS, TURN_KINDS, ProgramError, task_stage_elements, valid_stage_goal, validate_program,
+)
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError
 from backend.infra.patterns import CONTENT_VERSION_RE, IDENTIFIER_RE
@@ -19,6 +21,8 @@ from backend.tutor.engine import TUTOR_ACTIONS
 SUPPORTED_COURSE_VERSION = 1
 TASK_TYPES = ("main", "variant")
 CONTENT_FILES = ("course.json", "blocks.used.json")
+# 执行条件可以核对的动作种类，以及它必须发生在哪个容器里。
+RUNNING_CONTAINERS = ("control.if", "control.else", "control.repeat", "control.repeat_until")
 
 
 @dataclass
@@ -205,17 +209,17 @@ def validate_course(course: dict[str, Any]) -> None:
     mains = [task for task in tasks if task["type"] == "main"]
     variants = [task for task in tasks if task["type"] == "variant"]
     if len(mains) != 1 or not variants:
-        raise _content_error("task_types", "需要一个主任务和至少一个变式任务")
+        raise _content_error("task_types", "需要一个初始任务和至少一个变式任务")
 
     main_task = mains[0]
     variant_ids = {task["taskId"] for task in variants}
     if next_task_id(main_task) not in variant_ids:
-        raise _content_error("variant_link", "主任务未指向变式任务")
+        raise _content_error("variant_link", "初始任务未指向变式任务")
     compatibility_link = main_task.get("variantTaskId")
     if compatibility_link is not None and (not isinstance(compatibility_link, str) or compatibility_link not in variant_ids):
-        raise _content_error("variant_link", "主任务的兼容变式链接无效")
+        raise _content_error("variant_link", "初始任务的兼容变式链接无效")
     if any(task.get("variantOf") != main_task["taskId"] for task in variants):
-        raise _content_error("variant_link", "变式任务未指向主任务")
+        raise _content_error("variant_link", "变式任务未指向初始任务")
     transfer = course.get("transferTaskId")
     if transfer is not None and (not isinstance(transfer, str) or transfer not in variant_ids):
         raise _content_error("transfer_task", "迁移任务必须指向本课的变式任务")
@@ -277,7 +281,7 @@ def _validate_task(task: dict[str, Any]) -> None:
             raise _content_error("successCriteria", f"task={task['taskId']}")
         value = check.get("value")
         if (
-            check.get("object") != "stage" or check.get("field") not in ("x", "y", "heading", "steps", "moves")
+            check.get("object") != "stage" or check.get("field") not in ("x", "y", "heading", "moves", "blocked")
             or check.get("op") not in ("eq", "ge", "le")
             or not (type(value) is int or (type(value) is float and math.isfinite(value)))
         ):
@@ -302,12 +306,9 @@ def _validate_task(task: dict[str, Any]) -> None:
     if suggested is not None and (type(suggested) is not int or not 1 <= suggested <= 100):
         raise _content_error("teaching", f"task={task['taskId']}")
     if goal == "distance" and suggested is not None:
-        step_checks = [item["check"] for item in criteria if item["check"].get("object") == "stage"
-                       and item["check"].get("field") == "steps"]
-        if len(step_checks) != 1 or step_checks[0].get("op") != "eq":
-            raise _content_error("teaching", f"task={task['taskId']} 缺少唯一的步数目标")
-        target = step_checks[0].get("value")
-        if type(target) is not int or target <= 0 or target % suggested:
+        route = ((teaching.get("stageGoal") or {}).get("route") or [])
+        route_length = sum(abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in zip(route, route[1:]))
+        if not route_length or route_length % suggested:
             raise _content_error("teaching", f"task={task['taskId']} 步长无法整除目标")
     if task.get("programCriteria", []) not in ([], ["square_single_repeat"]):
         raise _content_error("programCriteria", f"task={task['taskId']}")
@@ -348,13 +349,17 @@ def _validate_execution_criteria(task: dict[str, Any]) -> None:
     rules = task.get("executionCriteria", [])
     if not isinstance(rules, list):
         raise _content_error("executionCriteria", f"task={task['taskId']}")
+    element_ids = {element.get("id") for element in task_stage_elements(task)}
     for rule in rules:
         check = rule.get("check") if isinstance(rule, dict) else None
-        required = {"kind", "inside", "atSteps"}
+        required = {"kind", "inside"}
+        optional = {"only", "atElement", "atKind"}
         if (
-            not isinstance(check, dict) or not required <= check.keys() or check.keys() - required - {"only"}
-            or check["kind"] not in TURN_KINDS or check["inside"] not in ("control.if", "control.else")
-            or type(check["atSteps"]) is not int or check["atSteps"] < 0
+            not isinstance(check, dict) or not required <= check.keys() or check.keys() - required - optional
+            or check["kind"] not in (*TURN_KINDS, "motion.move")
+            or check["inside"] not in RUNNING_CONTAINERS
+            or ("atElement" in check and check["atElement"] not in element_ids)
+            or ("atKind" in check and check["atKind"] not in MARKER_KINDS)
             or type(check.get("only", False)) is not bool
             or not _short_text(rule.get("code"), 64) or not _short_text(rule.get("description"))
         ):

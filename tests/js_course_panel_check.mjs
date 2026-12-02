@@ -58,6 +58,7 @@ const objectiveBlock = (container) => container.children.find((child) => child.c
 const full = render(makeState(["识别重复规律", "用循环表达重复动作"]));
 assert.equal(full.children[0].className, "task-card active", "当前任务卡必须保留");
 assert.equal(full.children[0].children[0].children[0].textContent, "让角色走四步");
+assert.equal(full.children[0].children[0].children[0].children[0].textContent, "初始任务", "入口任务的标签叫「初始任务」");
 const fullBlock = objectiveBlock(full);
 assert.ok(fullBlock, "学习目标必须默认直显");
 assert.equal(full.children[1], fullBlock, "学习目标应紧跟在当前任务卡之后");
@@ -69,10 +70,36 @@ assert.deepEqual(fullBlock.children[1].children.map((item) => item.textContent),
 assert.equal(objectiveBlock(render(makeState([]))), null, "空学习目标不得渲染空标题与空列表");
 assert.equal(objectiveBlock(render({ course: { course: {} }, tasks: new Map([["main", task]]), activeTaskId: "main", mainCompletedHint: false })), null);
 
+// 完成标准全部摊开写：四条就直接列四条，不折叠成「还有别的完成标准」。
+const flatText = (node) => [node.textContent, ...(node.children || []).map(flatText)].join(" ");
+const manyCriteria = {
+  ...task,
+  successCriteria: [
+    { description: "海龟向右走到第 4 格" },
+    { description: "海龟在上边第 1 格" },
+    { description: "海龟最后朝右" },
+    { description: "海龟一共向前走了 5 次" },
+  ],
+};
+const manyCard = render({
+  course: { course: { learningObjectives: [] } },
+  tasks: new Map([["many", { ...manyCriteria, taskId: "many" }]]),
+  activeTaskId: "many",
+  mainCompletedHint: false,
+}).children[0];
+const criteriaBlock = manyCard.children.find((child) => child.className === "task-criterion");
+assert.ok(criteriaBlock, "完成标准区块必须在");
+assert.equal(criteriaBlock.children[0].textContent, "完成标准：");
+assert.deepEqual(
+  criteriaBlock.children[1].children.map((item) => item.textContent),
+  ["海龟向右走到第 4 格", "海龟在上边第 1 格", "海龟最后朝右", "海龟一共向前走了 5 次"],
+);
+assert.doesNotMatch(flatText(manyCard), /还有别的完成标准/);
+
 const invalid = render(makeState(["有效目标", "", 42, null, "  ", "第二条目标"]));
 assert.deepEqual(objectiveBlock(invalid).children[1].children.map((item) => item.textContent), ["有效目标", "第二条目标"]);
 
-// 相似题是做对之后才出的，不能再提示「主任务还没完成」
+// 相似题是做对之后才出的，不能再提示「初始任务还没完成」
 const cardText = (node) => [node.textContent, ...(node.children || []).map(cardText)].join(" ");
 const practiceTask = {
   ...task,
@@ -88,7 +115,7 @@ const practiceCard = render({
   activeTaskId: "practice-1",
   mainCompletedHint: false,
 }).children[0];
-assert.doesNotMatch(cardText(practiceCard), /主任务还没完成/);
+assert.doesNotMatch(cardText(practiceCard), /初始任务还没完成/);
 assert.equal(practiceCard.children[0].children[0].textContent, "走 3 步再转弯");
 
 const variantCard = render({
@@ -97,6 +124,6 @@ const variantCard = render({
   activeTaskId: "variant",
   mainCompletedHint: false,
 }).children[0];
-assert.match(cardText(variantCard), /主任务还没完成/, "正式变式任务仍保留该提示");
+assert.match(cardText(variantCard), /初始任务还没完成/, "正式变式任务仍保留该提示");
 
 console.log("JS-COURSE-PANEL-CHECK PASSED");

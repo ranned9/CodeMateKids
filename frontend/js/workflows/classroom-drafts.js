@@ -61,3 +61,45 @@ export function rememberClassroomTask(studentId, task) {
     // 草稿仍可通过任务列表找回。
   }
 }
+
+function practiceKey(studentId) {
+  const owner = studentId?.startsWith("student-") ? studentId : "guest";
+  return `cmk.practice.v1:${owner}`;
+}
+
+/** 记住当前留着的那道相似题：刷新页面后据此重新打开，直到孩子按「返回原题」。 */
+export function rememberPractice(studentId, practiceId, sourceTaskId) {
+  try {
+    window.localStorage.setItem(
+      practiceKey(studentId),
+      JSON.stringify({ practiceId, sourceTaskId }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readPractice(studentId) {
+  try {
+    const stored = window.localStorage.getItem(practiceKey(studentId));
+    if (!stored) return null;
+    const value = JSON.parse(stored);
+    if (!value || typeof value.practiceId !== "string" || !value.practiceId) return null;
+    return {
+      practiceId: value.practiceId,
+      sourceTaskId: typeof value.sourceTaskId === "string" ? value.sourceTaskId : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function forgetPractice(studentId) {
+  try {
+    window.localStorage.removeItem(practiceKey(studentId));
+    return true;
+  } catch {
+    return false;
+  }
+}

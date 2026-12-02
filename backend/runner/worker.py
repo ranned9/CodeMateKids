@@ -26,7 +26,7 @@ from backend.infra.errors import error_object  # noqa: E402
 from backend.runner.compiler import TARGET_FILENAME, CompilationError, compile_program  # noqa: E402
 from backend.runner.policy import check_module  # noqa: E402
 from backend.runner.protocol import MAX_EVENTS, PROTOCOL_VERSION, validate_run_frame  # noqa: E402
-from backend.runner.runtime_api import OutputBuffer, Stage, make_globals  # noqa: E402
+from backend.runner.runtime_api import OutputBuffer, Stage, StageBlocked, make_globals  # noqa: E402
 
 DEFAULT_LIMITS = {
     "wallTimeMs": 3000,
@@ -271,7 +271,9 @@ def execute(
         )
 
     buffer = OutputBuffer(int(limits["maxOutputBytes"]))
-    stage = Stage()
+    stage_config = frame.get("stage") if isinstance(frame.get("stage"), dict) else {}
+    elements = stage_config.get("elements") if isinstance(stage_config.get("elements"), list) else []
+    stage = Stage([item for item in elements if isinstance(item, dict)])
     # 调试只在积木的首行停下，空循环生成的占位 pass 不单独执行一步。
     line_map = compiled.line_map if steps is None else {
         begin: block_id for block_id, (begin, _) in compiled.block_lines.items()
@@ -311,6 +313,12 @@ def execute(
         status = "resource_exceeded"
         error_code = "RUN_RESOURCE_LIMIT"
         error_message = "这次调试的积木步数太多啦。"
+    except StageBlocked as exc:
+        # 撞上障碍物就把这次运行停下来：孩子看得见海龟停在石头前面，也不会白走完剩下半程。
+        status = "failed"
+        error_code = "PYTHON_RUNTIME_ERROR"
+        error_message = "海龟撞到障碍物，走不动了。先看一眼前面，再决定走还是转弯。"
+        block_id = _error_block(exc, compiled.line_map)
     except RecursionError:
         status = "resource_exceeded"
         error_code = "RUN_RESOURCE_LIMIT"

@@ -1,27 +1,16 @@
 /** 在 Canvas 积木的参数位置叠放可编辑的原生输入控件。 */
 import { fieldControlRect, pickNode } from "./layout.js";
 
-const COMPARISONS = {
-  ">=": { symbol: "≥", label: "至少" },
-  "==": { symbol: "=", label: "等于" },
-  "<": { symbol: "<", label: "少于" },
-};
-
 export function fieldChoiceText(field, value) {
-  if (field.name === "operator") return COMPARISONS[value]?.symbol ?? String(value ?? "");
   if ((field.name === "degrees" || field.suggestions) && value != null) return `${value}°`;
   return String(value ?? "");
-}
-
-function choiceOptionText(field, value) {
-  return field.name === "operator" ? COMPARISONS[value]?.label ?? String(value) : fieldChoiceText(field, value);
 }
 
 function appendOptions(select, field, values) {
   for (const choice of values) {
     const option = document.createElement("option");
     option.value = String(choice);
-    option.textContent = choiceOptionText(field, choice);
+    option.textContent = fieldChoiceText(field, choice);
     select.appendChild(option);
   }
 }
@@ -124,7 +113,7 @@ export class FieldControls {
     const facing = kind === "motion.face";
     const label = facing
       ? "面向方向"
-      : { times: "重复次数", degrees: "转弯角度", threshold: "比较步数", operator: "比较方式" }[field.name];
+      : { times: "重复次数", degrees: "转弯角度", label: "标签种类" }[field.name];
     input.setAttribute("aria-label", label || field.label || field.name);
     let caption = null;
     let preset = null;

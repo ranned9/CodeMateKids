@@ -27,6 +27,7 @@ class ReplayResult:
     quality: str
     actions: list[dict[str, Any]] = field(default_factory=list)
     rounds: int = 0
+    steps: int = 0
     reason: str = ""
     has_more: bool = False
     ancestor_kinds: dict[str, set[str]] = field(default_factory=dict)
@@ -82,6 +83,7 @@ def analyze(
     events: list[dict[str, Any]] | None,
     objects: list[dict[str, Any]] | None,
     max_actions: int | None = None,
+    elements: list[dict[str, Any]] | None = None,
 ) -> ReplayResult:
     events = list(events or [])
     if not events:
@@ -100,11 +102,11 @@ def analyze(
             ancestor_kinds[block_id].add(index[parent]["kind"])
             parent = parents[parent]
     stage = next((item for item in (objects or []) if isinstance(item, dict) and item.get("id") == "stage"), None)
-    fields = ("x", "y", "heading", "steps", "moves")
+    fields = ("x", "y", "heading", "moves", "blocked")
     if (
         stage is None
         or any(not _finite_number(stage.get(key)) for key in ("x", "y", "heading"))
-        or any(type(stage.get(key)) is not int for key in ("steps", "moves"))
+        or any(type(stage.get(key)) is not int for key in ("moves", "blocked"))
     ):
         return ReplayResult("unavailable", reason="missing_stage")
 
@@ -112,7 +114,8 @@ def analyze(
     repeat_ids = [key for key, node in index.items() if node.get("kind") == REPEAT_KIND]
     repeat_id = repeat_ids[0] if len(repeat_ids) == 1 else None
     repeat_entries = 0
-    movement = Stage()
+    walked = 0
+    movement = Stage([item for item in (elements or []) if isinstance(item, dict)])
     for event in events:
         node = index.get(event.get("blockId"))
         if node is None:
@@ -132,6 +135,7 @@ def analyze(
             return ReplayResult("unavailable", reason="unknown_motion_amount")
         if kind == MOVE_KIND:
             movement.move(amount)
+            walked += amount
             shown = amount
         elif kind == FACE_KIND:
             if not 0 <= amount <= MAX_FACE_DEGREES:
@@ -150,7 +154,7 @@ def analyze(
             "blockId": block_id, "kind": kind, parameter: shown,
             "round": repeat_entries if repeat_id and REPEAT_KIND in ancestor_kinds[block_id] else None,
             "x": movement.x, "y": movement.y, "heading": movement.heading,
-            "totalSteps": movement.steps, "moves": movement.moves,
+            "moves": movement.moves, "blocked": movement.blocked,
         })
 
     final = movement.snapshot()
@@ -160,6 +164,6 @@ def analyze(
     rounds = max((action["round"] or 0 for action in actions), default=0)
     limit = DEFAULT_MAX_ACTIONS if max_actions is None else max_actions
     return ReplayResult(
-        "verified", actions=actions[:limit], rounds=rounds, has_more=len(actions) > limit,
+        "verified", actions=actions[:limit], rounds=rounds, steps=walked, has_more=len(actions) > limit,
         ancestor_kinds=ancestor_kinds,
     )

@@ -170,9 +170,9 @@ def _step_result_reply(facts: dict) -> Reply:
     actual = facts.get("actualSteps")
     target = facts.get("targetSteps")
     if type(actual) is not int:
-        return Reply("这版积木运行完后，看右侧舞台下方的「累计走了 … 步」。那里会显示海龟实际走了几步。", "explain")
+        return Reply("这版积木运行完后，看结果里的「一共走了几步」。那里会显示海龟实际走了几步。", "explain")
 
-    message = f"看右侧舞台下方的「累计走了 {actual} 步」，这就是这次实际走过的步数。"
+    message = f"这次海龟一共走了 {actual} 步，这是把每次前进走过的距离加起来的结果。"
     if type(target) is int:
         if actual == target:
             message += "这个数字正好和目标步数一样。"

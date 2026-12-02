@@ -218,6 +218,7 @@ def run_program(
     log_event: Callable[[str, dict[str, Any]], None] | None = None,
     *,
     take_step: Callable[[], int | None] | None = None,
+    stage: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     work_dir = tempfile.mkdtemp(prefix="cmk-run-")
     started = time.perf_counter()
@@ -287,6 +288,8 @@ def run_program(
             },
             "mode": "demo",
         }
+        if stage is not None:
+            run_frame["stage"] = stage
         if take_step is not None:
             run_frame["debug"] = True
         assert process.stdin is not None

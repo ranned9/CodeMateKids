@@ -582,6 +582,9 @@ async function boot() {
         ? "已恢复本题草稿，可以接着搭积木。"
         : "课堂准备好啦，先读一读目标，再搭积木。");
     }
+    // 刷新前留着的那道相似题要接回来：只要你没按「返回原题」，它就一直占着那个题目位。
+    const restoredPractice = await practice.restore();
+    if (restoredPractice && recent === restoredPractice) applyTask(restoredPractice);
     updateClassroom();
   } catch (error) {
     toast(error.messageForChild || "课堂没有加载成功，请刷新页面再试。", true);

@@ -11,7 +11,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 OPEN_WINDOW_S = 900
-IDLE_WINDOW_S = 3600
+# 打开过的相似题要留到孩子按「返回原题」为止：刷新页面靠它接回来，按一节 8 小时的课留够。
+IDLE_WINDOW_S = 8 * 3600
 CAPACITY = 32
 CHAIN_LIMIT = 40
 

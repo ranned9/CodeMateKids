@@ -88,20 +88,20 @@ def test_step_result_question_uses_stage_facts_even_when_model_reply_is_invalid(
     question = "怎么看这是不是走4步"
     before = _chat(client, app, scope, snapshot, "before", question, student=student)
     assert before["action"] == "explain" and before["fallbackReason"] == "invalid_response"
-    assert "舞台下方" in before["message"] and "累计走了 … 步" in before["message"]
+    assert "一共走了几步" in before["message"]
     assert "actualSteps" not in contexts[-1]["facts"]
 
     _run(client, app, student, scope, snapshot, "three-steps")
     reply = _chat(client, app, scope, snapshot, "after", question, student=student, run="three-steps")
     assert reply["action"] == "explain" and reply["fallbackReason"] == "invalid_response"
-    assert "累计走了 3 步" in reply["message"]
+    assert "一共走了 3 步" in reply["message"]
     assert "目标是 4 步" in reply["message"] and "还差 1 步" in reply["message"]
     assert "actualSteps" in contexts[-1]["facts"]
 
     edited = _program("main", 4, 1)
     stale = _chat(client, app, scope, edited, "edited", "怎么知道有没有走四步？",
                   student=student, run="three-steps")
-    assert "累计走了 … 步" in stale["message"]
+    assert "一共走了几步" in stale["message"]
     assert "actualSteps" not in contexts[-1]["facts"]
 
 

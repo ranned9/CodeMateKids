@@ -190,7 +190,36 @@ assert.equal(button.disabled, false, "同一道题做对过就保持可点");
 // 再出一道，然后直接打开原题：相似题同样作废
 await practice.create();
 assert.equal(state.tasks.has("practice-3"), true);
+assert.equal(JSON.parse(storage.get("cmk.practice.v1:guest")).practiceId, "practice-3");
 await switchTask("branch");
 assert.equal(state.tasks.has("practice-3"), false, "直接打开原题等同于结束相似题");
+assert.equal(storage.has("cmk.practice.v1:guest"), false, "直接打开原题后不再记着相似题");
+
+// 刷新页面：留着的相似题要自动接回来，直到按下「返回原题」
+const apiOpen = api.openPractice;
+api.openPractice = async (practiceId) => {
+  if (practiceId === "practice-expired") throw new Error("expired");
+  return apiOpen(practiceId);
+};
+await practice.create();
+assert.equal(state.tasks.has("practice-4"), true);
+assert.equal(JSON.parse(storage.get("cmk.practice.v1:guest")).practiceId, "practice-4");
+state.tasks.delete("practice-4"); // 模拟刷新：内存里的题目没了，localStorage 里还留着
+assert.equal(await practice.restore(), "practice-4", "刷新后把相似题接回来");
+assert.equal(state.tasks.get("practice-4").practice.sourceTaskId, "branch");
+
+// 服务端已经过期：安静地当作没有，并把记录清掉
+state.tasks.delete("practice-4");
+storage.set("cmk.practice.v1:guest", JSON.stringify({ practiceId: "practice-expired", sourceTaskId: "branch" }));
+assert.equal(await practice.restore(), null);
+assert.equal(storage.has("cmk.practice.v1:guest"), false, "打不开的相似题不再记着");
+
+// 返回原题：记录清空，再刷新也不会回来
+await switchTask("branch");
+await practice.create();
+assert.equal(state.tasks.has("practice-5"), true);
+await practice.close("practice-5");
+assert.equal(storage.has("cmk.practice.v1:guest"), false);
+assert.equal(await practice.restore(), null);
 
 console.log("JS-PRACTICE-FLOW-CHECK PASSED");

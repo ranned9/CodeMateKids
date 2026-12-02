@@ -82,9 +82,9 @@ export function deviationText(check) {
   if (check?.status !== "off") return null;
   const { step: at, reason, corner } = check;
   if (reason === "overshoot") return { label: "走过终点了", note: "海龟到终点后还在继续走。" };
-  if (reason === "missed_turn") return { label: "到路口要转弯", note: `第 ${at} 步就到路口了，这里要转弯。` };
+  if (reason === "missed_turn") return { label: "这里要转弯", note: `第 ${at} 步就要转弯了。` };
   if (reason === "wrong_way") return { label: "转错方向了", note: `第 ${at} 步转弯没错，方向反了。` };
-  const where = corner == null ? "" : `路口在第 ${corner} 步。`;
+  const where = corner == null ? "" : `转弯点在第 ${corner} 步。`;
   return { label: at === 0 ? "一开始就转弯了" : `第 ${at} 步就转弯了`, note: `海龟走到草地上了。${where}` };
 }
 
@@ -114,7 +114,7 @@ export function completeStraightTail(actions, stage) {
   const size = last.steps;
   const dir = HEADING_DIR[((Number(last.heading) % 360) + 360) % 360];
   if (!dir || !Number.isInteger(remaining) || remaining <= 0 || !Number.isFinite(size)) return null;
-  if (Number(stage.heading) !== Number(last.heading) || stage.steps - last.totalSteps !== remaining * size) return null;
+  if (Number(stage.heading) !== Number(last.heading)) return null;
   const at = (k) => ({ x: last.x + dir.x * size * k, y: last.y + dir.y * size * k });
   const target = at(remaining);
   if (Math.abs(target.x - stage.x) > EPS || Math.abs(target.y - stage.y) > EPS) return null;

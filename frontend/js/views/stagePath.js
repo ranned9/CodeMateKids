@@ -19,10 +19,10 @@ const COLOR = {
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {{ actions: object[], visible: object[], endpoint: object|null, goal: object|null, final: boolean,
- *   goalLabel?: string|null, numbered?: boolean }} view numbered=false 时不标前进序号（路线是补全出来的，段数不代表前进次数）
+ *   goalLabel?: string|null, numbered?: boolean, blocked?: number }} view numbered=false 时不标前进序号（路线是补全出来的，段数不代表前进次数）
  * @returns {{ note: string }} 给舞台说明文字的补充
  */
-export function drawStagePath(canvas, { actions, visible, endpoint, goal, final, goalLabel = null, numbered = true }) {
+export function drawStagePath(canvas, { actions, visible, endpoint, goal, final, goalLabel = null, numbered = true, blocked = 0 }) {
   const context = canvas.getContext?.("2d");
   if (!context) return { note: "" };
   const scale = Number(canvas.width) / W || 1;
@@ -62,8 +62,8 @@ export function drawStagePath(canvas, { actions, visible, endpoint, goal, final,
   if (scene === "road" && route) drawRoad(context, route, branches, frame);
   if (complete && closed) fillLoop(context, vertices, frame);
   if (route && !complete) drawGoalLine(context, route, frame, moved ? 0.35 : 0.55);
+  drawElements(context, goal, frame);
   if (scene === "road" && route) {
-    drawCornerPosts(context, route, frame);
     drawFinish(context, route.at(-1), frame, complete);
     if (!moved) drawGoalSteps(context, route, frame);
   }
@@ -87,12 +87,15 @@ export function drawStagePath(canvas, { actions, visible, endpoint, goal, final,
   } else {
     drawOffStage(context, frame, turtleAt);
   }
+  if (blocked && final) drawBlockedBadge(context, frame, turtleAt);
 
-  if (complete) drawBadge(context, scene === "road" ? "到达终点" : closed ? "回到起点" : "走到目标");
-  return { note: stageNote({ route, scene, closed, check, deviation, complete, vertices, final }) };
+  // 只报告“走到终点”这个位置事实，是否完成任务由判题和结果区说明，避免两处结论打架。
+  if (complete) drawBadge(context, scene === "road" ? "到达终点" : closed ? "回到起点" : "到了终点");
+  return { note: stageNote({ route, scene, closed, check, deviation, complete, vertices, final, blocked }) };
 }
 
-function stageNote({ route, scene, closed, check, deviation, complete, vertices, final }) {
+function stageNote({ route, scene, closed, check, deviation, complete, vertices, final, blocked = 0 }) {
+  if (blocked && final) return "海龟前面是障碍物，走不动了。";
   if (!route || !final) return "";
   if (deviation) return deviation.note;
   if (scene === "road") return check?.status === "partial" && vertices.length > 1 ? `还差 ${check.remaining} 步到终点。` : "";
@@ -408,32 +411,92 @@ function drawGoalSteps(context, route, frame) {
   context.restore();
 }
 
-/** 路牌立在转弯的内侧。 */
-function drawCornerPosts(context, route, frame) {
-  for (let i = 1; i < route.length - 1; i += 1) {
-    const [x, y] = frame.px({ x: route[i][0], y: route[i][1] });
-    const incoming = screenDir(frame, { x: route[i - 1][0], y: route[i - 1][1] }, { x: route[i][0], y: route[i][1] });
-    const outgoing = screenDir(frame, { x: route[i][0], y: route[i][1] }, { x: route[i + 1][0], y: route[i + 1][1] });
-    // 立在拐角外侧（来向与去向之和），转早的路线走在内侧，不会压住路牌。
-    const sx = x + (outgoing.x + incoming.x) * frame.unit * 0.85;
-    const sy = y + (outgoing.y + incoming.y) * frame.unit * 0.85;
-    context.save();
-    context.strokeStyle = COLOR.post;
-    context.lineWidth = 2.5;
-    context.beginPath();
-    context.moveTo(sx, sy - 6);
-    context.lineTo(sx, sy + 22);
-    context.stroke();
-    context.fillStyle = COLOR.post;
-    pill(context, sx - 17, sy - 14, 34, 16, 3);
-    context.fill();
-    context.fillStyle = "#fff";
-    context.font = `700 10px ${FONT}`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText("路口", sx, sy - 6);
-    context.restore();
+/** 舞台元素：障碍物挡住前进，标签是程序能判断的位置。都来自任务配置，不从路线推。 */
+function drawElements(context, goal, frame) {
+  for (const element of goal?.elements || []) {
+    if (!element || typeof element !== "object") continue;
+    if (element.type === "obstacle") {
+      for (const cell of element.cells || []) drawObstacle(context, cell, element, frame);
+    } else if (element.type === "marker") {
+      drawMarker(context, element, frame);
+    }
   }
+}
+
+function drawObstacle(context, cell, element, frame) {
+  const point = { x: cell[0], y: cell[1] };
+  if (!frame.contains(point)) return;
+  const [x, y] = frame.px(point);
+  const size = Math.max(12, Math.min(34, frame.unit * 0.62));
+  const kind = element.look || "rock";
+  const fill = { tree: "#8fcb6b", water: "#9fd3e0" }[kind] || "#a9a49b";
+  const edge = { tree: "#5e9e45", water: "#6ba9ba" }[kind] || "#6f6a62";
+  context.save();
+  context.fillStyle = fill;
+  context.strokeStyle = edge;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(x, y - size * 0.1, size * 0.5, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.arc(x - size * 0.28, y + size * 0.22, size * 0.28, 0, Math.PI * 2);
+  context.arc(x + size * 0.3, y + size * 0.24, size * 0.24, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  if (element.name) {
+    context.fillStyle = COLOR.inkSoft;
+    context.font = `700 ${Math.min(11, Math.max(9, frame.unit * 0.2))}px ${FONT}`;
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    context.fillText(element.name, x, y + size * 0.6, frame.unit - 2);
+  }
+  context.restore();
+}
+
+/** 标签立一块小牌子：路口、岔路等用不同颜色，名字写在牌子上。 */
+function drawMarker(context, element, frame) {
+  const at = element.at;
+  if (!Array.isArray(at) || !frame.contains({ x: at[0], y: at[1] })) return;
+  const [x, y] = frame.px({ x: at[0], y: at[1] });
+  const color = { 路口: COLOR.post, 岔路: "#6b7fa4", 终点: COLOR.coral, 起点: COLOR.turtle }[element.kind] || COLOR.post;
+  const label = element.name || element.kind || "";
+  context.save();
+  context.strokeStyle = color;
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.moveTo(x, y + frame.unit * 0.26);
+  context.lineTo(x, y - frame.unit * 0.5);
+  context.stroke();
+  const width = Math.max(30, (label.length || 2) * 11 + 10);
+  context.fillStyle = color;
+  pill(context, x - width / 2, y - frame.unit * 0.5 - 16, width, 16, 3);
+  context.fill();
+  context.fillStyle = "#fff";
+  context.font = `700 10px ${FONT}`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, x, y - frame.unit * 0.5 - 7, width - 6);
+  context.restore();
+}
+
+/** 走不动时在海龟旁边提示一次，避免孩子以为积木失灵。 */
+function drawBlockedBadge(context, frame, point) {
+  const [x, y] = frame.px(point);
+  const label = "走不动";
+  context.save();
+  context.font = `700 12px ${FONT}`;
+  const width = (context.measureText(label)?.width || 48) + 18;
+  const left = Math.min(W - width - 6, Math.max(6, x + 14));
+  const top = Math.min(H - 28, Math.max(frame.top + 6, y - 14));
+  context.fillStyle = COLOR.coral;
+  pill(context, left, top, width, 22, 11);
+  context.fill();
+  context.fillStyle = "#fff";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, left + width / 2, top + 11.5);
+  context.restore();
 }
 
 function drawFinish(context, [ex, ey], frame, eaten) {

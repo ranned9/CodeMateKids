@@ -35,8 +35,8 @@ def _square_root() -> dict:
     )
 
 
-def _stage(x=0, y=0, heading=0, steps=0, moves=0) -> list[dict]:
-    return [{"id": "stage", "x": x, "y": y, "heading": heading, "said": "", "steps": steps, "moves": moves}]
+def _stage(x=0, y=0, heading=0, moves=0, blocked=0) -> list[dict]:
+    return [{"id": "stage", "x": x, "y": y, "heading": heading, "said": "", "moves": moves, "blocked": blocked}]
 
 
 def test_r1_square_produces_28_events_four_rounds_and_consistent_final_state() -> None:
@@ -45,7 +45,7 @@ def test_r1_square_produces_28_events_four_rounds_and_consistent_final_state() -
     events = result["events"]
     assert len(events) == 28, "design 1.2.1 探针要求 28 个事件"
     stage = result["objects"][0]
-    assert (stage["x"], stage["y"], stage["heading"], stage["steps"], stage["moves"]) == (0, 0, 0, 8, 4)
+    assert (stage["x"], stage["y"], stage["heading"], stage["moves"], stage["blocked"]) == (0, 0, 0, 4, 0)
 
     replay = analyze(_square_root(), events, result["objects"])
     assert replay.quality == "verified", replay.reason
@@ -75,7 +75,7 @@ def test_non_right_angle_turns_move_and_replay() -> None:
     angle = radians(32.5)
     assert stage["x"] == pytest.approx(cos(angle))
     assert stage["y"] == pytest.approx(sin(angle))
-    assert (stage["heading"], stage["steps"], stage["moves"]) == (32.5, 1, 1)
+    assert (stage["heading"], stage["moves"], stage["blocked"]) == (32.5, 1, 0)
     replay = analyze(root, result["events"], result["objects"])
     assert replay.quality == "verified", replay.reason
     assert [action["heading"] for action in replay.actions] == [45, 32.5, 32.5]

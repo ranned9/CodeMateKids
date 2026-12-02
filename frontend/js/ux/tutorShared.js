@@ -54,7 +54,7 @@ export function renderReplay(parent, player, isCurrent, onFrame) {
         ? `右转 ${Math.abs(action.degrees)}°`
         : action?.kind === "motion.face"
           ? `面向 ${action.degrees}°`
-          : `累计走了 ${action?.totalSteps} 步`;
+          : `往前走了 ${action?.steps ?? 1} 格`;
     text.textContent = action
       ? `${round}${motion}。第 ${frame.index} 步，共展示 ${frame.total} 步。${frame.atEnd && frame.hasMore ? "后面还有动作。" : ""}`
       : "海龟在起点。";

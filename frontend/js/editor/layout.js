@@ -17,6 +17,10 @@ export const LAYOUT = {
   START_Y: STACK_START.y,
 };
 
+/** 判断积木嵌进「如果」时，上下各留的空隙和右侧留白。 */
+const INLINE_SLOT_PAD = 4;
+const INLINE_RIGHT_PAD = 12;
+
 const DEFAULT_VIEWPORT = { w: 720, h: 460, scrollX: 0, scrollY: 0 };
 
 const COMPACT_BLOCKS = {
@@ -30,12 +34,13 @@ const COMPACT_BLOCKS = {
     fields: { degrees: [52, 88] },
   },
   "control.repeat": { width: 132, labels: [["重复", 12], ["次", 105]], fields: { times: [49, 49] } },
-  "control.if": {
-    width: 206,
-    labels: [["如果 已走", 12], ["步", 180]],
-    fields: { operator: [81, 39], threshold: [126, 48] },
-  },
+  "control.repeat_until": { width: 210, labels: [["重复执行直到", 12]], fields: { condition: [106, 92] } },
+  "control.if": { width: 200, labels: [["如果", 12]], fields: { condition: [48, 140] } },
   "control.else": { width: 116 },
+  "sense.front_obstacle": { width: 170 },
+  "sense.front_clear": { width: 186 },
+  "sense.at_label": { width: 154, labels: [["在", 12]], fields: { label: [36, 106] } },
+  "sense.not_at_label": { width: 168, labels: [["不在", 12]], fields: { label: [48, 106] } },
 };
 
 export function numberControlRect({ x, y, w, h }) {
@@ -203,7 +208,7 @@ function layoutBlock(node, x, y, width, depth, ownerId, definitions, collector) 
     const inline = compact?.fields?.[field.name];
     const rect = inline ? {
       x: x + inline[0],
-      y: y + (nestedValue ? 3 : 5),
+      y: y + (nestedValue ? INLINE_SLOT_PAD : 5),
       w: inline[1],
       h: nestedValue ? 30 : titleHeight - 10,
     } : {
@@ -212,29 +217,41 @@ function layoutBlock(node, x, y, width, depth, ownerId, definitions, collector) 
       w: width - 24,
       h: inlineNumber ? 30 : LAYOUT.FIELD - 6,
     };
-    if (field.valueType === "expression" || (field.acceptsNumberBlock && nestedValue)) {
+    if (field.valueType === "expression" || (field.acceptsNumberBlock && nestedValue) || field.acceptsBooleanBlock) {
       if (!inline) {
         const inset = Math.min(12, Math.max(0, (width - 120) / 2));
         rect.x = x + inset;
         rect.w = width - 2 * inset;
-        rect.y = fieldY + 17;
+        // 不画字段名时把插槽上移，避免留出一条空白。
+        rect.y = fieldY + (field.hideLabel ? 6 : 17);
         rect.h = 23;
       }
       if (nestedValue) {
         const child = layoutBlock(
           value, rect.x, rect.y, rect.w, depth + 1, `expr:${node.blockId}`, definitions, collector,
         );
+        if (inline && field.acceptsBooleanBlock) {
+          // 判断积木决定「如果」有多宽：换一块更长的判断，积木跟着变长，右边留白固定。
+          rect.w = Math.max(rect.w, child.width);
+          width = Math.max(width, inline[0] + rect.w + INLINE_RIGHT_PAD);
+        }
         rect.h = child.bottom - LAYOUT.GAP - rect.y;
         if (inline && field.name === "degrees") labels.push(["°", inline[0] + inline[1] + 3]);
       }
     }
-    if (field.valueType === "expression" || field.acceptsNumberBlock) {
+    if (field.valueType === "expression" || field.acceptsNumberBlock || field.acceptsBooleanBlock) {
       collector.slots.push({ type: "slot", ownerId: node.blockId, field: field.name, ...rect, depth });
     }
     fields.push({ ...field, rect, nestedValue, inlineNumber, inHeader: Boolean(inline) });
     if (!inline) fieldY = rect.y + rect.h + 4;
   }
-  const headerH = fieldY - y;
+  let headerH = fieldY - y;
+  // 头部一行里的插槽高度也要算进来：嵌进去的判断积木比标题高时，整块头部跟着长。
+  for (const field of fields) {
+    if (field.inHeader) {
+      headerH = Math.max(headerH, field.rect.y - y + field.rect.h + INLINE_SLOT_PAD);
+    }
+  }
 
   let bodyBox = null;
   let contentY = y + headerH;

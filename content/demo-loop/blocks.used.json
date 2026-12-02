@@ -8,6 +8,8 @@
     "motion.move",
     "motion.turn_left",
     "motion.turn_right",
-    "motion.face"
+    "motion.face",
+    "sense.front_obstacle",
+    "sense.at_label"
   ]
 }

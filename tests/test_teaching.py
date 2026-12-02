@@ -53,8 +53,8 @@ def _events() -> list[dict]:
     ]
 
 
-def _stage(x=2, y=0, heading=0, steps=2, moves=1) -> list[dict]:
-    return [{"id": "stage", "x": x, "y": y, "heading": heading, "said": "", "steps": steps, "moves": moves}]
+def _stage(x=2, y=0, heading=0, moves=1, blocked=0) -> list[dict]:
+    return [{"id": "stage", "x": x, "y": y, "heading": heading, "said": "", "moves": moves, "blocked": blocked}]
 
 
 def test_learning_has_six_keys_and_degrades_cleanly() -> None:
@@ -73,7 +73,7 @@ def test_learning_reports_verified_replay_for_square() -> None:
     learning = build_learning(
         program=_square_program(),
         task=_task(square=True),
-        run_result={"status": "completed", "objects": _stage(2, 0, 90, 2, 1), "events": _events()},
+        run_result={"status": "completed", "objects": _stage(2, 0, 90, 1, 0), "events": _events()},
     )
     assert learning is not None
     assert learning["traceQuality"] == "verified"

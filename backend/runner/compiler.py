@@ -64,17 +64,20 @@ class _Emitter:
 
         if kind == "event.start":
             self.emit_line(f"{pad}pass", block_id)
-        elif kind in ("control.repeat", "control.if", "control.else"):
+        elif kind in ("control.repeat", "control.repeat_until", "control.if", "control.else"):
             if kind == "control.repeat":
                 times = int(number_input_value(inputs["times"]))
                 self._repeat_seq += 1
                 self.emit_line(f"{pad}for _repeat_{self._repeat_seq} in range({times}):", block_id)
+            elif kind == "control.repeat_until":
+                condition = self.emit_condition(inputs.get("condition"), block_id)
+                if not (node.get("body") or []):
+                    # 没有动作的「重复执行直到」必然一直重复，直接拒绝比等超时更好。
+                    raise CompilationError("「重复执行直到」里要放动作，不然会一直转", block_id)
+                self.emit_line(f"{pad}while not {condition}:", block_id)
             elif kind == "control.if":
-                operator = inputs["operator"]
-                if operator not in (">=", "==", "<"):
-                    raise CompilationError("这个比较方式还不能用", block_id)
-                threshold = int(number_input_value(inputs["threshold"]))
-                self.emit_line(f"{pad}if stage.steps {operator} {threshold}:", block_id)
+                condition = self.emit_condition(inputs.get("condition"), block_id)
+                self.emit_line(f"{pad}if {condition}:", block_id)
             else:
                 self.emit_line(f"{pad}else:", None)
                 # else 的头部不是可跟踪的 Python 指令，使用 pass 作为单步入口。
@@ -110,6 +113,29 @@ class _Emitter:
 
         end_line = len(self.lines)
         self.block_lines[block_id] = (start_line, end_line)
+
+    def emit_condition(self, node: Any, parent_block_id: str) -> str:
+        """布尔判断积木：只能产出一个布尔表达式，不能当语句用。"""
+        if not isinstance(node, dict):
+            raise CompilationError("先给「如果」放一个判断积木", parent_block_id)
+        block_id = str(node.get("blockId") or "")
+        kind = str(node.get("kind") or "")
+        definition = self.registry.get(kind)
+        if definition is None or definition.output_type != "boolean":
+            raise CompilationError("这个位置需要一个判断积木", parent_block_id)
+        if not definition.runnable:
+            raise CompilationError("这个积木现在不能运行", block_id)
+        inputs = node.get("inputs") or {}
+        if kind in ("sense.front_obstacle", "sense.front_clear"):
+            expression = "stage.front_obstacle()"
+            return expression if kind == "sense.front_obstacle" else f"not {expression}"
+        if kind in ("sense.at_label", "sense.not_at_label"):
+            label = inputs.get("label")
+            if not isinstance(label, str) or not label:
+                raise CompilationError("这个判断需要一个标签名字", block_id)
+            expression = f"stage.at_label({json.dumps(label, ensure_ascii=False)})"
+            return expression if kind == "sense.at_label" else f"not {expression}"
+        raise CompilationError("这个积木现在不能运行", block_id)
 
     def emit_expression(self, node: Any, parent_block_id: str) -> str:
         if not isinstance(node, dict):

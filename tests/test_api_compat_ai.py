@@ -40,6 +40,10 @@ def _two_task_course() -> dict:
     for task in course["tasks"]:
         task.pop("teaching", None)
         task.pop("nextTaskId", None)
+        # 没有舞台元素的任务不能留「如果」：判断积木无处可取。
+        task["allowedBlockKinds"] = [
+            kind for kind in task["allowedBlockKinds"] if not kind.startswith(("control.if", "control.else", "sense."))
+        ]
     return course
 
 
@@ -175,7 +179,7 @@ def test_legacy_example_content_pack_loads_and_runs(settings, tmp_path) -> None:
     (pack / "course.json").write_text(json.dumps(course, ensure_ascii=False), encoding="utf-8")
     with TestClient(create_app(replace(settings, course_dir=pack))) as legacy:
         data = legacy.get("/api/v1/course/demo-loop").json()["data"]
-        assert len(data["tasks"]) == 3
+        assert len(data["tasks"]) == 4
         assert all(task["enterable"] for task in data["tasks"])
         assert all(item["action"] != "partial_example" for task in data["tasks"] for item in task["hintLadder"])
         response = submit(legacy, simple_program("main"), "run-legacy-example")

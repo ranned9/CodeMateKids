@@ -9,7 +9,7 @@ import pytest
 
 from backend.domain.practice import PracticeError, compile_task, public_task, structure_failures
 from backend.service.course import load_course
-from backend.service.practice_agent import _crossroad_spec, build_practice, local_spec
+from backend.service.practice_agent import _crossroad_spec, build_practice, local_spec, practice_theme
 from backend.service.practice_verify import verify
 from tests.helpers import drain, node, program, submit
 from tests.test_classroom_chat import _post
@@ -35,9 +35,9 @@ def _open(client, app, practice_id: str, student: str | None = None, status: int
 
 def _target_steps(task: dict) -> int:
     for item in task["successCriteria"]:
-        if item["check"]["field"] == "steps":
+        if item["check"]["field"] == "moves":
             return int(item["check"]["value"])
-    raise AssertionError("练习没有步数条件")
+    raise AssertionError("练习没有前进次数条件")
 
 
 def _loop_program(task_id: str, times: int) -> dict:
@@ -138,7 +138,9 @@ def test_practice_run_stays_out_of_summary(client, app) -> None:
 def test_verify_rejects_reference_that_disagrees_with_its_route(settings) -> None:
     bundle = load_course(settings)
     spec = _crossroad_spec("pbad", 2, 3, 90)
-    spec["referenceRoot"]["next"]["body"][0]["next"]["inputs"]["operator"] = ">="
+    # 把「在路口吗」换成这道题里没有的标签：条件永远不成立，实际路线与声明路线不一致。
+    condition = spec["referenceRoot"]["next"]["body"][0]["next"]["inputs"]["condition"]
+    condition["inputs"]["label"] = "岔路"
     task, reference = compile_task(
         spec,
         practice_id="practice-bad01",
@@ -193,6 +195,39 @@ def test_compile_keeps_a_blank_canvas(settings) -> None:
     initial = task["initialProgram"]
     assert initial["root"] is None
     assert initial["courseRef"]["taskId"] == "practice-keep01"
+
+
+def test_practice_theme_matches_each_source_task(settings) -> None:
+    bundle = load_course(settings)
+    assert practice_theme(bundle.tasks["main"]) == "loop"
+    assert practice_theme(bundle.tasks["transfer-square"]) == "square"
+    assert practice_theme(bundle.tasks["branch-crossroad"]) == "crossroad"
+    assert practice_theme(bundle.tasks["branch-obstacle"]) == "obstacle"
+
+
+def test_obstacle_source_generates_an_obstacle_task(settings) -> None:
+    """躲避障碍物的题出相似题，必须还是躲避障碍物，不能变成路口题。"""
+    bundle = load_course(settings)
+    source = bundle.tasks["branch-obstacle"]
+    spec = local_spec(source, 2, 7)
+    assert spec["family"] == "obstacle_detour"
+    assert spec["elements"][0]["type"] == "obstacle"
+    assert spec["route"] != source["teaching"]["stageGoal"]["route"], "路线要换一处"
+
+    built = build_practice(
+        bundle=bundle, source_task=source, difficulty=2,
+        practice_id="practice-obstacle01", model_deps=None, seed=7,
+    )
+    task = built["task"]
+    assert task["practice"]["family"] == "obstacle_detour"
+    elements = task["teaching"]["stageGoal"]["elements"]
+    assert elements and elements[0]["type"] == "obstacle", "新题里必须有石头"
+    route = task["teaching"]["stageGoal"]["route"]
+    assert len(route) == 4, "绕行路线应有四个拐点"
+    assert built["report"]["ok"] is True
+    # 判题里不能出现「路口」这类别的题型文案。
+    descriptions = " ".join(item["description"] for item in task["successCriteria"])
+    assert "路口" not in descriptions
 
 
 def test_local_spec_changes_at_least_one_route(settings) -> None:

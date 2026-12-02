@@ -70,17 +70,17 @@ def _loop_spec(tag: str, steps: int) -> dict[str, Any]:
         "stageScene": "beach",
         "route": [[0, 0], [steps, 0]],
         "allowedBlockKinds": [
-            "event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right",
+            "event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right",
         ],
         "referenceRoot": root,
         "hintLadder": [
             _hint(1, "ask_question", "目标要往前走几步？先数一数相同动作出现了几次。", "数一数要走的步数"),
             _hint(2, "hint", f"每次向前走一步，重复 {steps} 次就能走完。", "改一改重复次数，运行后数一数"),
-            _hint(3, "show_execution", "运行后看看舞台上的累计步数，和目标比一比。", "运行一次，核对累计步数"),
+            _hint(3, "show_execution", "运行后看看海龟有没有停在终点那一格。", "运行一次，核对海龟的位置"),
         ],
         "feedback": {
             "success": f"海龟走了 {steps} 步，用的还是循环。",
-            "retry": "看看舞台上的累计步数，和目标一样吗？",
+            "retry": "看看海龟停在终点了吗？",
             "structureMissed": "路线对了。试试把前进放进重复积木里。",
         },
     }
@@ -102,7 +102,7 @@ def _square_spec(tag: str, degrees: int, laps: int) -> dict[str, Any]:
         "stageScene": "grid",
         "route": route,
         "allowedBlockKinds": [
-            "event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right",
+            "event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right",
         ],
         "referenceRoot": root,
         "hintLadder": [
@@ -120,10 +120,13 @@ def _square_spec(tag: str, degrees: int, laps: int) -> dict[str, Any]:
 
 def _crossroad_spec(tag: str, before: int, after: int, degrees: int) -> dict[str, Any]:
     total = before + after
+    crossing = f"{tag}-crossing"
     root = _start(f"{tag}-start", _repeat(f"{tag}-loop", total, [
         _move(f"{tag}-move", {
             "blockId": f"{tag}-if", "kind": "control.if",
-            "inputs": {"operator": "==", "threshold": before},
+            "inputs": {"condition": {
+                "blockId": f"{tag}-at", "kind": "sense.at_label", "inputs": {"label": "路口"},
+            }},
             "body": [_turn(f"{tag}-turn", degrees)],
         }),
     ]))
@@ -131,23 +134,27 @@ def _crossroad_spec(tag: str, before: int, after: int, degrees: int) -> dict[str
     return {
         "family": "crossroad_turn",
         "title": f"走 {before} 步再转弯",
-        "objective": f"先直走 {before} 步到路口，用「如果」判断走过的步数，再沿新方向走 {after} 步。",
+        "objective": f"先直走 {before} 步到路口，「如果」在路口就转弯，再沿新方向走 {after} 步。",
         "stageScene": "road",
         "route": [[0, 0], [before, 0], [before, dy]],
+        "elements": [
+            {"id": crossing, "type": "marker", "kind": "路口", "name": "路口", "at": [before, 0]},
+        ],
         "allowedBlockKinds": [
-            "event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right",
-            "control.if", "control.else",
+            "event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right",
+            "control.if", "control.else", "sense.at_label", "sense.not_at_label",
+            "sense.front_obstacle", "sense.front_clear",
         ],
         "referenceRoot": root,
         "hintLadder": [
-            _hint(1, "ask_question", "海龟走到第几步时刚好到路口？", "数一数要走几步才到路口"),
-            _hint(2, "explain", "走完一步再比较累计步数。「等于」只在数值正好相同时成立。", "在前进后面接上「如果」，试试「等于」"),
+            _hint(1, "ask_question", "海龟走到哪一格才是路口？", "数一数要走几步才到路口"),
+            _hint(2, "explain", "把「在标签上」放进「如果」，选「路口」。站在路口那一步才会转弯。", "在「如果」里放一个「在标签上」"),
             _hint(3, "break_down", "把转弯放进「如果」里面，条件成立时才转弯。", "运行一次，核对拐角是不是在路口"),
         ],
         "feedback": {
-            "success": f"海龟走了 {before} 步才在「如果」里面转弯，接着沿新方向走完 {after} 步。",
+            "success": f"海龟走到路口才在「如果」里面转弯，接着沿新方向走完 {after} 步。",
             "retry": "沿路线找找拐角，海龟是在路口转弯的吗？",
-            "structureMissed": "海龟到了终点。再用「如果」决定转弯的时机。",
+            "structureMissed": "海龟到了终点。再用「如果」在路口决定要不要转弯。",
         },
     }
 
@@ -178,13 +185,79 @@ def _same_total_crossroads(total: int) -> list[tuple[int, int, int]]:
     return options
 
 
-def _candidate(goal: str, level: int, rng: random.Random) -> dict[str, Any]:
+def _obstacle_spec(tag: str, blocked_x: int) -> dict[str, Any]:
+    """石头挡在直线上：用「重复执行直到 前面是障碍物」一直走到石头前面，再绕开继续走。"""
+    before = blocked_x - 1
+    after = 3
+    right = _turn(f"{tag}-right", -90, _repeat(f"{tag}-loop2", after, [_move(f"{tag}-move2")]))
+    loop = {
+        "blockId": f"{tag}-until",
+        "kind": "control.repeat_until",
+        "inputs": {"condition": {"blockId": f"{tag}-front", "kind": "sense.front_obstacle", "inputs": {}}},
+        "body": [_move(f"{tag}-move")],
+        "next": _turn(f"{tag}-left", 90, _move(f"{tag}-up", right)),
+    }
+    root = _start(f"{tag}-start", loop)
+    route = [[0, 0], [before, 0], [before, 1], [before + after, 1]]
+    return {
+        "family": "obstacle_detour",
+        "title": f"石头挡在第 {blocked_x} 格",
+        "objective": "前面有石头挡路。用「重复执行直到 前面是障碍物」一直往前走，走到石头前面停下，绕开它，再走回原来的方向到终点。",
+        "stageScene": "grid",
+        "route": route,
+        "elements": [
+            {
+                "id": f"{tag}-rock",
+                "type": "obstacle",
+                "name": "石头",
+                "look": "rock",
+                "cells": [[blocked_x, 0]],
+            },
+        ],
+        "allowedBlockKinds": [
+            "event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right",
+            "control.if", "control.else", "sense.front_obstacle", "sense.front_clear",
+            "sense.at_label", "sense.not_at_label",
+        ],
+        "referenceRoot": root,
+        "hintLadder": [
+            _hint(1, "ask_question", "海龟一直往右走，会在哪儿被挡住？这段路数得清吗？", "先走到石头旁边看看"),
+            _hint(2, "explain", "用「重复执行直到 前面是障碍物」让海龟一直走，走到石头前面自己停。", "在「重复执行直到」里放「前面是障碍物」"),
+            _hint(3, "break_down", "停下后左转绕上一格，再右转走回原来的方向。", "运行一次，看看海龟有没有撞上石头"),
+        ],
+        "feedback": {
+            "success": "海龟用「重复执行直到」自己走到石头前面才停，绕开后走到了终点。",
+            "retry": "看看海龟有没有走到石头前面就停下，再绕开。",
+            "structureMissed": "路线走对了。把前进放进「重复执行直到」，让循环自己停下来。",
+        },
+    }
+
+
+def practice_theme(task: dict[str, Any]) -> str:
+    """来源题在练哪个能力：正方形、躲避障碍物、路口判断，还是纯循环。"""
+    teaching = task.get("teaching") or {}
+    if teaching.get("goalKind") == "square" or "square_single_repeat" in (task.get("programCriteria") or []):
+        return "square"
+    elements = (teaching.get("stageGoal") or {}).get("elements") or []
+    if any(isinstance(item, dict) and item.get("type") == "obstacle" for item in elements):
+        return "obstacle"
+    if any(isinstance(item, dict) and item.get("type") == "marker" for item in elements):
+        return "crossroad"
+    if teaching.get("goalKind") == "route":
+        return "crossroad"
+    return "loop"
+
+
+def _candidate(theme: str, level: int, rng: random.Random) -> dict[str, Any]:
     tag = f"p{rng.randrange(1, 9999):04d}"
-    if goal == "square":
+    if theme == "square":
         degrees, laps = SQUARE_VARIANTS[rng.randrange(len(SQUARE_VARIANTS))] if level >= 3 \
             else SQUARE_VARIANTS[rng.randrange(4)]
         return _square_spec(tag, degrees, laps)
-    if goal == "route":
+    if theme == "obstacle":
+        low, high = {1: (2, 3), 2: (2, 5), 3: (3, 7)}[level]
+        return _obstacle_spec(tag, rng.randint(low, high))
+    if theme == "crossroad":
         before = rng.choice(CROSS_BEFORE[: 2 + level])
         after = rng.choice(CROSS_AFTER[: 1 + level])
         return _crossroad_spec(tag, before, after, 90 if rng.random() < 0.6 else -90)
@@ -205,12 +278,16 @@ def local_spec(
     avoid_routes 是上一道相似题的路线，新题必须换一处；
     previous_route 给出上一道题的步数，路口题据此保持总步数不变，只换路口位置或方向。
     """
-    avoid = avoid_routes or set()
+    avoid = set(avoid_routes or set())
+    # 新题不能和来源题走一模一样的一条路线。
+    source_route = ((source_task.get("teaching") or {}).get("stageGoal") or {}).get("route")
+    if source_route:
+        avoid.add(_route_key(source_route))
     level = difficulty if difficulty in DIFFICULTY_RANGE else 2
-    goal = (source_task.get("teaching") or {}).get("goalKind", "distance")
+    theme = practice_theme(source_task)
     rng = random.Random(seed)
 
-    if goal == "route":
+    if theme == "crossroad":
         total = route_total(previous_route)
         if total and total >= 2:
             options = _same_total_crossroads(total)
@@ -222,7 +299,7 @@ def local_spec(
 
     fallback = None
     for attempt in range(24):
-        spec = _candidate(goal, level, random.Random(seed + attempt * 977))
+        spec = _candidate(theme, level, random.Random(seed + attempt * 977))
         fallback = spec
         if _route_key(spec["route"]) not in avoid:
             return spec
@@ -243,14 +320,16 @@ def _model_prompt(bundle, source_task: dict[str, Any], difficulty: int) -> list[
     instruction = {
         "task": "给小学生出一道用积木做的编程练习。",
         "sourceObjective": source_task.get("objective"),
+        "sourceTheme": practice_theme(source_task),
         "difficulty": difficulty,
         "blockVocabulary": vocabulary,
         "output": {
-            "family": "loop_move | square_turn | crossroad_turn | 自定义短标识",
+            "family": "loop_move | square_turn | crossroad_turn | obstacle_detour | 自定义短标识",
             "title": "不超过 20 字",
             "objective": "给孩子看的一句话目标，不超过 160 字，不要写出答案",
             "stageScene": "beach | grid | road",
             "route": "从 [0,0] 开始的横平竖直拐点序列，例如 [[0,0],[3,0],[3,2]]",
+            "elements": "可选舞台元素列表：{\"id\",\"type\":\"marker\",\"kind\":\"路口|岔路|终点|起点\",\"name\",\"at\":[x,y]}，或 {\"id\",\"type\":\"obstacle\",\"name\":\"石头\",\"cells\":[[x,y]]}",
             "allowedBlockKinds": "本题允许的积木 kind 列表",
             "initialRoot": "起始积木树，通常 null",
             "referenceRoot": "一份一定能通过的积木树，必须以 event.start 开头",
@@ -259,10 +338,11 @@ def _model_prompt(bundle, source_task: dict[str, Any], difficulty: int) -> list[
         },
         "rules": [
             "只输出一个 JSON 对象，不要解释。",
+            "新题要和来源题练同一个能力：sourceTheme 是 obstacle 就出躲避障碍物的题，是 crossroad 就出路口判断的题，不要换题型。",
             "积木节点字段：blockId（唯一字符串）、kind、inputs、body（仅容器积木）、next。",
             "motion.move 每次走 1 步；control.repeat 用 inputs.times；motion.turn_left / motion.turn_right 用 inputs.degrees（0 到 180）；",
-            "control.if 用 inputs.operator（>= == <）与 inputs.threshold，比较的是累计步数。",
-            "只在需要一次转弯时用「==」，用「>=」会在每一轮都触发。",
+            "control.if 用 inputs.condition 放一块判断积木：sense.at_label / sense.not_at_label（inputs.label 取「路口/岔路/终点/起点」）或 sense.front_obstacle / sense.front_clear。",
+            "用「如果」的题必须在 elements 里放对应的标签；躲避障碍物的题要放 obstacle，且石头不能压在 route 上。",
             "route 必须与 referenceRoot 实际走出的拐点完全一致。",
             "题面不要出现 blockId、字段名或做法答案。",
         ],

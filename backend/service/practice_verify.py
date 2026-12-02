@@ -18,7 +18,9 @@ from backend.domain.practice import (
     stage_snapshot,
     trace_expectation,
 )
-from backend.domain.program import TURN_KINDS, ProgramError, evaluate_criteria, validate_program
+from backend.domain.program import (
+    MARKER_KINDS, TURN_KINDS, ProgramError, evaluate_criteria, task_stage_elements, validate_program,
+)
 from backend.runner.supervisor import run_program
 
 VERIFY_LIMITS = {"wallTimeMs": 1200, "memoryMb": 64, "maxOutputBytes": 8192, "maxRecursionDepth": 60}
@@ -34,8 +36,16 @@ def _noop(_: dict[str, Any]) -> None:
     return None
 
 
-def _run(program: dict[str, Any], runner: Callable[..., dict[str, Any]], tag: str) -> dict[str, Any]:
-    return runner(program, dict(VERIFY_LIMITS), f"verify-{tag}", threading.Event(), _noop)
+def _run(
+    program: dict[str, Any],
+    runner: Callable[..., dict[str, Any]],
+    tag: str,
+    elements: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    return runner(
+        program, dict(VERIFY_LIMITS), f"verify-{tag}", threading.Event(), _noop,
+        stage={"elements": elements or []},
+    )
 
 
 def _nodes(root: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -66,7 +76,7 @@ def _verdict(
     stage = stage_snapshot(result)
     criteria_ok, _ = evaluate_criteria({"successCriteria": criteria}, result.get("objects") or [])
     route_met = result.get("status") == "completed" and stage is not None and bool(criteria_ok)
-    observed = trace_expectation(program, result)
+    observed = trace_expectation(program, result, task)
     structure_met = bool(
         observed
         and observed["rounds"] == expected["rounds"]
@@ -93,17 +103,17 @@ def _mutants(task: dict[str, Any], reference: dict[str, Any]) -> list[tuple[str,
     condition = next((node for node in nodes if node.get("kind") == "control.if"), None)
     if condition is not None:
         inputs = condition.get("inputs") or {}
-        threshold = inputs.get("threshold")
-        if type(threshold) is int and threshold < 1000:
-            mutated = deepcopy(reference)
-            target = next(node for node in _nodes(mutated["root"]) if node.get("blockId") == condition.get("blockId"))
-            target.setdefault("inputs", {})["threshold"] = threshold + 1
-            variants.append(("比较值 +1", mutated))
-        if inputs.get("operator") in ("==", ">="):
-            mutated = deepcopy(reference)
-            target = next(node for node in _nodes(mutated["root"]) if node.get("blockId") == condition.get("blockId"))
-            target.setdefault("inputs", {})["operator"] = ">=" if inputs.get("operator") == "==" else "=="
-            variants.append(("比较方式换一种", mutated))
+        boolean = inputs.get("condition")
+        if isinstance(boolean, dict) and boolean.get("kind") == "sense.at_label":
+            current = (boolean.get("inputs") or {}).get("label")
+            another = next((item for item in MARKER_KINDS if item != current), None)
+            if another:
+                mutated = deepcopy(reference)
+                target = next(node for node in _nodes(mutated["root"]) if node.get("blockId") == condition.get("blockId"))
+                nested = (target.get("inputs") or {}).get("condition")
+                if isinstance(nested, dict):
+                    nested.setdefault("inputs", {})["label"] = another
+                variants.append(("条件换一个地方", mutated))
         body = condition.get("body") or []
         first = body[0] if body else None
         if isinstance(first, dict) and first.get("kind") in TURN_KINDS:
@@ -152,7 +162,7 @@ def verify(
         if clock() > deadline:
             raise VerifyBudgetExceeded(tag)
         runs["count"] += 1
-        return _run(program, runner, tag)
+        return _run(program, runner, tag, task_stage_elements(task))
 
     try:
         validate_program(reference_program, registry, expected_task_id=task["taskId"])
@@ -179,7 +189,7 @@ def verify(
         return fail("stage_missing")
     steps.append({"name": "反推判题", "ok": True, "detail": f"{len(criteria)} 条舞台条件"})
 
-    expected = trace_expectation(reference_program, reference_run)
+    expected = trace_expectation(reference_program, reference_run, task)
     if expected is None:
         steps.append({"name": "动作回放", "ok": False, "detail": "回放不可用"})
         return fail("trace_unavailable")

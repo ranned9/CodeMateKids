@@ -74,7 +74,10 @@ def test_unknown_when_evidence_is_ambiguous() -> None:
 
 
 def test_build_facts_keeps_unknown_as_null() -> None:
-    task = {"successCriteria": [{"check": {"object": "stage", "field": "steps", "op": "eq", "value": 4}}]}
+    task = {
+        "teaching": {"stageGoal": {"scene": "beach", "route": [[0, 0], [4, 0]]}},
+        "successCriteria": [{"check": {"object": "stage", "field": "x", "op": "eq", "value": 4}}],
+    }
     facts = build_facts(run_status=None, program_valid=True, objects=None, task=task)
     assert facts.actualSteps is None
     assert facts.moves is None

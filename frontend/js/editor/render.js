@@ -133,6 +133,7 @@ const COLORS = {
   branch: { fill: "#7257a8", stroke: "#533c84", text: "#ffffff" },
   motion: { fill: "#496dbe", stroke: "#36549b", text: "#ffffff" },
   look: { fill: "#6b5bb5", stroke: "#52449a", text: "#ffffff" },
+  sense: { fill: "#4f9a5f", stroke: "#3a7848", text: "#ffffff" },
   text: { fill: "#3f8f6f", stroke: "#307257", text: "#ffffff" },
   value: { fill: "#4f9a5f", stroke: "#3a7848", text: "#ffffff" },
   unknown: { fill: "#9aa2b1", stroke: "#6f7787", text: "#ffffff" },
@@ -147,6 +148,7 @@ function paletteFor(def) {
   if (def.kind.startsWith("control.")) return COLORS.control;
   if (def.kind.startsWith("motion.")) return COLORS.motion;
   if (def.kind.startsWith("look.")) return COLORS.look;
+  if (def.kind.startsWith("sense.")) return COLORS.sense;
   if (def.kind.startsWith("text.")) return COLORS.text;
   return COLORS.value;
 }
@@ -308,9 +310,12 @@ function drawBlockLayer(ctx, node, section, view) {
 
   traceBlock(ctx, node, section);
   ctx.save();
-  ctx.shadowColor = "rgba(34, 55, 96, 0.18)";
-  ctx.shadowBlur = 4;
-  ctx.shadowOffsetY = 2;
+  // 嵌在插槽里的积木不投影：它是「嵌进去的值」，不是浮在画布上的一块。
+  if (!String(node.ownerId || "").startsWith("expr:")) {
+    ctx.shadowColor = "rgba(34, 55, 96, 0.18)";
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+  }
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.restore();
@@ -348,28 +353,38 @@ function drawBlockLayer(ctx, node, section, view) {
 }
 
 function drawField(ctx, node, field, view) {
-  if (field.inHeader) {
-    if (!field.nestedValue && !view.fieldControls?.has(field)) {
-      const choice = field.valueType === "choice" || Boolean(field.suggestions?.length);
-      const value = choice ? fieldChoiceText(field, node.inputs?.[field.name]) : fieldValueText(node, field);
-      drawValuePill(ctx, field.rect, value, choice);
-    }
-    return;
-  }
-  if (field.valueType === "expression" || (field.acceptsNumberBlock && field.nestedValue)) {
+  const slot = field.valueType === "expression"
+    || (field.acceptsNumberBlock && field.nestedValue)
+    || field.acceptsBooleanBlock;
+  if (slot) {
     const { x, y, w, h } = field.rect;
     ctx.font = "11px 'Microsoft YaHei UI', sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.95)";
-    ctx.fillText(String(field.label || field.name), x + 6, y - 4);
+    // 插槽里的提示文字已经说明要放什么，不再重复画字段名。
+    if (!field.hideLabel && !field.inHeader) {
+      ctx.fillText(String(field.label || field.name), x + 6, y - 4);
+    }
     if (!node.inputs?.[field.name]) {
-      roundRect(ctx, x, y, w, h, 8);
+      roundRect(ctx, x, y, w, h, field.inHeader ? 13 : 8);
       ctx.fillStyle = "rgba(255,255,255,0.22)";
       ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,0.65)";
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("放一个数值积木", x + 8, y + 15);
+      ctx.fillText(
+        field.acceptsBooleanBlock ? "放一个判断积木" : "放一个数值积木",
+        x + 8,
+        y + (field.inHeader ? h / 2 + 4 : 15),
+      );
+    }
+    return;
+  }
+  if (field.inHeader) {
+    if (!field.nestedValue && !view.fieldControls?.has(field)) {
+      const choice = field.valueType === "choice" || Boolean(field.suggestions?.length);
+      const value = choice ? fieldChoiceText(field, node.inputs?.[field.name]) : fieldValueText(node, field);
+      drawValuePill(ctx, field.rect, value, choice);
     }
     return;
   }
@@ -394,7 +409,7 @@ function drawField(ctx, node, field, view) {
   if (view.editable && field.rect.w >= 212 && (field.valueType === "choice" || field.acceptsNumberBlock)) {
     ctx.fillStyle = "rgba(255,255,255,0.75)";
     ctx.font = "10px 'Microsoft YaHei UI', sans-serif";
-    const hint = field.acceptsNumberBlock ? "可拖入数字" : "点击更换";
+    const hint = field.acceptsNumberBlock ? "点击修改" : "点击更换";
     ctx.fillText(hint, field.rect.x + field.rect.w - ctx.measureText(hint).width - 5, baseline);
   }
 }
@@ -427,32 +442,56 @@ function drawStateMarks(ctx, node, section, view) {
   const selected = view.selectedId === node.blockId;
   const running = view.runningId === node.blockId;
   const error = view.errorId === node.blockId;
-  const invalid = view.invalidIds?.has(node.blockId);
 
   if (running) {
     drawRunningMark(ctx, section?.header || node.rect, view);
-  } else if (selected || error || invalid) {
+  } else if (selected || error) {
     ctx.save();
-    ctx.strokeStyle = selected ? "#1b3f9e" : error ? "#ff6b6b" : "#ffd08a";
+    ctx.strokeStyle = selected ? "#1b3f9e" : "#ff6b6b";
     ctx.lineWidth = selected ? 3 : 2.5;
     if (!selected) ctx.setLineDash([6, 4]);
     traceBlock(ctx, node, section);
     ctx.stroke();
     ctx.restore();
   }
-  if (error || invalid) {
-    ctx.fillStyle = error ? "#7c2622" : "#7a4b00";
+  // 「还缺内容」不在画布上标：积木是否合法统一在运行前检查，运行被拦下时定位到这块积木。
+  if (view.detachedIds?.has(node.blockId)) {
+    drawDetachedMark(ctx, node, section, view);
+  }
+  if (error) {
+    ctx.fillStyle = "#7c2622";
     ctx.font = "700 12px 'Microsoft YaHei UI', sans-serif";
     ctx.fillText(
-      error ? "! 出错了" : "! 需要填写",
+      "! 出错了",
       node.rect.x + node.rect.w - 70,
       node.rect.y + (node.isContainer ? section.header.h - 4 : node.rect.h - 6),
     );
   }
 }
 
-function drawRunningMark(ctx, { x, y, w, h }, view) {
-  const gold = "#ffe45c";
+/** 没接在「当开始」下面的语句段：在右侧标一句「不会运行」，别让孩子以为它跑过了。 */
+function drawDetachedMark(ctx, node, section, view) {
+  const label = "不会运行";
+  ctx.save();
+  ctx.font = "700 11px 'Microsoft YaHei UI', sans-serif";
+  const width = (ctx.measureText?.(label)?.width || 48) + 16;
+  const leftEdge = view.scrollX || 0;
+  const rightLimit = leftEdge + (view.width || 720);
+  const after = node.rect.x + node.rect.w + 8;
+  const x = after + width <= rightLimit ? after : Math.max(leftEdge + 4, node.rect.x - width - 8);
+  const headerH = section?.header?.h ?? 36;
+  const y = node.rect.y + Math.max(0, headerH / 2 - 9);
+  roundRect(ctx, x, y, width, 18, 9);
+  ctx.fillStyle = "rgba(91, 104, 120, 0.92)";
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, x + width / 2, y + 9);
+  ctx.restore();
+}
+
+function drawRunningMark(ctx, { x, y, w, h }, view) {  const gold = "#ffe45c";
   const dark = "#3b2800";
   ctx.save();
   roundRect(ctx, x + 3, y + 3, w - 6, h - 6, 8);

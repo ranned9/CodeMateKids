@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from backend.app import create_app
 from backend.domain.blocks import load_blocks
-from backend.domain.program import evaluate_criteria
+from backend.domain.program import evaluate_criteria, valid_stage_goal
 from backend.service.course import _task_block_reason
 from tests.helpers import ROOT, drain, simple_program, submit
 
@@ -28,7 +28,7 @@ def test_course_shape_and_single_theme(client) -> None:
     assert data["course"]["courseId"] == "demo-loop"
     assert data["course"]["reviewStatus"] == "reviewed"
     assert 1 <= len(data["course"]["learningObjectives"]) <= 3
-    assert [task["taskId"] for task in data["tasks"]] == ["main", "transfer-square", "branch-crossroad"]
+    assert [task["taskId"] for task in data["tasks"]] == ["main", "transfer-square", "branch-crossroad", "branch-obstacle"]
     assert data["tasks"][0]["nextTaskId"] == "transfer-square"
     assert data["tasks"][1]["nextTaskId"] == "branch-crossroad"
     assert all(task["enterable"] for task in data["tasks"])
@@ -111,18 +111,42 @@ def test_success_criteria_evaluation() -> None:
     task = {
         "successCriteria": [
             {
-                "code": "steps",
-                "description": "角色累计走了 4 步",
-                "check": {"object": "stage", "field": "steps", "op": "eq", "value": 4},
+                "code": "moves",
+                "description": "角色一共向前走了 4 次",
+                "check": {"object": "stage", "field": "moves", "op": "eq", "value": 4},
             }
         ]
     }
-    okay, failures = evaluate_criteria(task, [{"id": "stage", "steps": 4}])
+    okay, failures = evaluate_criteria(task, [{"id": "stage", "moves": 4}])
     assert okay is True
     assert failures == []
-    bad, bad_failures = evaluate_criteria(task, [{"id": "stage", "steps": 2}])
+    bad, bad_failures = evaluate_criteria(task, [{"id": "stage", "moves": 2}])
     assert bad is False
     assert bad_failures
+
+
+def test_stage_elements_are_validated() -> None:
+    goal = {"scene": "grid", "route": [[0, 0], [1, 0], [1, 1]]}
+    assert valid_stage_goal(goal) is True
+    rock = {"id": "rock", "type": "obstacle", "name": "石头", "cells": [[2, 0]]}
+    assert valid_stage_goal({**goal, "elements": [rock]}) is True
+    # 障碍物压在目标路线上（哪怕只是中间某一格），这道题本身不成立。
+    assert valid_stage_goal({**goal, "elements": [{**rock, "cells": [[1, 0]]}]}) is False
+    # 起点不能被占。
+    assert valid_stage_goal({**goal, "elements": [{**rock, "cells": [[0, 0]]}]}) is False
+    # 两个元素占同一格。
+    marker = {"id": "c1", "type": "marker", "kind": "路口", "name": "路口", "at": [2, 0]}
+    assert valid_stage_goal({**goal, "elements": [rock, marker]}) is False
+    # 标签名字只认封闭词表。
+    assert valid_stage_goal({**goal, "elements": [{**marker, "kind": "商店"}]}) is False
+    # id 必须唯一。
+    assert valid_stage_goal({**goal, "elements": [marker, marker]}) is False
+    # 未知字段不许混进来。
+    assert valid_stage_goal({**goal, "elements": [{**marker, "look": "rock"}]}) is False
+    # 标签可以立在路线的拐点上：那正是「在路口吗」要用的位置。
+    corner = {**marker, "at": [1, 0]}
+    assert valid_stage_goal({**goal, "elements": [corner]}) is True
+
 
 
 def test_common_errors_and_hint_ladder_complete(client) -> None:

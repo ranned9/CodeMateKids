@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.domain.program import ProgramError, program_roots, validate_program
+from backend.domain.program import ProgramError, program_roots, task_stage_elements, validate_program
 from backend.infra.errors import ApiError
 from backend.runner.protocol import MAX_EVENTS
 from backend.service.program_digest import edit_digest
@@ -39,11 +39,55 @@ def validate_snapshot(program: dict[str, Any], bundle, task_id: str) -> None:
         raise ProgramError("PROGRAM_SCHEMA_INVALID", "这组积木和当前课程对不上。")
 
 
+def _action_cell(action: dict[str, Any]) -> tuple[Any, Any] | None:
+    x, y = action.get("x"), action.get("y")
+    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+        return None
+    return (round(x), round(y))
+
+
+def _element_cells(task: dict[str, Any], element_id: str) -> set[tuple[Any, Any]]:
+    for element in task_stage_elements(task):
+        if element.get("id") != element_id:
+            continue
+        if element.get("type") == "obstacle":
+            return {
+                (cell[0], cell[1]) for cell in element.get("cells") or []
+                if isinstance(cell, list) and len(cell) == 2
+            }
+        at = element.get("at")
+        return {(at[0], at[1])} if isinstance(at, list) and len(at) == 2 else set()
+    return set()
+
+
+def _label_cells(task: dict[str, Any], label: str) -> set[tuple[Any, Any]]:
+    return {
+        (element["at"][0], element["at"][1])
+        for element in task_stage_elements(task)
+        if element.get("type") == "marker" and element.get("kind") == label
+        and isinstance(element.get("at"), list) and len(element["at"]) == 2
+    }
+
+
+def _check_matches(check: dict[str, Any], action: dict[str, Any], task: dict[str, Any]) -> bool:
+    cell = _action_cell(action)
+    if cell is None:
+        return False
+    if "atElement" in check:
+        return cell in _element_cells(task, str(check["atElement"]))
+    if "atKind" in check:
+        return cell in _label_cells(task, str(check["atKind"]))
+    return True
+
+
 def execution_failures(roots: list[dict[str, Any]], task: dict, result: dict) -> list[str]:
     rules = task.get("executionCriteria", [])
     if not rules or result.get("status") != "completed":
         return []
-    replay = analyze(roots, result.get("events"), result.get("objects"), max_actions=MAX_EVENTS)
+    replay = analyze(
+        roots, result.get("events"), result.get("objects"),
+        max_actions=MAX_EVENTS, elements=task_stage_elements(task),
+    )
     if not replay.replayable:
         return ["这次没有记录到完整的动作，可以试试用更少的积木再跑一次。"]
     failures = []
@@ -51,8 +95,8 @@ def execution_failures(roots: list[dict[str, Any]], task: dict, result: dict) ->
         check = rule["check"]
         actions = [action for action in replay.actions if action["kind"] == check["kind"]]
         if not any(
-            action["totalSteps"] == check["atSteps"]
-            and check["inside"] in replay.ancestor_kinds[action["blockId"]]
+            check["inside"] in replay.ancestor_kinds[action["blockId"]]
+            and _check_matches(check, action, task)
             for action in actions
         ) or (check.get("only") and len(actions) != 1):
             failures.append(rule["description"])
@@ -75,10 +119,14 @@ def build_learning(
         roots = program_roots(program, runnable_only=True) if program is not None else []
         report = structure if structure is not None else structure_facts(roots, task)
         replay = (
-            analyze(roots, result.get("events") or [], objects, max_actions=max_actions)
+            analyze(
+                roots, result.get("events") or [], objects,
+                max_actions=max_actions, elements=task_stage_elements(task),
+            )
             if status == "completed" else ReplayResult(TraceQuality.UNAVAILABLE.value)
         )
         teaching_structure = dict(report)
+        teaching_structure["actual_steps"] = replay.steps if replay.quality == TraceQuality.VERIFIED else None
         if replay.quality != TraceQuality.VERIFIED or not report.get("simple_move_loop"):
             teaching_structure.update(repeat_times=None, steps_per_move=None)
         if replay.quality != TraceQuality.VERIFIED or not report.get("outside_move_id"):

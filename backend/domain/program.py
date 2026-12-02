@@ -38,6 +38,21 @@ FACE_KIND = "motion.face"
 MAX_TURN_DEGREES = 180
 MAX_FACE_DEGREES = 360
 REPEAT_KIND = "control.repeat"
+IF_KIND = "control.if"
+# v1 的「如果」靠这两个输入比较累计步数；积木改版后旧作品不再能打开。
+LEGACY_IF_INPUTS = ("operator", "threshold")
+LEGACY_IF_MESSAGE = "这道题的「如果」积木改版了，这个作品要重做。"
+
+# 舞台元素：障碍物一类（名字随意），标签一类（名字固定为下面几种）。
+STAGE_ELEMENT_KEYS = {
+    "obstacle": {"id", "type", "name", "look", "cells"},
+    "marker": {"id", "type", "kind", "name", "at"},
+}
+MARKER_KINDS = ("路口", "岔路", "终点", "起点")
+MAX_ELEMENTS = 20
+MAX_OBSTACLE_CELLS = 40
+MAX_ELEMENT_NAME = 8
+
 
 
 def signed_turn_degrees(kind: str, degrees: Any) -> Any:
@@ -264,6 +279,8 @@ def _validate_node(
     inputs = node.get("inputs")
     if not isinstance(inputs, dict):
         raise ProgramError("PROGRAM_SCHEMA_INVALID", "积木参数结构不对。", block_id)
+    if kind == IF_KIND and any(key in inputs for key in LEGACY_IF_INPUTS):
+        raise ProgramError("PROGRAM_MIGRATION_FAILED", LEGACY_IF_MESSAGE, block_id)
     fields = definition.fields
     if kind == "motion.move" and "steps" in inputs and definition.field("steps") is None:
         fields = [*fields, _LEGACY_MOVE_STEPS_FIELD]
@@ -278,6 +295,8 @@ def _validate_node(
         if field.get("required") and (value is None or value == ""):
             if not enforce_runnable and field.get("valueType") == "expression" and value is None:
                 continue
+            if field.get("acceptsBooleanBlock"):
+                raise ProgramError("PROGRAM_SCHEMA_INVALID", f"先给「{definition.display_name}」放一个判断积木。", block_id)
             raise ProgramError("PROGRAM_SCHEMA_INVALID", "这个位置还需要填内容。", block_id)
         if value is None:
             continue
@@ -341,6 +360,12 @@ def _validate_field_value(
     enforce_runnable: bool,
 ) -> None:
     value_type = field.get("valueType")
+    if field.get("acceptsBooleanBlock") and isinstance(value, dict):
+        nested = registry.get(value.get("kind"))
+        if nested is None or nested.output_type != "boolean" or value.get("next") is not None:
+            raise ProgramError("PROGRAM_SCHEMA_INVALID", "这个位置需要一个判断积木。", block_id)
+        _validate_node(value, registry, depth + 1, counter, seen_ids, max_depth, enforce_runnable, "boolean")
+        return
     if field.get("acceptsNumberBlock") and isinstance(value, dict):
         if value.get("kind") != "value.number" or value.get("next") is not None:
             raise ProgramError("PROGRAM_SCHEMA_INVALID", "这个位置只接收数字积木。", block_id)
@@ -429,19 +454,96 @@ def _summarize_chain(root: dict[str, Any], registry: BlocksRegistry) -> str:
     return " → ".join(parts)
 
 
+def _valid_cell(cell: Any) -> bool:
+    return isinstance(cell, list) and len(cell) == 2 and all(
+        type(value) is int and -20 <= value <= 20 for value in cell
+    )
+
+
 def valid_stage_goal(goal: Any) -> bool:
-    """舞台目标路线：从原点出发，相邻两点横平竖直、互不重合，坐标为 ±20 内的整数。"""
-    if not isinstance(goal, dict) or set(goal) != {"scene", "route"} or goal["scene"] not in ("grid", "road", "beach"):
+    """舞台目标：从原点出发的横平竖直路线，外加不重叠、不压路线的舞台元素。"""
+    allowed = {"scene", "route", "elements"}
+    if not isinstance(goal, dict) or set(goal) - allowed or not {"scene", "route"} <= set(goal):
+        return False
+    if goal["scene"] not in ("grid", "road", "beach"):
         return False
     route = goal["route"]
     if not isinstance(route, list) or not 2 <= len(route) <= 20:
         return False
-    if not all(isinstance(point, list) and len(point) == 2
-               and all(type(value) is int and -20 <= value <= 20 for value in point) for point in route):
+    if not all(_valid_cell(point) for point in route):
         return False
     if route[0] != [0, 0]:
         return False
-    return all((ax == bx) != (ay == by) for (ax, ay), (bx, by) in zip(route, route[1:]))
+    if not all((ax == bx) != (ay == by) for (ax, ay), (bx, by) in zip(route, route[1:])):
+        return False
+    return _valid_stage_elements(goal.get("elements", []), route)
+
+
+def _route_cells(route: list[list[int]]) -> set[tuple[int, int]]:
+    """目标路线经过的每一格（含两端），用来检查障碍物有没有压在路线上。"""
+    cells: set[tuple[int, int]] = set()
+    for (ax, ay), (bx, by) in zip(route, route[1:]):
+        x, y = ax, ay
+        cells.add((x, y))
+        while (x, y) != (bx, by):
+            x += (bx > x) - (bx < x)
+            y += (by > y) - (by < y)
+            cells.add((x, y))
+    return cells
+
+
+def _valid_stage_elements(elements: Any, route: list[list[int]]) -> bool:
+    if not isinstance(elements, list) or len(elements) > MAX_ELEMENTS:
+        return False
+    seen_ids: set[str] = set()
+    obstacle_cells: set[tuple[int, int]] = set()
+    label_cells: set[tuple[int, int]] = set()
+    for element in elements:
+        if not isinstance(element, dict) or element.get("type") not in STAGE_ELEMENT_KEYS:
+            return False
+        role = element["type"]
+        if set(element) - STAGE_ELEMENT_KEYS[role]:
+            return False
+        element_id = element.get("id")
+        if not isinstance(element_id, str) or not 1 <= len(element_id) <= 32 or element_id in seen_ids:
+            return False
+        seen_ids.add(element_id)
+        name = element.get("name", "")
+        if not isinstance(name, str) or len(name) > MAX_ELEMENT_NAME:
+            return False
+        if role == "obstacle":
+            look = element.get("look", "")
+            if not isinstance(look, str) or len(look) > 16:
+                return False
+            cells = element.get("cells")
+            if not isinstance(cells, list) or not 1 <= len(cells) <= MAX_OBSTACLE_CELLS:
+                return False
+            for cell in cells:
+                if not _valid_cell(cell) or tuple(cell) in obstacle_cells or tuple(cell) in label_cells:
+                    return False
+                obstacle_cells.add(tuple(cell))
+        else:
+            if element.get("kind") not in MARKER_KINDS or not _valid_cell(element.get("at")):
+                return False
+            at = tuple(element["at"])
+            if at in label_cells or at in obstacle_cells:
+                return False
+            label_cells.add(at)
+    # 起点不能被占，目标路线也不能穿过障碍物，否则这道题本身不成立。
+    if (0, 0) in obstacle_cells:
+        return False
+    return not (obstacle_cells & _route_cells(route))
+
+
+def task_stage_elements(task: dict[str, Any]) -> list[dict[str, Any]]:
+    """任务的舞台元素；运行、回放、教学观察共用这一份提取规则。"""
+    goal = (task.get("teaching") or {}).get("stageGoal") or {}
+    elements = goal.get("elements") if isinstance(goal, dict) else None
+    return [element for element in elements if isinstance(element, dict)] if isinstance(elements, list) else []
+
+
+def has_stage_elements(task: dict[str, Any]) -> bool:
+    return bool(task_stage_elements(task))
 
 
 def evaluate_criteria(task: dict[str, Any], objects: list[dict[str, Any]]) -> tuple[bool, list[str]]:

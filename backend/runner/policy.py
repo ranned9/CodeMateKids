@@ -67,7 +67,8 @@ ALLOWED_BUILTIN_CALLS = {
 }
 
 ALLOWED_STAGE_ATTRS = {
-    "move", "turn_left", "turn_right", "face", "say", "x", "y", "heading", "steps", "said",
+    "move", "turn_left", "turn_right", "face", "say", "x", "y", "heading", "moves", "said",
+    "front_obstacle", "at_label",
 }
 
 

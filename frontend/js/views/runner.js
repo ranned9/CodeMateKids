@@ -1,6 +1,6 @@
 /** 运行控制：门禁、重入保护、SSE 归属、停止与离开运行上下文。 */
 import { API } from "../api.js";
-import { buildProgram, cloneTree, findBlock, programWorkspace } from "../editor/model.js";
+import { buildProgram, cloneTree, detachedStacks, findBlock, programWorkspace } from "../editor/model.js";
 import { evaluateRunGate } from "../core/runGate.js";
 import {
   createRunSession,
@@ -301,6 +301,11 @@ export function createRunner({
   }
 
   function showResult(task, data, runContext, debug = null) {
+    // 没接在「当开始」下面的语句段这次不会运行：把这件事写进结果，孩子才知道为什么半路停了。
+    const detached = data.status ? detachedStacks(state.root) : [];
+    if (detached.length) {
+      data = { ...data, detachedStacks: detached.length, detachedBlockId: detached[0].root?.blockId ?? null };
+    }
     state.lastResult = data;
     state.lastRunContext = runContext;
     state.lastResultOwnership = classifyResult({ state, record: runContext });
@@ -380,8 +385,8 @@ export function createRunner({
       const stage = data.objects?.find((item) => item.id === "stage");
       if (loopBlockId) {
         state.lessonObservation = `${task.title} · ${LOOP_OBSERVATION}`;
-      } else if (data.status === "completed" && Number.isFinite(stage?.steps)) {
-        state.lessonObservation = `${task.title} · 这次角色累计走了 ${stage.steps} 步。`;
+      } else if (data.status === "completed" && Number.isFinite(stage?.moves)) {
+        state.lessonObservation = `${task.title} · 这次角色动了 ${stage.moves} 次。`;
       }
       showResult(task, { ...data, loopBlockId }, runContext, currentRun?.debug);
       editor.state.errorBlockId = state.errorBlockId;

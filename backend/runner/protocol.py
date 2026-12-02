@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 RUN_STATUSES = (
     "completed",
     "failed",
@@ -38,6 +38,13 @@ def validate_run_frame(frame: dict[str, Any]) -> None:
     for key in ("wallTimeMs", "memoryMb", "maxOutputBytes", "maxRecursionDepth"):
         if key not in limits:
             raise ProtocolError(f"limits 缺少字段 {key}")
+    stage = frame.get("stage")
+    if stage is not None:
+        if not isinstance(stage, dict) or set(stage) - {"elements"}:
+            raise ProtocolError("stage 字段结构不对")
+        elements = stage.get("elements", [])
+        if not isinstance(elements, list) or len(elements) > 20:
+            raise ProtocolError("stage.elements 必须是列表")
 
 
 def validate_result_frame(frame: dict[str, Any], request_id: str) -> None:

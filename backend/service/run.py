@@ -11,7 +11,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Generator
 
-from backend.domain.program import ProgramError, evaluate_criteria, program_roots
+from backend.domain.program import ProgramError, evaluate_criteria, program_roots, task_stage_elements
 from backend.domain.practice import structure_failures as practice_structure_failures
 from backend.infra.config import Settings
 from backend.infra.errors import ApiError, error_object
@@ -259,6 +259,7 @@ class RunManager:
                 context.cancel_event,
                 on_frame,
                 on_diagnostic,
+                stage={"elements": task_stage_elements(context.task_snapshot)},
                 **({"take_step": context.take_step} if context.debug else {}),
             )
             success, failures = evaluate_criteria(context.task_snapshot, result.get("objects", []))

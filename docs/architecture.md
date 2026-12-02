@@ -24,7 +24,7 @@ flowchart LR
 |---|---|
 | [frontend/js/main.js](../frontend/js/main.js) 与 [state.js](../frontend/js/state.js) | 装配视图并绑定页面入口，维护当前任务、程序状态、编辑修订号与课程版本 |
 | [frontend/js/workflows/](../frontend/js/workflows/) | 作品保存与打开、课程刷新。工作区替换共用 `prepareWorkspaceChange()` |
-| [frontend/js/views/](../frontend/js/views/) | 展示课程、工具箱、画布、结果与辅导，`artifact.js` 统一应用作品和任务的编辑区状态，`runner.js` 管理运行、停止、SSE 与断线恢复 |
+| [frontend/js/views/](../frontend/js/views/) | 展示课程、积木箱、画布、结果与辅导，`artifact.js` 统一应用作品和任务的编辑区状态，`runner.js` 管理运行、停止、SSE 与断线恢复 |
 | [frontend/js/editor/](../frontend/js/editor/) 与 [core/](../frontend/js/core/) | 编辑器负责程序树、连接、几何、拖放和撤销，`core/` 提供运行门禁、会话和异步响应归属规则 |
 | [frontend/js/ux/](../frontend/js/ux/) | `workbenchPanels.js` 连接面板、断点和焦点；同目录模块从现有状态派生主操作、运行结果、舞台和总结 |
 | [backend/app.py](../backend/app.py) 与 [api/](../backend/api/) | 应用工厂、静态文件托管、路由、入参模型与错误包封 |
@@ -43,7 +43,7 @@ flowchart LR
 3. **保存与打开。** 保存请求提交独立的程序快照。自由摆放后使用作品格式 v2，以 `stacks` 保存各组坐标和树。单链作品 v1 继续可读写，v0 在打开时迁移至 v1。响应根据页面上下文、保存顺序和编辑修订号更新未保存状态。打开作品时，后端校验课程版本和结构，再由 `artifact.js` 统一替换编辑区。作品通过浏览器下载，学习会话保存在后端进程内。
 4. **工作区切换。** 任务切换、打开作品、刷新课程和重置，都先确认当前修改，再确认旧运行结束。等待期间如程序又被编辑或操作失效，保留当前工作区。打开作品时以最近选中的文件为准。 [切换条件](../frontend/js/workflows/workspace-change.js)
 5. **教学反馈。** 运行受理固定工作区、程序摘要和已展示提示。编排层在发出 SSE 终态前生成教学观察，比较积木结构、完成结果和轨迹，再由辅导规则确定提示。局部回放只消费已与舞台终态核对的动作。 [教学设计](archive/CodeMateKids_AI教学增强开发文档.md)
-6. **相似题。** 当前题最近一次运行成功后，「出一道相似题」才可点。出题只做两件事：确认这道题做完了，确认新题与这一串题里的每一道都不同（服务端按「学生 + 来源题」记住整条链）。出题不读、也不修改孩子当前的积木；画布由前端在切题时存成新题的草稿，装载时恢复。出题层先请模型提案（题面、声明路线、参考解），模型不可用时用本地生成器；每条提案都要编译成任务结构、用真实 Worker 跑参考解、核对参考解走出的拐点与声明路线一致，并派生错误程序确认这道题能把错误判出来。通过后才进入内存题库，题卡 15 分钟内可打开。新题顶替来源题的标签位（不新增标签），切换课题时继续保留，只有「返回原题」或直接打开原题才丢弃；打开后是一道独立工作区：运行、回放、朗读都经统一任务解析入口，判题结果不进课堂总结与学习档案，返回原题复用既有切题与草稿恢复。 [接口契约](api-contract.md#12-临时练习生成题)
+6. **相似题。** 当前题最近一次运行成功后，「出一道相似题」才可点。出题只做两件事：确认这道题做完了，确认新题与这一串题里的每一道都不同（服务端按「学生 + 来源题」记住整条链）。出题不读、也不修改孩子当前的积木；画布由前端在切题时存成新题的草稿，装载时恢复。出题层先请模型提案（题面、声明路线、参考解），模型不可用时用本地生成器；每条提案都要编译成任务结构、用真实 Worker 跑参考解、核对参考解走出的拐点与声明路线一致，并派生错误程序确认这道题能把错误判出来。通过后才进入内存题库，题卡 15 分钟内可打开。新题顶替来源题的标签位（不新增标签），切换课题时继续保留，刷新页面会自动接回（前端记住练习 id，服务端按当前学生重开），只有「返回原题」或直接打开原题才丢弃；打开后是一道独立工作区：运行、回放、朗读都经统一任务解析入口，判题结果不进课堂总结与学习档案，返回原题复用既有切题与草稿恢复。 [接口契约](api-contract.md#12-临时练习生成题)
 
 ## 状态归属
 
@@ -57,9 +57,10 @@ flowchart LR
 ## 如何扩展
 
 - **新增积木或参数。** 先在[积木清单](../schemas/blocks.v1.json)定义端口、默认值与数值范围。涉及新运行语义时同步[后端校验](../backend/domain/program.py)、[Python 生成](../backend/runner/compiler.py)和[编辑器预览](../frontend/js/views/canvas.js)，补充回归。参数接受数字积木时，前端的连接判断、直接输入和嵌入后编辑遵循同一字段约束。
+- **新增判断积木或舞台元素。** 判断积木在积木表里用 `outputType: "boolean"`；「如果」只留一个 `acceptsBooleanBlock` 的判断槽，前端按判断槽渲染、放置和校验。新谓词加在 [`Stage`](../backend/runner/runtime_api.py) 上，同时加进[策略白名单](../backend/runner/policy.py)，否则运行会被二次校验拦下。舞台元素改 [`valid_stage_goal`](../backend/domain/program.py)，并同步课程 Schema、Worker 帧里的 `stage.elements`、[舞台绘制](../frontend/js/views/stagePath.js)和内容校验（起点占用、压路线、同格冲突）。
 - **新增课包。** 复制 `course.json`、`blocks.used.json`，填写唯一的 `courseId` 和各任务的 `taskId`。每个起始程序的 `courseRef` 与所属课包和任务对应。指定 `CMK_COURSE_DIR` 后重启服务，工作台从 `GET /api/v1/course` 读取活动课包。修改已发布课包内容时递增 `contentVersion`。[默认课包](../content/demo-loop/) · [课包 Schema](../schemas/course.v1.json)
 - **声明任务顺序。** 一个 `main` 任务作为入口。数组顺序用于任务列表，`nextTaskId` 用于运行结果与总结的后续练习，末题可填 `null`。变式的 `variantOf` 指向主任务。可用 `transferTaskId` 指定总结重点观察的变式，旧包的主任务 `variantTaskId` 和正方形迁移题仍可识别。
-- **声明判题和反馈。** `successCriteria` 校验舞台状态，`programCriteria` 可要求单一正方形循环，`executionCriteria` 可核对某次转弯的步数和分支归属。路口题的 `only` 要求整轮只有一次转弯。用 `goalLabel` 和 `feedback` 配置展示与结果文案。所有任务共用二维舞台，`teaching.stageGoal` 给舞台配场景（`beach` 沙滩带步数刻度、`grid` 方格纸或 `road` 小路）和从原点出发的横平竖直目标路线，只用于展示，不参与判题。旧字段 `stageView` 已停用，读到时忽略。`useHintLadder` 启用课包自带的分层辅导。新增运行语义或判题种类时同步扩展实现与 Schema。[路口题配置](../content/demo-loop/course.json) · [接口契约](api-contract.md#6-课程与内容)
+- **声明判题和反馈。** `successCriteria` 校验舞台状态（`x`/`y`/`heading`/`moves`/`blocked`），`programCriteria` 可要求单一正方形循环，`executionCriteria` 可核对某次转弯发生在哪个舞台元素处以及分支归属。路口题的 `only` 要求整轮只有一次转弯。用 `goalLabel` 和 `feedback` 配置展示与结果文案。所有任务共用二维舞台，`teaching.stageGoal` 给舞台配场景（`beach` 沙滩带步数刻度、`grid` 方格纸或 `road` 小路）和从原点出发的横平竖直目标路线，并且可以带舞台元素：`obstacle` 挡住前进（撞上就结束这次运行，海龟停在石头前面），`marker` 是可被判断的标签（`路口`/`岔路`/`终点`/`起点`，名字随便起、判定按 `id`）。路线只用于展示和偏离提示，不参与判题；舞台上的路口牌子由元素驱动，不从路线拐点推。旧字段 `stageView` 已停用，读到时忽略。`useHintLadder` 启用课包自带的分层辅导。新增运行语义或判题种类时同步扩展实现与 Schema。[路口题配置](../content/demo-loop/course.json) · [接口契约](api-contract.md#6-课程与内容)
 - **调整课堂布局。** 面板和焦点从 `workbenchPanels.js` 接入。断点须同时核对 `ux/layoutMode.js` 与 CSS。Canvas 绘制和有效落点分别由 `editor/render.js` 与 `editor/targets.js` 负责，避免在页面入口复制这些规则。
 - **修改运行或工作区切换。** 先补能复现的顺序测试，覆盖提交晚到、终态未确认和保存后再次编辑。浏览器层复验任务、运行和保存打开。 [测试与验收](run.md#测试与验收)
 - **扩展出题能力。** 题目规格与判题期望在 [domain/practice.py](../backend/domain/practice.py)，提案提示词、本地生成器与题型在 [service/practice_agent.py](../backend/service/practice_agent.py)，验题步骤在 [service/practice_verify.py](../backend/service/practice_verify.py)。新增题型时同步改本地生成器与提示词里的积木词表，并为新题型补一组「必须被判不过」的变异体回归。不要绕过验题直接把模型给的题发给学生：判题条件只能从参考解的真实运行结果反推。

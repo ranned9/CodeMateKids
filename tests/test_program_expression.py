@@ -141,7 +141,7 @@ def test_motion_number_blocks_roundtrip_and_execution(client) -> None:
     _, result = drain(client, "run-motion-number-blocks")
     assert result["status"] == "completed"
     stage = next(item for item in result["objects"] if item["id"] == "stage")
-    assert (stage["x"], stage["y"], stage["moves"], stage["steps"], stage["heading"]) == (3, 3, 2, 6, 180)
+    assert (stage["x"], stage["y"], stage["moves"], stage["blocked"], stage["heading"]) == (3, 3, 2, 0, 180)
 
 
 def test_repeat_number_block_roundtrip_and_execution(client) -> None:

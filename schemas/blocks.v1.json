@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "description": "积木注册表：循环和分支。前后端连接判定唯一真源。",
   "portTypes": [
     "statement-next",
@@ -111,13 +111,13 @@
       ],
       "scopeRule": "none",
       "targetAnchor": "python.for_statement",
-      "blockedHint": "把动作放进循环里，点「次数」或拖入数字来改次数。",
+      "blockedHint": "把动作放进循环里，点「次数」直接改次数。",
       "runnable": true,
       "testCaseRefs": ["TC-LOOP-01", "TC-LOOP-NEG-BODY"]
     },
     {
-      "kind": "control.if",
-      "displayName": "如果",
+      "kind": "control.repeat_until",
+      "displayName": "重复执行直到",
       "symbol": "statement",
       "outputType": "statement",
       "syntaxCategory": "control_flow",
@@ -127,12 +127,31 @@
         {"id": "out_next", "direction": "out", "portType": "statement-next", "accepts": ["statement-next"], "required": false}
       ],
       "fields": [
-        {"name": "operator", "label": "已走步数", "valueType": "choice", "required": true, "defaultValue": ">=", "choices": [">=", "==", "<"]},
-        {"name": "threshold", "label": "比较值", "valueType": "integer", "acceptsNumberBlock": true, "required": true, "defaultValue": 1, "range": {"min": 0, "max": 1000}}
+        {"name": "condition", "label": "判断", "valueType": "expression", "acceptsBooleanBlock": true, "required": true, "hideLabel": true}
+      ],
+      "scopeRule": "none",
+      "targetAnchor": "python.while_statement",
+      "blockedHint": "先放一个判断积木。判断成立之前，里面的动作一直重复执行。",
+      "runnable": true,
+      "testCaseRefs": ["TC-UNTIL-01", "TC-UNTIL-NEG-CONDITION"]
+    },
+    {
+      "kind": "control.if",
+      "displayName": "如果",
+      "symbol": "statement",
+      "outputType": "statement",
+      "syntaxCategory": "control_flow",
+      "definitionVersion": 2,
+      "ports": [
+        {"id": "in_body", "direction": "in", "portType": "statement-body", "accepts": ["statement-next"], "required": false},
+        {"id": "out_next", "direction": "out", "portType": "statement-next", "accepts": ["statement-next"], "required": false}
+      ],
+      "fields": [
+        {"name": "condition", "label": "条件", "valueType": "expression", "acceptsBooleanBlock": true, "required": true, "hideLabel": true}
       ],
       "scopeRule": "none",
       "targetAnchor": "python.if_statement",
-      "blockedHint": "比较海龟累计走过的步数。条件成立时，执行里面的动作。",
+      "blockedHint": "先放一个判断积木。判断成立时，执行里面的动作。",
       "runnable": true,
       "testCaseRefs": ["TC-BRANCH-IF", "TC-BRANCH-NEG-CONDITION"]
     },
@@ -153,6 +172,94 @@
       "blockedHint": "接在「如果」后面。条件不成立时，执行这里面的动作。",
       "runnable": true,
       "testCaseRefs": ["TC-BRANCH-ELSE", "TC-BRANCH-NEG-ORPHAN"]
+    },
+    {
+      "kind": "sense.front_obstacle",
+      "displayName": "前面是障碍物",
+      "symbol": "expression",
+      "outputType": "boolean",
+      "syntaxCategory": "control_flow",
+      "definitionVersion": 2,
+      "ports": [
+        {"id": "out_value", "direction": "out", "portType": "boolean", "accepts": ["boolean"], "required": false}
+      ],
+      "fields": [],
+      "scopeRule": "none",
+      "targetAnchor": "python.expression",
+      "blockedHint": "海龟面朝的那一格有障碍物时成立，可以放进「如果」里。",
+      "runnable": true,
+      "testCaseRefs": ["TC-SENSE-FRONT-POS", "TC-SENSE-FRONT-NEG"]
+    },
+    {
+      "kind": "sense.front_clear",
+      "displayName": "前面不是障碍物",
+      "symbol": "expression",
+      "outputType": "boolean",
+      "syntaxCategory": "control_flow",
+      "definitionVersion": 1,
+      "ports": [
+        {"id": "out_value", "direction": "out", "portType": "boolean", "accepts": ["boolean"], "required": false}
+      ],
+      "fields": [],
+      "scopeRule": "none",
+      "targetAnchor": "python.expression",
+      "blockedHint": "海龟面朝的那一格没有障碍物时成立，可以放进「如果」里。",
+      "runnable": true,
+      "testCaseRefs": ["TC-SENSE-CLEAR-POS", "TC-SENSE-CLEAR-NEG"]
+    },
+    {
+      "kind": "sense.at_label",
+      "displayName": "在标签上",
+      "symbol": "expression",
+      "outputType": "boolean",
+      "syntaxCategory": "control_flow",
+      "definitionVersion": 2,
+      "ports": [
+        {"id": "out_value", "direction": "out", "portType": "boolean", "accepts": ["boolean"], "required": false}
+      ],
+      "fields": [
+        {
+          "name": "label",
+          "label": "哪种",
+          "valueType": "choice",
+          "required": true,
+          "defaultValue": "路口",
+          "choices": ["路口", "岔路", "终点", "起点"],
+          "choicesFrom": "stage.markers"
+        }
+      ],
+      "scopeRule": "none",
+      "targetAnchor": "python.expression",
+      "blockedHint": "海龟脚下就是这种标签时成立，可以放进「如果」里。",
+      "runnable": true,
+      "testCaseRefs": ["TC-SENSE-LABEL-POS", "TC-SENSE-LABEL-NEG"]
+    },
+    {
+      "kind": "sense.not_at_label",
+      "displayName": "不在标签上",
+      "symbol": "expression",
+      "outputType": "boolean",
+      "syntaxCategory": "control_flow",
+      "definitionVersion": 1,
+      "ports": [
+        {"id": "out_value", "direction": "out", "portType": "boolean", "accepts": ["boolean"], "required": false}
+      ],
+      "fields": [
+        {
+          "name": "label",
+          "label": "哪种",
+          "valueType": "choice",
+          "required": true,
+          "defaultValue": "路口",
+          "choices": ["路口", "岔路", "终点", "起点"],
+          "choicesFrom": "stage.markers"
+        }
+      ],
+      "scopeRule": "none",
+      "targetAnchor": "python.expression",
+      "blockedHint": "海龟脚下不是这种标签时成立，可以放进「如果」里。",
+      "runnable": true,
+      "testCaseRefs": ["TC-SENSE-NOT-LABEL-POS", "TC-SENSE-NOT-LABEL-NEG"]
     },
     {
       "kind": "motion.move",

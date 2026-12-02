@@ -79,7 +79,7 @@
           "additionalProperties": false,
           "properties": {
             "object": {"const": "stage"},
-            "field": {"enum": ["x", "y", "heading", "steps", "moves"]},
+            "field": {"enum": ["x", "y", "heading", "moves", "blocked"]},
             "op": {"enum": ["eq", "ge", "le"]},
             "value": {"type": "number"}
           }
@@ -95,12 +95,13 @@
         "description": {"type": "string", "minLength": 1, "maxLength": 160},
         "check": {
           "type": "object",
-          "required": ["kind", "inside", "atSteps"],
+          "required": ["kind", "inside"],
           "additionalProperties": false,
           "properties": {
-            "kind": {"enum": ["motion.turn_left", "motion.turn_right"]},
-            "inside": {"enum": ["control.if", "control.else"]},
-            "atSteps": {"type": "integer", "minimum": 0},
+            "kind": {"enum": ["motion.move", "motion.turn_left", "motion.turn_right"]},
+            "inside": {"enum": ["control.if", "control.else", "control.repeat", "control.repeat_until"]},
+            "atElement": {"type": "string", "minLength": 1, "maxLength": 32},
+            "atKind": {"enum": ["路口", "岔路", "终点", "起点"]},
             "only": {"type": "boolean"}
           }
         }
@@ -224,6 +225,52 @@
                     "maxItems": 2,
                     "items": {"type": "integer", "minimum": -20, "maximum": 20}
                   }
+                },
+                "elements": {
+                  "description": "舞台元素：障碍物会挡住前进，标签是程序能判断的位置。",
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {"oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["id", "type", "cells"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {"type": "string", "minLength": 1, "maxLength": 32},
+                        "type": {"const": "obstacle"},
+                        "name": {"type": "string", "maxLength": 8},
+                        "look": {"type": "string", "maxLength": 16},
+                        "cells": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 40,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "items": {"type": "integer", "minimum": -20, "maximum": 20}
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["id", "type", "kind", "at"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {"type": "string", "minLength": 1, "maxLength": 32},
+                        "type": {"const": "marker"},
+                        "kind": {"enum": ["路口", "岔路", "终点", "起点"]},
+                        "name": {"type": "string", "maxLength": 8},
+                        "at": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {"type": "integer", "minimum": -20, "maximum": 20}
+                        }
+                      }
+                    }
+                  ]}
                 }
               }
             },

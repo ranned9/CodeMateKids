@@ -1,8 +1,8 @@
 /** 课程区：展示当前任务卡，并直接展示课程学习目标。 */
-import { deriveTargetSteps } from "../ux/resultSummary.js";
+import { deriveTargetMoves } from "../ux/resultSummary.js";
 import { appendParagraph, clearNode } from "../util/dom.js";
 
-const TYPE_LABEL = { main: "主任务", variant: "变式任务" };
+const TYPE_LABEL = { main: "初始任务", variant: "变式任务" };
 
 function taskBadge(task) {
   return task.teaching?.badge || (task.teaching?.goalKind === "square" ? "迁移挑战" : TYPE_LABEL[task.type] || "任务");
@@ -79,28 +79,28 @@ export function buildCurrentTask(task, state, callbacks = {}) {
   objective.textContent = task.objective;
   card.appendChild(objective);
 
-  const criterion = document.createElement("p");
-  criterion.className = "muted task-criterion";
-  const first = (task.successCriteria || [])[0];
-  criterion.textContent = `完成标准：${first?.description || "按目标完成这一轮练习"}`;
-  card.appendChild(criterion);
-
-  const extraCriteria = (task.successCriteria || []).slice(1);
-  if (extraCriteria.length) {
-    const details = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = "还有别的完成标准";
-    details.appendChild(summary);
+  // 完成标准全部摊开写：不折叠，孩子不用点开才知道这道题要满足哪几条。
+  const criteria = (task.successCriteria || [])
+    .map((item) => String(item?.description || "").trim())
+    .filter(Boolean);
+  const criterion = document.createElement("div");
+  criterion.className = "task-criterion";
+  const criterionLabel = document.createElement("p");
+  criterion.appendChild(criterionLabel);
+  if (criteria.length <= 1) {
+    criterionLabel.textContent = `完成标准：${criteria[0] || "按目标完成这一轮练习"}`;
+  } else {
+    criterionLabel.textContent = "完成标准：";
     const list = document.createElement("ul");
     list.className = "steps-list";
-    for (const item of extraCriteria) {
+    for (const text of criteria) {
       const entry = document.createElement("li");
-      entry.textContent = item.description;
+      entry.textContent = text;
       list.appendChild(entry);
     }
-    details.appendChild(list);
-    card.appendChild(details);
+    criterion.appendChild(list);
   }
+  card.appendChild(criterion);
 
   if (!task.enterable) {
     const blocked = document.createElement("p");
@@ -111,7 +111,7 @@ export function buildCurrentTask(task, state, callbacks = {}) {
   if (task.type === "variant" && !task.practice && !state.mainCompletedHint) {
     const note = document.createElement("p");
     note.className = "muted";
-    note.textContent = "可以试试，不过主任务还没完成哦。";
+    note.textContent = "可以试试，不过初始任务还没完成哦。";
     card.appendChild(note);
   }
   return card;
@@ -120,8 +120,8 @@ export function buildCurrentTask(task, state, callbacks = {}) {
 /** 目标卡：把这题要比较的量放大显示，与舞台上的目标旗一致。 */
 function buildGoal(task) {
   const goalLabel = task.teaching?.goalLabel || (task.teaching?.goalKind === "square" ? "正方形" : null);
-  const steps = deriveTargetSteps(task);
-  if (!goalLabel && steps == null) return null;
+  const moves = deriveTargetMoves(task);
+  if (!goalLabel && moves == null) return null;
   const goal = document.createElement("div");
   goal.className = goalLabel ? "task-goal is-shape" : "task-goal";
   const label = document.createElement("span");
@@ -130,12 +130,12 @@ function buildGoal(task) {
   goal.appendChild(label);
   const value = document.createElement("span");
   value.className = "task-goal-value";
-  value.textContent = goalLabel || String(steps);
+  value.textContent = goalLabel || String(moves);
   goal.appendChild(value);
   if (!goalLabel) {
     const unit = document.createElement("span");
     unit.className = "task-goal-unit";
-    unit.textContent = "步";
+    unit.textContent = "次前进";
     goal.appendChild(unit);
   }
   return goal;

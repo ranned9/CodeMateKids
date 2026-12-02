@@ -168,7 +168,7 @@ def test_repeat_executes_every_body_chain_in_order() -> None:
     result = _run(data)
     assert result["status"] == "completed"
     stage = result["objects"][0]
-    assert (stage["x"], stage["y"], stage["steps"], stage["moves"], stage["said"]) == (-2, 4, 8, 4, "完成")
+    assert (stage["x"], stage["y"], stage["moves"], stage["blocked"], stage["said"]) == (-2, 4, 4, 0, "完成")
     entered = [event["blockId"] for event in result["events"] if event["kind"] == "block_enter"]
     assert [block_id for block_id in entered if block_id in {"b-move", "b-turn", "b-second-move", "b-say"}] == [
         "b-move", "b-turn", "b-second-move", "b-say",

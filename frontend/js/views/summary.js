@@ -51,7 +51,7 @@ export async function showSummary({ panel, content, state, callbacks, api = API 
   appendRow(grid, "完成的任务", (data.completedTasks || []).join("、") || "这次还没有完成的任务");
   appendRow(grid, "能独立做到的事", (data.independentThings || []).join("、") || "这次还没有独立完成的记录");
   appendRow(grid, "还要再看看", (data.toVerify || []).join("；") || "还需要更多观察");
-  appendRow(grid, "下一步", data.nextStep || "再试一次主任务");
+  appendRow(grid, "下一步", data.nextStep || "再试一次初始任务");
 
   if (data.missing?.length) {
     appendRow(grid, "这次没观察到的", data.missing.join("；"));

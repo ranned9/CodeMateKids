@@ -101,8 +101,8 @@
     </section>
 
     <section class="panel editor-panel" aria-label="积木工作区">
-      <div class="toolbox" id="toolbox" aria-label="工具箱">
-        <h2 class="panel-title">工具箱</h2>
+      <div class="toolbox" id="toolbox" aria-label="积木箱">
+        <h2 class="panel-title">积木箱</h2>
         <div id="toolbox-list"></div>
       </div>
       <div class="canvas-wrap">
@@ -115,7 +115,7 @@
         <div class="canvas-stage">
           <canvas id="block-canvas" width="720" height="460" aria-label="积木画布"></canvas>
           <div class="canvas-empty" id="canvas-empty">
-            点一下工具箱里的「当开始」，或把它拖到这里。
+            点一下积木箱里的「当开始」，或把它拖到这里。
           </div>
         </div>
         <div class="mirror-host" id="a11y-mirror" aria-label="积木语义列表"></div>
@@ -131,7 +131,7 @@
         <h2 class="panel-title sr-only">舞台和运行</h2>
         <div class="object-view" aria-label="角色状态">
           <div class="object-title">舞台</div>
-          <canvas id="stage-path" class="stage-path" width="720" height="400" role="img" aria-label="舞台：海龟走过的路线，下方文字说明位置和步数"></canvas>
+          <canvas id="stage-path" class="stage-path" width="720" height="400" role="img" aria-label="舞台：海龟走过的路线、障碍物和标签，下方文字说明位置和前进次数"></canvas>
           <div class="object-meta" id="object-meta">角色还没有动过。</div>
         </div>
         <div class="result-panel" id="result-panel" data-panel="result" aria-label="结果区">

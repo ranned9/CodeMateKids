@@ -1,7 +1,7 @@
 /** 自研 Canvas 工作区视图：布局、渲染、拖放、字段编辑、撤销与可访问性。 */
 import { computeLayout } from "../editor/layout.js";
 import { drawScene } from "../editor/render.js";
-import { STACK_START, cloneTree, findBlock, numberInputValue, removeBlock, runnableRoots, validateTree, walkNodes, workspaceStacks } from "../editor/model.js";
+import { STACK_START, cloneTree, detachedStacks, findBlock, numberInputValue, removeBlock, runnableRoots, validateTree, walkNodes, workspaceStacks } from "../editor/model.js";
 import { planWorkspaceDrop } from "../editor/workspace.js";
 import { DndController } from "../editor/dnd.js";
 import { emptyLayoutModel } from "../editor/targets.js";
@@ -9,6 +9,30 @@ import { canConnectToTarget, numericFieldError } from "../editor/connector.js";
 import { attachKeyboard } from "../editor/keyboard.js";
 import { FieldControls } from "../editor/number-controls.js";
 import { syncMirror } from "../util/a11y.js";
+
+function markerKindsOf(state) {
+  const task = state.tasks?.get?.(state.activeTaskId);
+  const elements = task?.teaching?.stageGoal?.elements || [];
+  const kinds = elements
+    .filter((item) => item && item.type === "marker" && typeof item.kind === "string")
+    .map((item) => item.kind);
+  return [...new Set(kinds)];
+}
+
+/** 选项来自当前任务的舞台元素：题目里没有的标签不出现在下拉里。 */
+function applyChoiceScope(layout, state) {
+  const markerKinds = markerKindsOf(state);
+  if (!markerKinds.length) {
+    return;
+  }
+  for (const block of layout.blocks || []) {
+    for (const field of block.fields || []) {
+      if (field.choicesFrom === "stage.markers") {
+        field.choices = markerKinds;
+      }
+    }
+  }
+}
 
 function previewCode(root, definitions) {
   if (!workspaceStacks(root).length) {
@@ -33,6 +57,18 @@ function previewCode(root, definitions) {
     }
     return "?";
   }
+  function condition(node) {
+    if (!node) {
+      return "True  # 还没有放条件";
+    }
+    if (node.kind === "sense.front_obstacle") {
+      return "stage.front_obstacle()";
+    }
+    if (node.kind === "sense.at_label") {
+      return `stage.at_label(${JSON.stringify(node.inputs?.label ?? "")})`;
+    }
+    return "?";
+  }
   function chain(node, indent) {
     let current = node;
     let guard = 0;
@@ -45,8 +81,7 @@ function previewCode(root, definitions) {
         if (current.kind === "control.repeat") {
           lines.push(`${pad}for _repeat_${guard} in range(${numberInputValue(current.inputs?.times) ?? 0}):`);
         } else if (current.kind === "control.if") {
-          const { operator, threshold } = current.inputs || {};
-          lines.push(`${pad}if stage.steps ${operator ?? ">="} ${numberInputValue(threshold) ?? "?"}:`);
+          lines.push(`${pad}if ${condition(current.inputs?.condition)}:`);
         } else {
           lines.push(`${pad}else:`);
         }
@@ -167,6 +202,7 @@ export class EditorView {
       scrollX: this.scrollX ?? 0,
       scrollY: this.scrollY,
     });
+    applyChoiceScope(this.layout, this.state);
     const validation = validateTree(this.state.root, definitions);
     this.state.invalidBlockIds = validation.invalidIds;
     this.render();
@@ -201,7 +237,7 @@ export class EditorView {
       selectedId: this.state.selectedBlockId,
       runningId: this.state.runningBlockId,
       errorId: this.state.errorBlockId,
-      invalidIds: this.state.invalidBlockIds,
+      detachedIds: new Set(detachedStacks(this.state.root).map((stack) => stack.root.blockId)),
       editable,
       fieldControls,
       hiddenBlockIds,
@@ -346,10 +382,11 @@ export class EditorView {
     if (definition.kind === "event.start") {
       return null;
     }
-    if (definition.outputType === "expression") {
+    if (definition.outputType === "expression" || definition.outputType === "boolean") {
       let firstEmpty = null;
       for (const target of targets) {
-        if (target.portType !== "expression" || !canConnectToTarget(this.state.schema, definition, target).ok) {
+        if (!["expression", "boolean"].includes(target.portType)
+          || !canConnectToTarget(this.state.schema, definition, target).ok) {
           continue;
         }
         const owner = findBlock(this.state.root, target.ownerId);
@@ -418,7 +455,7 @@ export class EditorView {
     const beforeDirty = this.state.dirty;
     const undoDepth = this.history.undoStack?.length ?? 0;
     const redoDepth = this.history.redoStack?.length ?? 0;
-    const type = targetResult.portType === "expression" ? "connect" : blockId ? "move" : "insert";
+    const type = ["expression", "boolean"].includes(targetResult.portType) ? "connect" : blockId ? "move" : "insert";
     try {
       const plan = planWorkspaceDrop(this.state.root, {
         blockId: blockId || null,

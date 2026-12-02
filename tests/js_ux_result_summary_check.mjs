@@ -26,31 +26,33 @@ assert.equal(summarySections.hasEvaluationLabel([{ text: "你是最棒的" }]), 
 const mainTask = {
   taskId: "main",
   type: "main",
+  teaching: { stageGoal: { scene: "beach", route: [[0, 0], [4, 0]] } },
   successCriteria: [
-    { code: "stage_reached_four", description: "走到 4 步", check: { object: "stage", field: "steps", op: "eq", value: 4 } },
+    { code: "stage_reached_four", description: "走到右边第 4 格", check: { object: "stage", field: "x", op: "eq", value: 4 } },
   ],
 };
 const variantTask = {
   taskId: "variant",
   type: "variant",
+  teaching: { stageGoal: { scene: "beach", route: [[0, 0], [6, 0]] } },
   successCriteria: [
-    { code: "stage_reached_six", description: "走到 6 步", check: { object: "stage", field: "steps", op: "eq", value: 6 } },
+    { code: "stage_reached_six", description: "走到右边第 6 格", check: { object: "stage", field: "x", op: "eq", value: 6 } },
   ],
 };
 
-assert.equal(summaryModule.deriveTargetSteps(mainTask), 4);
-assert.equal(summaryModule.deriveTargetSteps(variantTask), 6);
-assert.equal(summaryModule.deriveTargetSteps(null), null);
+assert.equal(summaryModule.deriveTargetMoves(mainTask), 4);
+assert.equal(summaryModule.deriveTargetMoves(variantTask), 6);
+assert.equal(summaryModule.deriveTargetMoves(null), null);
 assert.equal(
-  summaryModule.deriveTargetSteps({ successCriteria: [{ check: { object: "stage", field: "steps", op: "gte", value: 4 } }] }),
+  summaryModule.deriveTargetMoves({ successCriteria: [{ check: { object: "stage", field: "moves", op: "ge", value: 4 } }] }),
   null,
   "非 eq 不得派生出唯一目标",
 );
 assert.equal(
-  summaryModule.deriveTargetSteps({
+  summaryModule.deriveTargetMoves({
     successCriteria: [
-      { check: { object: "stage", field: "steps", op: "eq", value: 4 } },
-      { check: { object: "stage", field: "steps", op: "eq", value: 6 } },
+      { check: { object: "stage", field: "moves", op: "eq", value: 4 } },
+      { check: { object: "stage", field: "moves", op: "eq", value: 6 } },
     ],
   }),
   null,
@@ -61,7 +63,7 @@ const data = {
   status: "completed",
   success: false,
   stdout: "",
-  objects: [{ id: "stage", steps: 3, moves: 3, heading: 0 }],
+  objects: [{ id: "stage", moves: 3, blocked: 0, heading: 0 }],
 };
 const summary = summaryModule.buildResultSummary({
   data,
@@ -69,17 +71,52 @@ const summary = summaryModule.buildResultSummary({
   ownership: "current",
 });
 assert.equal(summary.moves, 3);
-assert.equal(summary.actualSteps, 3);
-assert.equal(summary.targetSteps, 4);
+assert.equal(summary.actualMoves, 3);
+assert.equal(summary.targetMoves, 4);
 assert.equal(summary.gap, 1);
 assert.equal(summary.compareLine, "这次角色动了 3 次。");
-assert.match(summary.goalLine, /还差 1 步/);
+assert.match(summary.goalLine, /还差 1 次/);
+assert.equal(summary.reasonLine, "再看看目标：路线和动作都按要求做了吗？", "没有判题细节时给一句通用提示");
+
+const explained = summaryModule.buildResultSummary({
+  data: {
+    status: "completed",
+    success: false,
+    failures: ["让「如果」里面的左转在石头前面执行。"],
+    objects: [{ id: "stage", moves: 5, blocked: 0 }],
+  },
+  task: mainTask,
+  ownership: "current",
+});
+assert.equal(explained.reasonLine, "没做到：让「如果」里面的左转在石头前面执行。", "判不过时要直接说清哪条没做到");
+assert.equal(explained.reached, false);
+
+const authored = summaryModule.buildResultSummary({
+  data: {
+    status: "completed",
+    success: false,
+    failures: ["让「如果」里面的左转在石头前面执行。"],
+    learning: { routeMet: true, structureMet: false },
+    objects: [{ id: "stage", moves: 5, blocked: 0 }],
+  },
+  task: { ...mainTask, teaching: { ...mainTask.teaching, feedback: { structureMissed: "路线走对了，再把「如果」放进去。" } } },
+  ownership: "current",
+});
+assert.equal(authored.reasonLine, "路线走对了，再把「如果」放进去。", "题目写了提示就优先用题目的话");
+
+const detached = summaryModule.buildResultSummary({
+  data: { status: "completed", success: false, detachedStacks: 1, objects: [{ id: "stage", moves: 3, blocked: 0 }] },
+  task: mainTask,
+  ownership: "current",
+});
+assert.equal(detached.detachedLine, "有 1 段积木没接在「当开始」下面，这次没有运行。");
+assert.equal(summary.detachedLine, "", "没有游离积木就不显示这句");
 assert.equal(summary.nextAction, "hint");
 assert.equal("consistent" in summary, false, "结果摘要不得再输出预测一致性格");
 assert.equal("predictionSource" in summary, false, "结果摘要不得再输出预测来源");
 
 const missingMoves = summaryModule.buildResultSummary({
-  data: { status: "completed", success: false, objects: [{ id: "stage", steps: 4 }] },
+  data: { status: "completed", success: false, objects: [{ id: "stage", x: 4 }] },
   task: mainTask,
   ownership: "current",
 });
@@ -96,7 +133,7 @@ assert.equal(stale.nextAction, "rerun");
 assert.equal(stale.compareLine, "这次角色动了 3 次。");
 
 const variantDone = summaryModule.buildResultSummary({
-  data: { status: "completed", success: true, objects: [{ id: "stage", steps: 6, moves: 6 }] },
+  data: { status: "completed", success: true, objects: [{ id: "stage", moves: 6, blocked: 0 }] },
   task: variantTask,
   ownership: "current",
 });
@@ -105,12 +142,12 @@ assert.equal(variantDone.reached, true);
 assert.match(variantDone.goalLine, /正好到达目标/);
 
 const overflow = summaryModule.buildResultSummary({
-  data: { status: "completed", success: true, objects: [{ id: "stage", steps: 8, moves: 8 }] },
+  data: { status: "completed", success: true, objects: [{ id: "stage", moves: 8, blocked: 0 }] },
   task: variantTask,
   ownership: "current",
 });
 assert.equal(overflow.gap, 2);
-assert.match(overflow.goalLine, /超出了 2 步/);
+assert.match(overflow.goalLine, /超出了 2 次/);
 
 // 二维舞台：画布接收绘制，说明文字给出步数、超出目标和位置。
 const drawCalls = [];
@@ -122,16 +159,16 @@ const stageCanvas = {
   }),
 };
 const stageElements = { path: stageCanvas, meta: {} };
-const stageObjects = [{ id: "stage", x: 12, y: 0, steps: 12, moves: 6, heading: 0 }];
+const stageObjects = [{ id: "stage", x: 12, y: 0, moves: 8, blocked: 0, heading: 0 }];
 updateObjectView(stageElements, stageObjects, variantTask);
 assert.equal(stageCanvas.hidden, false);
 assert.ok(drawCalls.length > 0);
-assert.match(stageElements.meta.textContent, /累计走了 12 步（超出目标 6 步）/);
+assert.match(stageElements.meta.textContent, /动了 8 次（超出目标 2 次）/);
 assert.match(stageElements.meta.textContent, /当前位置（12，0）/);
 updateObjectView(stageElements, [], variantTask);
-assert.match(stageElements.meta.textContent, /目标 6 步。角色在起点。/);
+assert.match(stageElements.meta.textContent, /目标动 6 次。角色在起点。/);
 // 掉头回到起点：说明文字按实际位置写，不会说成还在 24。
-updateObjectView(stageElements, [{ id: "stage", x: 0, y: 0, steps: 24, moves: 24, heading: 180 }], variantTask);
+updateObjectView(stageElements, [{ id: "stage", x: 0, y: 0, moves: 24, blocked: 0, heading: 180 }], variantTask);
 assert.match(stageElements.meta.textContent, /当前位置（0，0），朝向 180°/);
 
 const moveId = "b-move";

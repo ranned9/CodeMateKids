@@ -112,7 +112,7 @@ export class DndController {
         point.y <= item.rect.y + item.rect.h,
     );
     if (field) {
-      if (field.valueType !== "expression") {
+      if (field.valueType !== "expression" && !field.acceptsBooleanBlock) {
         event.preventDefault();
         this.editor.startFieldEdit(block.node.blockId, field.name);
       } else {
@@ -125,7 +125,7 @@ export class DndController {
   }
 
   /**
-   * 工具箱来源拖动入口。grabInfo 由 toolbox.js 在 pointerdown 时同步读取缩略图边界产出；
+   * 积木箱来源拖动入口。grabInfo 由 toolbox.js 在 pointerdown 时同步读取缩略图边界产出；
    * 缺省 null 时维持可用（异常路径，落点退化兜底偏移）。
    */
   startToolboxDrag(kind, event, sourceElement, grabInfo = null) {
@@ -192,7 +192,7 @@ export class DndController {
     walkNodes(findBlock(this.editor.state.root, drag.blockId), (node) => movingIds.add(node.blockId));
     const movesTail = Boolean(stack) || Array.isArray(this.editor.state.root);
     const rect = this.editor.layout.nodes?.find((node) => node.blockId === drag.blockId)?.rect;
-    // 抓取相对位置（本体域）：工具箱来源取缩略图按下位置；画布来源取既有 offset 的归一化。
+    // 抓取相对位置（本体域）：积木箱来源取缩略图按下位置；画布来源取既有 offset 的归一化。
     let grabRatio = null;
     if (drag.origin === "toolbox") {
       grabRatio = drag.grabInfo
@@ -206,7 +206,7 @@ export class DndController {
     }
     // D-04 统一抓取公式：offset = grabRatio × 布局尺寸（画布局部逻辑坐标）。
     // 兜底 {16,16} 仅用于"无法取得边界信息"的异常路径（如测试 stub 未提供 grabInfo），
-    // 工具箱来源按画布布局尺寸计算，即使浮层无法成像也保留抓取位置。
+    // 积木箱来源按画布布局尺寸计算，即使浮层无法成像也保留抓取位置。
     const offset =
       drag.origin === "canvas" && rect
         ? { x: startPoint.x - rect.x, y: startPoint.y - rect.y }
@@ -349,7 +349,7 @@ export class DndController {
     return canvas;
   }
 
-  /** 工具箱来源：pointerdown 立即创建浮层并启动拿起放大动画；失败降级为无浮层模式。 */
+  /** 积木箱来源：pointerdown 立即创建浮层并启动拿起放大动画；失败降级为无浮层模式。 */
   attachToolboxOverlay(session) {
     try {
       const logical = toolboxDropSize(session.definition);
@@ -624,7 +624,7 @@ export class DndController {
       return false;
     }
     const { x, y } = session.lastClient;
-    // 指针捕获会让事件目标仍指向画布，按实际坐标检查工具箱。
+    // 指针捕获会让事件目标仍指向画布，按实际坐标检查积木箱。
     return this.toolbox.contains(this.toolbox.ownerDocument.elementFromPoint(x, y));
   }
 

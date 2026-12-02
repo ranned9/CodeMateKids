@@ -76,30 +76,108 @@ def checked_face_degrees(degrees: Any) -> int | float:
     return degrees
 
 
-class Stage:
-    """受控舞台对象：只暴露移动、转向与说话。"""
+def _cell_of(x: Any, y: Any) -> tuple[int, int] | None:
+    if isinstance(x, bool) or isinstance(y, bool) or not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+        return None
+    rounded_x, rounded_y = round(x), round(y)
+    if abs(x - rounded_x) > 1e-6 or abs(y - rounded_y) > 1e-6:
+        return None
+    return (int(rounded_x), int(rounded_y))
 
-    def __init__(self) -> None:
+
+def _normalized_cell(cell: Any) -> tuple[int, int] | None:
+    if not isinstance(cell, (list, tuple)) or len(cell) != 2:
+        return None
+    return _cell_of(cell[0], cell[1])
+
+
+class StageBlocked(Exception):
+    """海龟撞上障碍物：这次运行立即结束，停在障碍前面那一格。"""
+
+    def __init__(self, cell: tuple[int, int] | None) -> None:
+        self.cell = cell
+        super().__init__("海龟撞到障碍物")
+
+
+class Stage:
+    """受控舞台对象：只暴露移动、转向、说话和两个看路判断。
+
+    舞台上的障碍物和标签来自任务配置。撞到障碍物时立即结束这次运行：
+    海龟停在障碍前面那一格，前进次数不加，快照里记一次撞上。
+    判断按格子算，所以前提是横平竖直。
+    """
+
+    def __init__(self, elements: list[dict[str, Any]] | None = None) -> None:
         self.x: int | float = 0
         self.y: int | float = 0
         self.heading: int | float = 0
         self.said = ""
-        self.steps = 0
         self.moves = 0
+        self.blocked = 0
+        self._obstacles: set[tuple[int, int]] = set()
+        self._labels: dict[tuple[int, int], str] = {}
+        self._load(elements or [])
+
+    def _load(self, elements: list[dict[str, Any]]) -> None:
+        for element in elements:
+            if not isinstance(element, dict):
+                continue
+            role = element.get("type")
+            if role == "obstacle":
+                for cell in element.get("cells") or []:
+                    point = _normalized_cell(cell)
+                    if point is not None:
+                        self._obstacles.add(point)
+            elif role == "marker":
+                point = _normalized_cell(element.get("at"))
+                label = element.get("kind")
+                if point is not None and isinstance(label, str) and label:
+                    self._labels[point] = label
+
+    def _heading_step(self) -> tuple[int, int]:
+        heading = int(self.heading) % 360
+        if self.heading % 90 != 0:
+            raise ValueError("先让海龟朝正前方（0、90、180、270 度），才能看格子")
+        return ((1, 0), (0, 1), (-1, 0), (0, -1))[heading // 90]
+
+    def _here(self) -> tuple[int, int] | None:
+        return _cell_of(self.x, self.y)
+
+    def front_cell(self) -> tuple[int, int] | None:
+        dx, dy = self._heading_step()
+        return _cell_of(self.x + dx, self.y + dy)
+
+    def front_obstacle(self) -> bool:
+        """海龟面朝的那一格有没有障碍物。"""
+        return self.front_cell() in self._obstacles
+
+    def at_label(self, label: Any) -> bool:
+        """海龟脚下是不是这种标签。"""
+        if not isinstance(label, str) or not label:
+            raise ValueError("这个条件需要一个标签名字")
+        return self._labels.get(self._here()) == label
 
     def move(self, steps: Any) -> None:
         amount = int(steps)
         if amount < 0 or amount > 1000:
             raise ValueError("步数需要在 0 到 1000 之间")
         if self.heading % 90 == 0:
-            dx, dy = ((1, 0), (0, 1), (-1, 0), (0, -1))[int(self.heading) // 90]
+            dx, dy = self._heading_step()
         else:
             radians = math.radians(self.heading)
             dx, dy = math.cos(radians), math.sin(radians)
-        self.x += amount * dx
-        self.y += amount * dy
-        self.steps += amount
-        self.moves += 1
+        moved = 0
+        for _ in range(amount):
+            next_x, next_y = self.x + dx, self.y + dy
+            if _cell_of(next_x, next_y) in self._obstacles:
+                if moved:
+                    self.moves += 1
+                self.blocked += 1
+                raise StageBlocked(_cell_of(next_x, next_y))
+            self.x, self.y = next_x, next_y
+            moved += 1
+        if moved:
+            self.moves += 1
 
     def turn_left(self, degrees: Any) -> None:
         self.heading = turn_heading(self.heading, checked_turn_degrees(degrees))
@@ -120,8 +198,8 @@ class Stage:
             "y": self.y,
             "heading": self.heading,
             "said": self.said,
-            "steps": self.steps,
             "moves": self.moves,
+            "blocked": self.blocked,
         }
 
 

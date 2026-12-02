@@ -3,6 +3,7 @@
 export const REASON_TEXT = {
   NEEDS_ACTION: "这里需要的是动作积木",
   NEEDS_VALUE: "这个位置需要一个数字或值",
+  NEEDS_CONDITION: "这个位置需要一个判断积木",
   NOT_ALLOWED_HERE: "这个积木不能放在这里",
 };
 
@@ -26,6 +27,9 @@ export function canConnect(schema, definition, targetPortType) {
   if (targetPortType === "expression") {
     return { ok: false, reason: "NEEDS_VALUE", message: REASON_TEXT.NEEDS_VALUE };
   }
+  if (targetPortType === "boolean") {
+    return { ok: false, reason: "NEEDS_CONDITION", message: REASON_TEXT.NEEDS_CONDITION };
+  }
   return { ok: false, reason: "NOT_ALLOWED_HERE", message: REASON_TEXT.NOT_ALLOWED_HERE };
 }
 
@@ -35,6 +39,12 @@ export function canConnectToTarget(schema, definition, target, numberValue) {
   }
   if (definition?.kind === "control.else" && target.previousKind !== "control.if") {
     return { ok: false, reason: "NOT_ALLOWED_HERE", message: "把「否则」紧接在同一层的「如果」后面。" };
+  }
+  if (target.booleanField && definition?.outputType !== "boolean") {
+    return { ok: false, reason: "NEEDS_CONDITION", message: REASON_TEXT.NEEDS_CONDITION };
+  }
+  if (!target.booleanField && definition?.outputType === "boolean" && target.portType === "expression") {
+    return { ok: false, reason: "NEEDS_VALUE", message: "判断积木只能放进「如果」里。" };
   }
   if (target.numberField) {
     if (definition?.kind !== "value.number") {

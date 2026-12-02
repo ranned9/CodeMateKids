@@ -2,7 +2,7 @@
  *  相似题会一直留在那个题目位，只有按「返回原题」才会被丢弃。
  *  出题只看「这道题做完了吗」和「新题跟之前都不一样吗」；画布另走草稿保留，不参与出题。 */
 import { cloneTree } from "../editor/model.js";
-import { saveClassroomDraft } from "./classroom-drafts.js";
+import { forgetPractice, readPractice, rememberPractice, saveClassroomDraft } from "./classroom-drafts.js";
 
 export function createPracticeWorkflow({
   state,
@@ -84,7 +84,28 @@ export function createPracticeWorkflow({
   /** 直接打开了某道正式题：等同于选择「返回原题」，丢掉占着它的相似题。 */
   function releaseFor(taskId) {
     for (const [id, task] of state.tasks) {
-      if (task.practice?.sourceTaskId === taskId) state.tasks.delete(id);
+      if (task.practice?.sourceTaskId === taskId) {
+        state.tasks.delete(id);
+        if (readPractice(state.studentId)?.practiceId === id) forgetPractice(state.studentId);
+      }
+    }
+  }
+
+  /** 刷新页面后把上一步留着的相似题接回来；打不开（过期或换过课）就当作没有了。 */
+  async function restore() {
+    const saved = readPractice(state.studentId);
+    if (!saved) return null;
+    if (state.tasks.has(saved.practiceId)) return saved.practiceId;
+    try {
+      const data = await api.openPractice(saved.practiceId);
+      const task = { ...data.task, taskId: saved.practiceId, enterable: true };
+      task.practice = { ...(data.task.practice || {}), sourceTaskId: data.sourceTaskId };
+      state.tasks.set(saved.practiceId, task);
+      sync();
+      return saved.practiceId;
+    } catch {
+      forgetPractice(state.studentId);
+      return null;
     }
   }
 
@@ -132,6 +153,7 @@ export function createPracticeWorkflow({
         state.tasks.delete(practiceId);
         return false;
       }
+      rememberPractice(state.studentId, practiceId, data.sourceTaskId || null);
       sync();
       toast(`换了一道相似题：${task.title}`);
       return true;
@@ -152,6 +174,7 @@ export function createPracticeWorkflow({
       if (!moved) return false;
     }
     state.tasks.delete(practiceId);
+    forgetPractice(state.studentId);
     sync();
     renderAll("practice");
     return true;
@@ -163,7 +186,7 @@ export function createPracticeWorkflow({
   }
 
   return {
-    create, open, close, sync, releaseFor,
+    create, open, close, sync, releaseFor, restore,
     isPractice: (id) => Boolean(state.tasks.get(id)?.practice),
     bind,
   };

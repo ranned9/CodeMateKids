@@ -1,16 +1,48 @@
-/** 工具箱：积木分类与添加。 */
+/** 积木箱：积木分类与添加。 */
 import { drawToolboxBlock } from "../editor/render.js";
 
-const CATEGORY_ORDER = ["开始", "动作", "循环", "分支", "其他"];
+const CATEGORY_ORDER = ["开始", "动作", "循环", "判断", "分支", "其他"];
 const UNAVAILABLE_CATEGORY = "暂不可用";
+const FALLBACK_DOT = "#5b6878";
+// 和画布上积木的配色一一对应：同一类积木在积木箱里和在画布上是同一个颜色。
+const CATEGORY_COLORS = {
+  开始: "#2f7f78",
+  动作: "#496dbe",
+  循环: "#c4782b",
+  判断: "#4f9a5f",
+  分支: "#7257a8",
+  其他: "#6b5bb5",
+};
 let activeCategory = "全部";
 
 function categoryOf(kind) {
   if (kind.startsWith("event.")) return "开始";
   if (kind.startsWith("motion.")) return "动作";
+  if (kind.startsWith("sense.")) return "判断";
   if (kind === "control.if" || kind === "control.else") return "分支";
   if (kind.startsWith("control.")) return "循环";
   return "其他";
+}
+
+function categoryRank(category) {
+  const index = CATEGORY_ORDER.indexOf(category);
+  return index === -1 ? CATEGORY_ORDER.length : index;
+}
+
+/** 「全部」的饼图按每类积木的种数分色块：种类多的类占的角度大。 */
+function allCategoriesGradient(counts, total) {
+  const names = [...counts.keys()].sort((a, b) => categoryRank(a) - categoryRank(b));
+  if (!total || !names.length) {
+    return null;
+  }
+  let cursor = 0;
+  const stops = names.map((name, index) => {
+    const next = index === names.length - 1 ? 100 : cursor + (counts.get(name) / total) * 100;
+    const stop = `${CATEGORY_COLORS[name] || FALLBACK_DOT} ${cursor.toFixed(2)}% ${next.toFixed(2)}%`;
+    cursor = next;
+    return stop;
+  });
+  return `conic-gradient(${stops.join(", ")})`;
 }
 
 export function renderToolbox(container, state, callbacks) {
@@ -33,12 +65,15 @@ export function renderToolbox(container, state, callbacks) {
     definitions.push(definition);
   }
   const categories = ["全部"];
+  const counts = new Map();
   for (const definition of definitions) {
     const category = categoryOf(definition.kind);
+    counts.set(category, (counts.get(category) || 0) + 1);
     if (!categories.includes(category)) {
       categories.push(category);
     }
   }
+  const gradient = allCategoriesGradient(counts, definitions.length);
   categories.sort((a, b) => {
     if (a === "全部") return -1;
     if (b === "全部") return 1;
@@ -82,6 +117,13 @@ export function renderToolbox(container, state, callbacks) {
     chip.className = "toolbox-chip";
     chip.dataset.category = category;
     chip.textContent = category;
+    if (category === "全部") {
+      if (gradient) {
+        chip.style?.setProperty?.("--dot", gradient);
+      }
+    } else if (CATEGORY_COLORS[category]) {
+      chip.style?.setProperty?.("--dot", CATEGORY_COLORS[category]);
+    }
     chip.setAttribute("aria-pressed", String(category === activeCategory));
     chip.addEventListener("click", () => {
       activeCategory = category;
@@ -171,7 +213,7 @@ function buildItem(definition, callbacks, blocked = false) {
         return;
       }
       event.preventDefault();
-      // 读取在事件处理内同步完成，规避工具箱类别切换重渲染导致的边界失真。
+      // 读取在事件处理内同步完成，规避积木箱类别切换重渲染导致的边界失真。
       callbacks.onDragStart(definition.kind, event, button, buildGrabInfo(event, button, artwork, inset));
     });
     button.addEventListener("keydown", (event) => {

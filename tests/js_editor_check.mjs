@@ -87,6 +87,62 @@ assert.ok(layout.slots.some((slot) => slot.type === "slot" && slot.ownerId === p
 const validation = model.validateTree(root, definitions);
 assert.equal(validation.ok, true);
 
+// 「如果」的判断槽：放在标题右边，没放判断时由运行前检查拦下。
+const condition = { blockId: "cond-1", kind: "sense.at_label", inputs: { label: "路口" }, body: [], next: null };
+const emptyIf = { blockId: "if-empty", kind: "control.if", inputs: { condition: null }, body: [], next: null };
+const emptyIfRoot = { blockId: "gate-start", kind: "event.start", inputs: {}, body: [], next: emptyIf };
+const emptyValidation = model.validateTree(emptyIfRoot, definitions);
+assert.equal(emptyValidation.ok, false);
+assert.equal(emptyValidation.invalidIds.has("if-empty"), true);
+assert.match(emptyValidation.issues[0].message, /判断/);
+const filledIf = { ...emptyIf, blockId: "if-filled", inputs: { condition } };
+const filledIfRoot = { ...emptyIfRoot, next: filledIf };
+assert.equal(model.validateTree(filledIfRoot, definitions).ok, true);
+const emptyIfLayout = layoutModule.computeLayout(emptyIfRoot, definitions);
+const emptyIfNode = emptyIfLayout.nodes.find((node) => node.blockId === "if-empty");
+assert.equal(emptyIfNode.rect.w, 200, "还没放判断积木时「如果」是短块");
+const ifLayout = layoutModule.computeLayout(filledIfRoot, definitions);
+const ifNode = ifLayout.nodes.find((node) => node.blockId === "if-filled");
+const conditionField = ifNode.fields.find((field) => field.name === "condition");
+assert.equal(conditionField.inHeader, true, "判断槽在头部一行");
+assert.ok(conditionField.rect.x > ifNode.rect.x + 20, "判断槽在「如果」文字的右边");
+assert.ok(conditionField.rect.y < ifNode.rect.y + 36, "判断槽不另起一行");
+const nestedCondition = ifLayout.nodes.find((node) => node.blockId === "cond-1");
+assert.ok(nestedCondition.rect.x >= conditionField.rect.x, "判断积木落在槽里");
+// 宽度跟着判断积木走，右侧留白固定；上下都嵌在头部里面，不探出去。
+assert.equal(ifNode.rect.w, conditionField.rect.x - ifNode.rect.x + nestedCondition.rect.w + 12);
+assert.equal(ifNode.rect.x + ifNode.rect.w - (nestedCondition.rect.x + nestedCondition.rect.w), 12);
+const ifHeader = ifLayout.sections["if-filled"].header;
+assert.equal(nestedCondition.rect.y - ifNode.rect.y, 4, "判断积木上边留 4px");
+assert.equal(ifNode.rect.y + ifHeader.h - (nestedCondition.rect.y + nestedCondition.rect.h), 4, "下边也留 4px");
+const runGateModule = await import(asUrl("frontend/js/core/runGate.js"));
+const blockedGate = runGateModule.evaluateRunGate({
+  state: {
+    startup: { runCapability: { canRun: true } },
+    tasks: new Map([["main", { enterable: true }]]),
+    activeTaskId: "main",
+    root: emptyIfRoot,
+    blocksByKind: definitions,
+    readonly: false,
+  },
+});
+assert.equal(blockedGate.allowed, false, "缺判断积木时运行前检查必须拦下");
+assert.equal(blockedGate.reasonCode, "INVALID_PROGRAM");
+assert.equal(blockedGate.blockId, "if-empty", "拦下时要能定位到这块积木");
+assert.match(blockedGate.reason, /判断/);
+
+// 没接在「当开始」下面的语句段：标成不会运行；单独放着的数字积木只是草稿，不算。
+const looseRepeat = { blockId: "loose-repeat", kind: "control.repeat", inputs: { times: 2 }, body: [], next: null };
+const looseNumber = { blockId: "loose-number", kind: "value.number", inputs: { value: 1 }, body: [], next: null };
+const withLoose = [
+  { x: 30, y: 26, root: filledIfRoot, legacy: false },
+  { x: 30, y: 320, root: looseRepeat },
+  { x: 200, y: 320, root: looseNumber },
+];
+assert.deepEqual(model.detachedStacks(withLoose).map((stack) => stack.root.blockId), ["loose-repeat"]);
+assert.deepEqual(model.detachedStacks(filledIfRoot), [], "单链旧作品仍按可运行处理");
+
+
 const snapshot = model.cloneTree(root);
 const history = new undoModule.History({
   snapshot: () => model.cloneTree(root),

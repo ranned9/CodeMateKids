@@ -32,22 +32,27 @@
         "root": null,
         "metadata": {"createdAt": "2026-11-14T00:00:00Z", "updatedAt": "2026-11-14T00:00:00Z"}
       },
-      "expectedBehavior": "舞台显示累计走了 4 步。练习用重复积木来执行前进动作。",
+      "expectedBehavior": "舞台上的海龟停在右边第 4 格。练习用重复积木来执行前进动作。",
       "allowedBlockKinds": [
         "event.start",
         "control.repeat",
+        "control.repeat_until",
         "motion.move",
         "motion.turn_left",
         "motion.turn_right",
         "motion.face",
         "control.if",
-        "control.else"
+        "control.else",
+        "sense.front_obstacle",
+        "sense.front_clear",
+        "sense.at_label",
+        "sense.not_at_label"
       ],
       "successCriteria": [
         {
           "code": "stage_reached_four",
-          "description": "角色累计向前走了 4 步",
-          "check": {"object": "stage", "field": "steps", "op": "eq", "value": 4}
+          "description": "海龟走到右边第 4 格",
+          "check": {"object": "stage", "field": "x", "op": "eq", "value": 4}
         }
       ],
       "commonErrors": [
@@ -117,7 +122,7 @@
         "metadata": {"createdAt": "2026-11-20T00:00:00Z", "updatedAt": "2026-11-20T00:00:00Z"}
       },
       "expectedBehavior": "舞台上出现四条一样长的边。海龟回到起点，朝向和开始时一样。",
-      "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "control.if", "control.else"],
+      "allowedBlockKinds": ["event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "control.if", "control.else", "sense.front_obstacle", "sense.front_clear", "sense.at_label", "sense.not_at_label"],
       "successCriteria": [
         {"code": "square_origin_x", "description": "海龟左右回到起点", "check": {"object": "stage", "field": "x", "op": "eq", "value": 0}},
         {"code": "square_origin_y", "description": "海龟上下回到起点", "check": {"object": "stage", "field": "y", "op": "eq", "value": 0}},
@@ -142,21 +147,27 @@
     {
       "taskId": "branch-crossroad",
       "type": "variant",
-      "title": "走到路口再转弯",
-      "objective": "让海龟先直走 3 步到路口，用「如果」判断走过的步数。到路口时左转 90°，再向前走 2 步。",
+      "title": "路口转弯",
+      "objective": "让海龟先直走 3 步到路口。用「如果」问一句「在路口吗」，是路口就左转 90°，再向前走 2 步。",
 
       "durationHint": "大约 5 分钟",
       "teaching": {
         "goalKind": "route",
         "badge": "分支练习",
         "goalLabel": "路口再转弯",
-        "stageGoal": {"scene": "road", "route": [[0, 0], [3, 0], [3, 2]]},
+        "stageGoal": {
+          "scene": "road",
+          "route": [[0, 0], [3, 0], [3, 2]],
+          "elements": [
+            {"id": "crossing-main", "type": "marker", "kind": "路口", "name": "路口", "at": [3, 0]}
+          ]
+        },
         "useHintLadder": true,
         "knowledgePointIds": ["kp.branch"],
         "feedback": {
-          "success": "海龟走了 3 步才在「如果」里面转弯，接着沿新方向走了 2 步。",
+          "success": "海龟到路口才在「如果」里面转弯，接着沿新方向走了 2 步。",
           "retry": "沿路线找找拐角。海龟先直走 3 步，再向上走 2 步了吗？",
-          "structureMissed": "海龟到了终点。再用「如果」来决定第 3 步后是否转弯。"
+          "structureMissed": "海龟到了终点。再用「如果」在路口决定要不要转弯。"
         }
       },
       "initialProgram": {
@@ -173,33 +184,95 @@
         },
         "metadata": {"createdAt": "2026-11-26T00:00:00+08:00", "updatedAt": "2026-11-26T00:00:00+08:00"}
       },
-      "expectedBehavior": "海龟先直走到路口，只在累计走了 3 步时转向上方，然后到达终点。",
-      "allowedBlockKinds": ["event.start", "control.repeat", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "control.if", "control.else"],
+      "expectedBehavior": "海龟先直走到路口，在路口左转朝上，再走到终点。",
+      "allowedBlockKinds": ["event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "control.if", "control.else", "sense.front_obstacle", "sense.front_clear", "sense.at_label", "sense.not_at_label"],
       "successCriteria": [
         {"code": "crossroad_x", "description": "海龟先向右走满 3 步", "check": {"object": "stage", "field": "x", "op": "eq", "value": 3}},
         {"code": "crossroad_y", "description": "转弯后海龟向上走了 2 步", "check": {"object": "stage", "field": "y", "op": "eq", "value": 2}},
-        {"code": "crossroad_steps", "description": "海龟一共走了 5 步", "check": {"object": "stage", "field": "steps", "op": "eq", "value": 5}},
-        {"code": "crossroad_heading", "description": "海龟最后朝上", "check": {"object": "stage", "field": "heading", "op": "eq", "value": 90}}
+        {"code": "crossroad_heading", "description": "海龟最后朝上", "check": {"object": "stage", "field": "heading", "op": "eq", "value": 90}},
+        {"code": "crossroad_moves", "description": "海龟一共向前走了 5 次", "check": {"object": "stage", "field": "moves", "op": "eq", "value": 5}}
       ],
       "executionCriteria": [
         {
           "code": "crossroad_conditional_turn",
-          "description": "让「如果」里面的转弯在累计走了 3 步时执行。",
-          "check": {"kind": "motion.turn_left", "inside": "control.if", "atSteps": 3, "only": true}
+          "description": "让「如果」里面的转弯在路口那一格执行。",
+          "check": {"kind": "motion.turn_left", "inside": "control.if", "atElement": "crossing-main", "only": true}
         }
       ],
       "commonErrors": [
         {"errorPattern": "unknown", "linkedHintLevels": [1, 2, 3], "description": "在路口之前或之后转了弯，或转弯没有放进「如果」"},
-        {"errorPattern": "program_invalid", "linkedHintLevels": [1], "description": "条件积木没有接好或比较步数未填写"}
+        {"errorPattern": "program_invalid", "linkedHintLevels": [1], "description": "「如果」里还没有放判断积木"}
       ],
       "hintLadder": [
-        {"level": 1, "action": "hint", "promptText": "先用单步运行数脚印。在哪一步之后，海龟刚好到路口？", "executableNextStep": "执行一步，观察舞台上的累计步数"},
-        {"level": 2, "action": "explain", "promptText": "走完一步再比较累计步数。「等于」只会在数值正好相同时成立。", "executableNextStep": "在前进积木后面接上「如果」，试试「等于」"},
-        {"level": 3, "action": "break_down", "promptText": "把转弯放进「如果」里面。条件成立才转弯，下一次前进会沿新方向继续走。", "executableNextStep": "运行一次，核对拐角是否在第 3 步之后"}
+        {"level": 1, "action": "hint", "promptText": "先用单步运行数脚印。海龟走到哪一格才算到路口？", "executableNextStep": "执行一步，看看海龟是不是站在路口"},
+        {"level": 2, "action": "explain", "promptText": "把「在标签上吗」放进「如果」，选「路口」。站在路口那一格时它才成立。", "executableNextStep": "在「如果」里放一个「在标签上吗」"},
+        {"level": 3, "action": "break_down", "promptText": "把转弯放进「如果」里面。条件成立才转弯，下一次前进会沿新方向继续走。", "executableNextStep": "运行一次，核对转弯是不是在路口"}
+      ],
+      "variantOf": "main",
+      "nextTaskId": "branch-obstacle",
+      "ageNote": "先动一步再判断，单步观察条件成立时才执行转弯。",
+      "reviewStatus": "draft"
+    },
+    {
+      "taskId": "branch-obstacle",
+      "type": "variant",
+      "title": "绕过石头",
+      "objective": "先一直往前走，直到前面是障碍物；再绕开石头，走回原来的方向到终点。",
+      "durationHint": "大约 5 分钟",
+      "teaching": {
+        "goalKind": "route",
+        "badge": "障碍挑战",
+        "goalLabel": "绕开石头",
+        "stageGoal": {
+          "scene": "grid",
+          "route": [[0, 0], [2, 0], [2, 1], [5, 1]],
+          "elements": [
+            {"id": "rock-main", "type": "obstacle", "name": "石头", "look": "rock", "cells": [[3, 0]]}
+          ]
+        },
+        "useHintLadder": true,
+        "knowledgePointIds": ["kp.loop"],
+        "feedback": {
+          "success": "海龟用「重复执行直到」自己走到石头前面才停，绕开后顺利到了终点。",
+          "retry": "看看海龟有没有走到石头前面就停下，再往上绕开。",
+          "structureMissed": "路线走对了。把前进放进「重复执行直到」，让循环自己停下来。"
+        }
+      },
+      "initialProgram": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {"language": "python", "version": "3.12"},
+        "courseRef": {"courseId": "demo-loop", "version": 1, "taskId": "branch-obstacle"},
+        "root": null,
+        "metadata": {"createdAt": "2026-12-02T00:00:00+08:00", "updatedAt": "2026-12-02T00:00:00+08:00"}
+      },
+      "expectedBehavior": "海龟一直走到石头前面停下，左转绕上一格，再向右一直走到终点。",
+      "allowedBlockKinds": ["event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "control.if", "control.else", "sense.front_obstacle", "sense.front_clear", "sense.at_label", "sense.not_at_label"],
+      "successCriteria": [
+        {"code": "obstacle_x", "description": "海龟向右走到第 5 格", "check": {"object": "stage", "field": "x", "op": "eq", "value": 5}},
+        {"code": "obstacle_y", "description": "海龟在上边第 1 格", "check": {"object": "stage", "field": "y", "op": "eq", "value": 1}},
+        {"code": "obstacle_heading", "description": "海龟最后朝右", "check": {"object": "stage", "field": "heading", "op": "eq", "value": 0}},
+        {"code": "obstacle_moves", "description": "海龟一共向前走了 6 次", "check": {"object": "stage", "field": "moves", "op": "eq", "value": 6}}
+      ],
+      "executionCriteria": [
+        {
+          "code": "obstacle_until_loop",
+          "description": "用「重复执行直到」里的前进把海龟带到石头前面。",
+          "check": {"kind": "motion.move", "inside": "control.repeat_until"}
+        }
+      ],
+      "commonErrors": [
+        {"errorPattern": "unknown", "linkedHintLevels": [1, 2, 3], "description": "没有绕开石头，或者前进没有放进「重复执行直到」"},
+        {"errorPattern": "program_invalid", "linkedHintLevels": [1], "description": "「重复执行直到」里还没有放判断积木"}
+      ],
+      "hintLadder": [
+        {"level": 1, "action": "ask_question", "promptText": "海龟一直往右走，会在哪儿被挡住？这段路数得清吗？", "executableNextStep": "先走到石头旁边，看看前面是什么"},
+        {"level": 2, "action": "explain", "promptText": "用「重复执行直到 前面是障碍物」：让海龟一直走，走到石头前面自己停下来。", "executableNextStep": "在「重复执行直到」里放一个「前面是障碍物」"},
+        {"level": 3, "action": "break_down", "promptText": "停下来以后左转绕上一格，再右转走回原来的方向，一直走到终点。", "executableNextStep": "运行一次，看看海龟有没有撞上石头"}
       ],
       "variantOf": "main",
       "nextTaskId": null,
-      "ageNote": "先动一步再判断，单步观察条件成立时才执行转弯。",
+      "ageNote": "「重复执行直到」把“走几步”换成“走到什么时候”，先想清楚要停在哪。",
       "reviewStatus": "draft"
     }
   ],
@@ -207,5 +280,5 @@
     {"themeId": "variable", "title": "变量", "status": "coming_soon"}
   ],
   "reviewStatus": "reviewed",
-  "contentVersion": "1.5.0"
+  "contentVersion": "1.6.0"
 }

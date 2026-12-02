@@ -63,6 +63,22 @@ export function runnableRoots(root) {
     .map((stack) => stack.root);
 }
 
+const SCRATCH_PREFIXES = ["value.", "sense."];
+
+/**
+ * 没接在「当开始」下面、因此这次运行不会执行的语句段。
+ * 单独放着的数字/判断积木只是草稿，不算「不会运行的脚本」。
+ */
+export function detachedStacks(root) {
+  return workspaceStacks(root).filter((stack) => {
+    const node = stack.root;
+    if (!node || stack.legacy || node.kind === "event.start") {
+      return false;
+    }
+    return !SCRATCH_PREFIXES.some((prefix) => String(node.kind || "").startsWith(prefix));
+  });
+}
+
 /**
  * @param {any} node
  * @param {(node:any)=>void} visit
@@ -262,6 +278,12 @@ export function attachToSlot(owner, fieldName, node, { definitions, fromToolbox 
     throw error;
   }
   const field = definitions?.get(owner.kind)?.fields?.find((item) => item.name === fieldName);
+  if (field?.acceptsBooleanBlock) {
+    const nested = definitions?.get(node.kind);
+    if (nested?.outputType !== "boolean") {
+      throw new Error("这个位置需要一个判断积木。");
+    }
+  }
   if (field?.acceptsNumberBlock) {
     if (node.kind !== "value.number") {
       throw new Error("这个位置只接收数字积木。");
@@ -670,7 +692,13 @@ export function validateTree(root, definitions) {
         }
         if (field.valueType === "expression" && !value) {
           invalidIds.add(node.blockId);
-          issues.push({ blockId: node.blockId, kind: node.kind, message: "这个位置还需要一个值" });
+          issues.push({
+            blockId: node.blockId,
+            kind: node.kind,
+            message: field.acceptsBooleanBlock
+              ? `「${definition.displayName || "这里"}」里还没有放判断积木`
+              : "这个位置还需要一个值",
+          });
         } else if (value === "" || value == null) {
           invalidIds.add(node.blockId);
           issues.push({ blockId: node.blockId, kind: node.kind, message: "这个位置还需要填内容" });

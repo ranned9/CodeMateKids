@@ -162,7 +162,7 @@ export function buildTargets(layout, { exprSlotsEnabled = false } = {}) {
   if (exprSlotsEnabled) {
     for (const node of nodes) {
       for (const field of node.fields || []) {
-        if (field.valueType !== "expression" && !field.acceptsNumberBlock) {
+        if (field.valueType !== "expression" && !field.acceptsNumberBlock && !field.acceptsBooleanBlock) {
           continue;
         }
         targets.push({
@@ -171,7 +171,7 @@ export function buildTargets(layout, { exprSlotsEnabled = false } = {}) {
           anchorRef: field.name,
           rect: { x: field.rect.x, y: field.rect.y, w: field.rect.w, h: field.rect.h },
           visual: { type: "rect", x: field.rect.x, y: field.rect.y, w: field.rect.w, h: field.rect.h },
-          portType: "expression",
+          portType: field.acceptsBooleanBlock ? "boolean" : "expression",
           depth: node.depth + 1,
           priority: 0,
           rank: 0,
@@ -179,6 +179,7 @@ export function buildTargets(layout, { exprSlotsEnabled = false } = {}) {
           ownerId: node.blockId,
           field: field.name,
           numberField: field.acceptsNumberBlock ? field : null,
+          booleanField: field.acceptsBooleanBlock ? field : null,
         });
       }
     }
@@ -235,7 +236,7 @@ export function pointInRect(point, rect, pad = 0) {
 }
 
 export function isWithinDropRange(point, target) {
-  if (target.portType === "expression") {
+  if (target.portType === "expression" || target.portType === "boolean") {
     return pointInRect(point, target.rect, target.numberField ? 0 : HIT_PAD);
   }
   return pointInRect(point, target.rect, STATEMENT_SNAP_PAD);
@@ -277,7 +278,8 @@ export function resolveDropTarget(layout, point, ctx = {}) {
   if (candidates.length === 0) {
     candidates = targets
       .map((target) => ({ target, ...gapOf(point, target.rect) }))
-      .filter((item) => item.target.portType !== "expression" && item.dx <= SNAP_X && item.dy <= SNAP_Y_MAX);
+      .filter((item) => item.target.portType !== "expression" && item.target.portType !== "boolean"
+        && item.dx <= SNAP_X && item.dy <= SNAP_Y_MAX);
   }
 
   if (candidates.length === 0) {

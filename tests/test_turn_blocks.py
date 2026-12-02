@@ -111,4 +111,4 @@ def test_face_then_move_walks_toward_the_faced_direction() -> None:
     assert "stage.face(90)" in compiled.source
     stage = Stage()
     exec(compile(compiled.source, "<test>", "exec"), make_globals(stage, lambda *args: None))
-    assert (stage.x, stage.y, stage.heading, stage.steps) == (0, 2, 90, 2)
+    assert (stage.x, stage.y, stage.heading, stage.moves) == (0, 2, 90, 1)

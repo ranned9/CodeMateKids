@@ -152,6 +152,8 @@ def test_recommendation_chain_follows_retained_tasks(client, app) -> None:
     app.state.session.record_attempt("transfer-square", "chain-square", "succeeded", highest_hint_level=0)
     assert client.get("/api/v1/session/summary").json()["data"]["nextTaskId"] == "branch-crossroad"
     app.state.session.record_attempt("branch-crossroad", "chain-branch", "succeeded", highest_hint_level=0)
+    assert client.get("/api/v1/session/summary").json()["data"]["nextTaskId"] == "branch-obstacle"
+    app.state.session.record_attempt("branch-obstacle", "chain-obstacle", "succeeded", highest_hint_level=0)
     assert client.get("/api/v1/session/summary").json()["data"]["nextTaskId"] is None
 
 

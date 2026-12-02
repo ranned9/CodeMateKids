@@ -43,7 +43,7 @@ def test_startup_ready_uses_worker_probe(settings) -> None:
     assert (data["python"]["major"], data["python"]["minor"]) == (3, 12)
     assert {item["name"] for item in data["checks"]} == {"os", "python", "worker", "schema", "course"}
     assert data["elapsedMs"] >= 0
-    assert data["schemaVersion"] == "1.0.0"
+    assert data["schemaVersion"] == "1.1.0"
     assert data["courseVersion"] == 1
 
 

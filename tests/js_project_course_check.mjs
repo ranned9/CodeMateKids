@@ -16,7 +16,7 @@ class ElementStub {
     this.children = [];
     this.listeners = new Map();
     this.dataset = {};
-    this.style = {};
+    this.style = { setProperty(name, value) { this[name] = value; } };
     this.disabled = false;
     this._textContent = "";
   }
@@ -140,7 +140,18 @@ assert.equal(element("canvas-empty").hidden, false);
 const toolbox = element("toolbox-list");
 const categories = toolbox.children.find((item) => item.className === "toolbox-categories");
 assert.deepEqual(categories.children.map((item) => item.dataset.category),
-  ["全部", "开始", "动作", "循环", "分支", "暂不可用"]);
+  ["全部", "开始", "动作", "循环", "判断", "分支", "暂不可用"]);
+// 「全部」的饼图按每类积木种数分块：开始 1 / 动作 4 / 循环 1 / 判断 2 / 分支 2。
+// 「全部」的饼图按每类积木种数分块：开始 1 / 动作 4 / 循环 2 / 判断 4 / 分支 2，共 13 块。
+const allChip = categories.children[0];
+assert.match(allChip.style["--dot"], /^conic-gradient\(/);
+assert.match(allChip.style["--dot"], /#2f7f78 0\.00% 7\.69%/);
+assert.match(allChip.style["--dot"], /#496dbe 7\.69% 38\.46%/);
+assert.match(allChip.style["--dot"], /#c4782b 38\.46% 53\.85%/);
+assert.match(allChip.style["--dot"], /#4f9a5f 53\.85% 84\.62%/, "判断（4 块）占三分之一");
+assert.match(allChip.style["--dot"], /#7257a8 84\.62% 100\.00%/);
+const judgeChip = categories.children.find((item) => item.dataset.category === "判断");
+assert.equal(judgeChip.style["--dot"], "#4f9a5f", "判断有自己的颜色，不再和「暂不可用」同色");
 const toolboxItems = toolbox.children.find((item) => item.className === "toolbox-items");
 assert.equal(toolbox.children.length, 3);
 categories.children.find((item) => item.dataset.category === "暂不可用").click();
@@ -150,7 +161,7 @@ toolboxItems.children[0].click();
 assert.match(element("toast").textContent, /演示课不使用类/);
 categories.children.find((item) => item.dataset.category === "全部").click();
 assert.deepEqual(toolboxItems.children.map((item) => item.dataset.kind).sort(),
-  ["event.start", "control.repeat", "control.if", "control.else", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face"].sort());
+  ["event.start", "control.repeat", "control.repeat_until", "control.if", "control.else", "motion.move", "motion.turn_left", "motion.turn_right", "motion.face", "sense.front_obstacle", "sense.front_clear", "sense.at_label", "sense.not_at_label"].sort());
 categories.children.find((item) => item.dataset.category === "动作").click();
 assert.deepEqual(toolboxItems.children.map((item) => item.dataset.kind),
   ["motion.move", "motion.turn_left", "motion.turn_right", "motion.face"]);
@@ -427,15 +438,9 @@ assert.equal(editor.deleteBlock(faceId), true);
 assert.equal(element("code-preview-text").textContent.includes("stage.face"), false);
 
 editor.selectBlock(loopId);
-assert.equal(editor.insertFromToolbox("control.if"), true);
-const ifId = state.selectedBlockId;
-const operatorControl = editor.fieldControls.get(ifId, "operator");
-const thresholdControl = editor.fieldControls.get(ifId, "threshold");
-assert.deepEqual(operatorControl.input.children.map((option) => option.textContent), ["至少", "等于", "少于"]);
-assert.equal(operatorControl.caption.textContent, "≥");
-setControl(operatorControl, "<");
-setControl(thresholdControl, 4);
-assert.match(element("code-preview-text").textContent, /if stage\.steps < 4/);
+// 判断积木是标准工具，主任务的积木箱里也有。
+assert.equal(state.tasks.get("main").allowedBlockKinds.includes("control.if"), true);
+assert.equal(state.tasks.get("main").allowedBlockKinds.includes("sense.at_label"), true);
 
 let acceptReset = false;
 window.confirm = () => acceptReset;
@@ -447,17 +452,30 @@ await element("reset-button").click();
 assert.equal(state.root, null);
 assert.equal(element("canvas-empty").hidden, false);
 
-const branchTab = element("task-tabs").children.find((button) => button.title === "走到路口再转弯");
+const branchTab = element("task-tabs").children.find((button) => button.title === "路口转弯");
 assert.equal(await branchTab.click(), true);
 assert.equal(element("stage-path").hidden, false);
 element("a11y-mirror").querySelector('[data-block-id="crossroad-move"]').focus();
 assert.equal(editor.insertFromToolbox("control.if"), true);
 const crossroadIf = state.selectedBlockId;
 assert.equal(document.activeElement.dataset.blockId, crossroadIf);
-editor.commitFieldValue(crossroadIf, "operator", "==");
-editor.commitFieldValue(crossroadIf, "threshold", "3");
+assert.equal(editor.insertFromToolbox("sense.at_label"), true);
+const labelCondition = state.selectedBlockId;
 assert.equal(editor.insertFromToolbox("motion.turn_left"), true);
-assert.match(element("code-preview-text").textContent, /if stage\.steps == 3:\n        stage\.turn_left\(90\)/);
+assert.match(element("code-preview-text").textContent, /if stage\.at_label\("路口"\):\n        stage\.turn_left\(90\)/);
+let crossroadNode = null;
+const walkCrossroad = (node) => {
+  while (node) {
+    if (node.blockId === crossroadIf) crossroadNode = node;
+    for (const child of node.body || []) walkCrossroad(child);
+    node = node.next;
+  }
+};
+walkCrossroad(state.root);
+assert.equal(crossroadNode.inputs.condition.kind, "sense.at_label");
+assert.equal(crossroadNode.inputs.condition.inputs.label, "路口");
+assert.equal(editor.deleteBlock(labelCondition), true);
+assert.match(element("code-preview-text").textContent, /if True/);
 await element("reset-button").click();
 
 function memoryStorage() {
@@ -517,21 +535,27 @@ assert.equal(currentEditor.insertFromToolbox("event.start"), true);
 assert.equal(state.draftSaveFailed, true, "草稿写不进去时要在状态里体现");
 window.localStorage.setItem = writeDraft;
 
+await element("reset-button").click();
+assert.equal(await selectTask("branch-crossroad"), true);
+assert.equal(currentEditor.insertFromToolbox("event.start"), true);
 assert.equal(currentEditor.insertFromToolbox("control.else"), false);
 assert.equal(currentEditor.insertFromToolbox("control.if"), true);
 const conditionId = state.selectedBlockId;
-currentEditor.commitFieldValue(conditionId, "threshold", "2");
-currentEditor.commitFieldValue(conditionId, "operator", "<");
+assert.equal(currentEditor.insertFromToolbox("sense.at_label"), true);
 assert.equal(currentEditor.insertFromToolbox("motion.move"), true);
 currentEditor.selectBlock(conditionId);
 assert.equal(currentEditor.insertFromToolbox("control.else"), true);
 assert.equal(currentEditor.insertFromToolbox("motion.turn_right"), true);
-const condition = state.root.next;
-assert.deepEqual(condition.inputs, { operator: "<", threshold: 2 });
+const newStacks = Array.isArray(state.root) ? state.root : [{ root: state.root }];
+const condition = newStacks.at(-1).root.next;
+assert.equal(condition.kind, "control.if");
+assert.equal(condition.inputs.condition.kind, "sense.at_label");
+assert.equal(condition.inputs.condition.inputs.label, "路口");
 assert.equal(condition.body[0].kind, "motion.move");
 assert.equal(condition.next.kind, "control.else");
 assert.equal(condition.next.body[0].kind, "motion.turn_right");
-assert.match(element("code-preview-text").textContent, /if stage\.steps < 2:\n    stage\.move\(1\)\nelse:\n    stage\.turn_right\(90\)/);
+assert.match(element("code-preview-text").textContent,
+  /if stage\.at_label\("路口"\):\n    stage\.move\(1\)\nelse:\n    stage\.turn_right\(90\)/);
 currentEditor.selectBlock(conditionId);
 assert.equal(currentEditor.insertFromToolbox("control.else"), false);
 

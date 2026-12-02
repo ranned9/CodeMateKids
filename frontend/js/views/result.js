@@ -1,5 +1,5 @@
 /** 结果区：简短结论、可展开的运行证据与下一步引导。 */
-import { buildResultSummary, deriveTargetSteps } from "../ux/resultSummary.js";
+import { buildResultSummary, deriveTargetMoves } from "../ux/resultSummary.js";
 import { completeStraightTail } from "../ux/stageRoute.js";
 import { LOOP_OBSERVATION } from "../ux/loopEvidence.js";
 import { appendDiv, appendList, appendParagraph, clearNode } from "../util/dom.js";
@@ -58,12 +58,13 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   const facts = [];
 
   if (summary.moves != null) facts.push(`动了 ${summary.moves} 次`);
-  if (summary.actualSteps != null) {
-    const goal = summary.targetSteps != null && summary.actualSteps !== summary.targetSteps
-      ? `（目标 ${summary.targetSteps} 步）` : "";
-    facts.push(`走了 ${summary.actualSteps} 步${goal}`);
+  if (summary.targetMoves != null && summary.actualMoves !== summary.targetMoves) {
+    facts.push(`目标 ${summary.targetMoves} 次`);
   }
+  if (summary.blocked) facts.push(`撞到障碍物 ${summary.blocked} 次`);
   if (facts.length) appendDiv(container, facts.join("，"), "result-line");
+  if (summary.reasonLine) appendDiv(container, summary.reasonLine, "result-line result-reason");
+  if (summary.detachedLine) appendDiv(container, summary.detachedLine, "result-line result-reason");
 
   const observations = document.createElement("div");
   observations.className = "result-block";
@@ -101,7 +102,7 @@ export function renderResult(container, state, task, data, callbacks = {}) {
     stateBlock.appendChild(heading);
     appendDiv(
       stateBlock,
-      `累计走了 ${stage.steps} 步，朝向 ${stage.heading}°${
+      `动了 ${stage.moves} 次，朝向 ${stage.heading}°${
         stage.said ? `，说：“${stage.said}”` : ""
       }。`,
     );
@@ -118,7 +119,10 @@ export function renderResult(container, state, task, data, callbacks = {}) {
     title.textContent = message;
     const next = document.createElement("div");
     next.className = "next-step";
-    next.textContent = NEXT_STEP[data.error.code] || "可以再运行一次。";
+    const hitObstacle = (data.error.messageForChild || "").includes("障碍物");
+    next.textContent = hitObstacle
+      ? "先在「如果」里问一句「前面是障碍物吗」，能走再走。"
+      : NEXT_STEP[data.error.code] || "可以再运行一次。";
     errorBox.appendChild(title);
     errorBox.appendChild(next);
     callbacks.details?.appendChild(errorBox);
@@ -194,25 +198,27 @@ export function updateObjectView(elements, objects, task = null, learning = null
       numbered: !tail || tail.length + actions.length <= 12,
       goal: task?.teaching?.stageGoal ?? null,
       goalLabel: task?.teaching?.goalLabel ?? null,
+      blocked: stage?.blocked ?? 0,
     }).note;
   }
   if (!elements.meta) return;
-  const targetSteps = deriveTargetSteps(task);
+  const targetMoves = deriveTargetMoves(task);
   if (replayFrame) {
     const action = replayFrame.action;
     elements.meta.textContent = action
-      ? `正在分步查看：动了 ${action.moves ?? 0} 次，累计走了 ${action.totalSteps ?? 0} 步。`
+      ? `正在分步查看：动了 ${action.moves ?? 0} 次，现在在（${coordinateText(action.x)}，${coordinateText(action.y)}）。`
       : "正在分步查看：海龟在起点。";
     return;
   }
   if (!stage) {
-    elements.meta.textContent = targetSteps != null ? `目标 ${targetSteps} 步。角色在起点。` : "海龟在起点。";
+    elements.meta.textContent = targetMoves != null ? `目标动 ${targetMoves} 次。角色在起点。` : "海龟在起点。";
     return;
   }
-  const overflow = targetSteps != null && stage.steps > targetSteps ? `（超出目标 ${stage.steps - targetSteps} 步）` : "";
+  const overflow = targetMoves != null && stage.moves > targetMoves ? `（超出目标 ${stage.moves - targetMoves} 次）` : "";
   const traceStatus = stage.moves > 0 && !full.length
     ? "这次没有可核对的完整路线。" : partial ? "舞台显示路线的前一部分。" : "";
-  elements.meta.textContent = `动了 ${stage.moves} 次，累计走了 ${stage.steps} 步${overflow}。`
+  const blockedText = stage.blocked ? `撞到障碍物 ${stage.blocked} 次，走不动。` : "";
+  elements.meta.textContent = `动了 ${stage.moves} 次${overflow}。${blockedText}`
     + `当前位置（${coordinateText(stage.x)}，${coordinateText(stage.y)}），朝向 ${stage.heading}°${speech(stage)}。${traceStatus}${note}`;
 }
 

@@ -65,7 +65,7 @@ def build_summary(bundle, snapshot: dict[str, Any]) -> dict[str, Any]:
     if skipped:
         missing.append("有任务被暂时跳过，可以稍后回来")
     if not main_completed:
-        missing.append("主任务还没完成")
+        missing.append("初始任务还没完成")
 
     current = main_id
     recommended_id = None
