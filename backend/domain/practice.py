@@ -232,6 +232,9 @@ def compile_task(
             "contentVersion": content_version,
         },
     }
+    if family == "rectangle_turn":
+        # 长方形有命名判据：两条边用两个不同次数的重复。
+        task["programCriteria"] = ["rectangle_two_sides"]
     return task, reference_program
 
 
@@ -242,12 +245,16 @@ def _teaching(stage_goal: dict[str, Any], feedback: dict[str, str],
         "goalKind": "route",
         "badge": "相似题",
         "stageGoal": stage_goal,
+        # 生成题也画了目标路线：按路线判，镜像或换尺寸不算对。
+        "pathCriteria": True,
         "knowledgePointIds": list(knowledge_point_ids),
         "feedback": feedback,
     }
     route = stage_goal.get("route") or []
     closed_square = len(route) == 5 and route[0] == route[-1]
-    if closed_square or family == "square_turn":
+    if family == "rectangle_turn":
+        teaching["goalLabel"] = "长方形"
+    elif closed_square or family == "square_turn":
         teaching["goalLabel"] = "正方形"
     return teaching
 
@@ -268,6 +275,7 @@ def public_task(task: dict[str, Any]) -> dict[str, Any]:
     view["enterable"] = True
     view["blockedReason"] = ""
     view["programCriteria"] = view.get("programCriteria", [])
+    view["structureCriteria"] = view.get("structureCriteria", [])
     view["executionCriteria"] = view.get("executionCriteria", [])
     return view
 

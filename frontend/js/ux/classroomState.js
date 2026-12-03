@@ -84,7 +84,8 @@ export function stateHintTone(state) {
     "environment-blocked": "bad",
     "task-blocked": "bad",
     "needs-fix": "bad",
-    "result-stale": "warn",
+    // 上次运行只是"过期"，不是警告：语气留给"做到但方法没达标"的黄色。
+    "result-stale": "",
     "result-current": "ok",
     ready: "ok",
   }[state] || "";

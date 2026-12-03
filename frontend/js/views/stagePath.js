@@ -22,7 +22,7 @@ const COLOR = {
  *   goalLabel?: string|null, numbered?: boolean, blocked?: number }} view numbered=false 时不标前进序号（路线是补全出来的，段数不代表前进次数）
  * @returns {{ note: string }} 给舞台说明文字的补充
  */
-export function drawStagePath(canvas, { actions, visible, endpoint, goal, final, goalLabel = null, numbered = true, blocked = 0 }) {
+export function drawStagePath(canvas, { actions, visible, endpoint, goal, final, goalLabel = null, numbered = true, blocked = 0, succeeded = null }) {
   const context = canvas.getContext?.("2d");
   if (!context) return { note: "" };
   const scale = Number(canvas.width) / W || 1;
@@ -46,15 +46,19 @@ export function drawStagePath(canvas, { actions, visible, endpoint, goal, final,
   const closed = Boolean(end) && end.x === 0 && end.y === 0;
 
   let check = null;
-  let complete = false;
+  let geometricComplete = false;
   if (route && scene === "road") {
     check = compareRoute(route, vertices);
-    complete = final && check?.status === "complete";
+    geometricComplete = check?.status === "complete";
   } else if (closed) {
-    complete = final && isClosedLoop(vertices, endpoint?.heading);
+    geometricComplete = isClosedLoop(vertices, endpoint?.heading);
   } else if (route) {
-    complete = final && moved && Math.abs(vertices.at(-1).x - end.x) < 1e-6 && Math.abs(vertices.at(-1).y - end.y) < 1e-6;
+    geometricComplete = moved
+      && Math.abs(vertices.at(-1).x - end.x) < 1e-6
+      && Math.abs(vertices.at(-1).y - end.y) < 1e-6;
   }
+  // 判题结论优先："路线闭合"不等于"这道题做对了"（画小了、画反了都不算）。
+  const complete = stageComplete({ final, succeeded, geometric: geometricComplete });
   const deviation = deviationText(check);
 
   drawBackground(context, scene, frame);
@@ -92,6 +96,12 @@ export function drawStagePath(canvas, { actions, visible, endpoint, goal, final,
   // 只报告“走到终点”这个位置事实，是否完成任务由判题和结果区说明，避免两处结论打架。
   if (complete) drawBadge(context, scene === "road" ? "到达终点" : closed ? "回到起点" : "到了终点");
   return { note: stageNote({ route, scene, closed, check, deviation, complete, vertices, final, blocked }) };
+}
+
+/** 舞台上的"完成"徽标与绿色填充以判题结论为准；没有结论时退回几何判断。 */
+export function stageComplete({ final, succeeded = null, geometric = false }) {
+  if (!final) return false;
+  return succeeded == null ? Boolean(geometric) : Boolean(succeeded);
 }
 
 function stageNote({ route, scene, closed, check, deviation, complete, vertices, final, blocked = 0 }) {

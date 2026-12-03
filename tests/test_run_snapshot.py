@@ -14,6 +14,7 @@ def _make_app(tmp_path):
         {
             "CMK_LOG_DIR": str(tmp_path / "logs"),
             "CMK_COURSE_DIR": str(ROOT / "content" / "demo-loop"),
+            "CMK_LEARNING_DB_PATH": str(tmp_path / "data" / "learning.sqlite3"),
             "CMK_RUN_WALL_MS": "150",
         }
     )

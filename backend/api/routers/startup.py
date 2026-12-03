@@ -20,4 +20,5 @@ def startup_check(request: Request, refresh: bool = False) -> dict:
         **report,
         "tutorMode": request.app.state.model_config.snapshot().effectiveMode,
         "tutorSpeechEnabled": bool(speech and speech.available),
+        "tutorMemoryEnabled": bool(getattr(request.app.state, "local_profile_id", None)),
     })

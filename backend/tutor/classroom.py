@@ -19,8 +19,6 @@ HELP_LEVELS = {
     "show_execution": 2,
     "analogy": 2,
     "break_down": 3,
-
-    "edit_block": 2,
 }
 
 _BLOCK_EXPLANATIONS = {
@@ -84,6 +82,10 @@ _STEP_RESULT_QUESTION = re.compile(
     r".{0,18}(?:走(?:了|过)?\s*(?:\d+|[零一二两三四五六七八九十百千]+|几|多少)\s*步|(?:实际|累计|总)?步数)"
     r"|走(?:了|过)?\s*(?:\d+|[零一二两三四五六七八九十百千]+)\s*步(?:了)?[吗么]"
 )
+_CHANGE_REQUEST = re.compile(
+    r"帮我改|改一步|改一下|你帮我改|卡住|不知道怎么改|还是不行|做不出来|把.{0,12}(?:改成|改为|调到|设成)"
+)
+_WANTS_EXPLANATION = re.compile(r"为什么|怎么回事|告诉我|解释|讲讲|什么意思")
 
 
 @dataclass(frozen=True)
@@ -244,6 +246,9 @@ def _teaching_reply(message: str, context: dict) -> Reply:
         if previous:
             return _ask("接着看刚才那一步。你刚改了哪块积木？")
 
+    if _CHANGE_REQUEST.search(message) and not _WANTS_EXPLANATION.search(message):
+        return _ask("改哪一处、改成多少，由你来定：先看看海龟停在哪一格，或者选一块积木，问我现在这个数字是什么意思。")
+
     if re.search(r"这题.{0,6}(做什么|目标|要求)|(?:任务|目标|题目).{0,4}(是什么|做什么|要求)", message):
         return Reply(context["objective"], "explain")
     if _LESSON_ENTRY.fullmatch(message):
@@ -288,6 +293,12 @@ def _teaching_reply(message: str, context: dict) -> Reply:
         return _ask("上次你试出了结果。这次先看看哪组动作会反复执行，再点运行看看实际结果。")
     if pattern == "square_loop_structure":
         return Reply("海龟的路线已经走对了。再看看哪些动作可以放进同一个重复积木，一起反复做。", "explain")
+    if pattern == "branch_not_used" and "ifBlock" in context["block_targets"]:
+        return Reply("海龟到终点了。把转弯放进「如果」里，让它在路口那一格才执行。",
+                     "point_to_block", "ifBlock")
+    if pattern == "turn_off_marker" and "turnBlock" in context["block_targets"]:
+        return Reply("看看转弯用了几次、在什么时候转。海龟站在路口那一格时再转。",
+                     "point_to_block", "turnBlock")
     if pattern == "action_outside_loop" and context["block_targets"]:
         target = next(iter(context["block_targets"]))
         return Reply("看看循环里包含了哪些动作。试着找出应当一起重复的积木。",
@@ -306,11 +317,21 @@ def _teaching_reply(message: str, context: dict) -> Reply:
     return _contextual_hint(context, prior_question)
 
 
+def linked_hint_levels(task: dict | None, pattern: str | None) -> list[int]:
+    """课包给这个错因关联的提示等级：结构/执行错因不该从第 1 级重讲。"""
+    for item in (task or {}).get("commonErrors") or []:
+        if isinstance(item, dict) and item.get("errorPattern") == pattern:
+            return [int(level) for level in item.get("linkedHintLevels") or []]
+    return []
+
+
 def _contextual_hint(context: dict, previous_text: str) -> Reply:
     ladder = context.get("hint_ladder", [])
     if ladder:
+        linked = set(context.get("linked_levels") or [])
+        pool = [hint for hint in ladder if not linked or hint["level"] in linked] or ladder
         level = context["highest_hint"] + 1
-        hint = next((hint for hint in reversed(ladder) if hint["level"] <= level), ladder[0])
+        hint = next((hint for hint in reversed(pool) if hint["level"] <= level), pool[0])
         action = hint["action"]
         if action == "show_execution" and action in context["actions"]:
             return Reply(hint["promptText"], action, "verifiedReplay")

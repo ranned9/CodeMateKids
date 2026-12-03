@@ -111,14 +111,20 @@ def test_crossroad_lesson_checks_route_and_executed_condition(client, attempt):
     assert submit(client, payload, request_id).status_code == 200
     _, result = drain(client, request_id)
     assert result["status"] == "completed"
-    assert result["success"] is (attempt == "correct")
+    # 结果做到就算完成；"用没用分支/多转了几下"是教学目标，不挡完成。
+    expected_success = attempt in ("correct", "unguarded", "extra_turn")
+    assert result["success"] is expected_success
     learning = result["learning"]
     assert learning["traceQuality"] == "verified"
-    assert learning["structureMet"] is (attempt == "correct")
+    assert learning["structureMet"] is (attempt in ("correct", "early", "never_taken"))
     if attempt in ("correct", "unguarded", "extra_turn"):
         stage = result["objects"][0]
         assert (stage["x"], stage["y"], stage["heading"], stage["moves"]) == (3, 2, 90, 5)
         assert learning["routeMet"] is True
     if attempt == "unguarded":
-        assert result["failures"] == [task["executionCriteria"][0]["description"]]
-        assert learning["pattern"] == "unknown"
+        assert result["failures"] == []
+        assert result["teachingNotes"] == [task["executionCriteria"][0]["description"]]
+        assert learning["pattern"] == "branch_not_used"
+    if attempt == "extra_turn":
+        assert result["failures"] == []
+        assert result["teachingNotes"] == [task["executionCriteria"][0]["description"]]

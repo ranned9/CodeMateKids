@@ -17,6 +17,8 @@ class Pattern(StrEnum):
     ACTION_OUTSIDE_LOOP = "action_outside_loop"
     LOOP_COUNT_MISMATCH = "loop_count_mismatch"
     MOVE_STEPS_MISMATCH = "move_steps_mismatch"
+    TURN_OFF_MARKER = "turn_off_marker"
+    BRANCH_NOT_USED = "branch_not_used"
     GOAL_MET = "goal_met"
     UNKNOWN = "unknown"
 

@@ -170,7 +170,7 @@ def test_web_model_uses_the_same_context_for_small_talk_and_unclear_questions(cl
 def test_invalid_optional_actions_keep_the_model_answer_without_controls(client, app):
     answers = {
         "这样呢？": '{"message":"这里可以先看循环里的动作。"}',
-        "帮我看看": '可以先看看「重复几次」积木。\n@课堂 {"action":"edit_block","targetRef":"repeat"}',
+        "帮我看看": '可以先看看「重复几次」积木。\n@课堂 {"action":"point_to_block","targetRef":"repeat"}',
         "能回放吗？": '你可以先运行这版积木。\n@课堂 {"action":"show_execution","targetRef":"verifiedReplay"}',
         "黄色那块呢？": '黄色的积木控制重复。\n@课堂 {未完成',
     }
@@ -246,48 +246,39 @@ def test_chat_before_run_clarifies_and_continues_after_edit(client, app):
     assert _chat(client, app, scope, after, "six", "我想自己试")["action"] == "stop_guidance"
 
 
-def test_stuck_chat_edits_only_one_parameter_for_the_current_run(client, app):
+def test_stuck_chat_offers_observation_without_touching_the_canvas(client, app):
     student = _student(client, app, "林林")
     scope = _scope(client, "main", "stuck-loop")
     snapshot = _program("main", 2, 1)
     stuck = "我卡住了，帮我改一步"
     unresolved = _chat(client, app, scope, snapshot, "unresolved", stuck, student=student)
     assert unresolved["awaitingAnswer"] and "edit" not in unresolved
+    assert "由你来定" in unresolved["message"]
 
     result = _run(client, app, student, scope, snapshot, "stuck-run")
     assert result["learning"]["pattern"] == "loop_count_mismatch"
     explain = _chat(client, app, scope, snapshot, "explain-first", "我卡住了，先告诉我为什么",
                     student=student, run="stuck-run")
     assert "edit" not in explain
-    edited = _chat(client, app, scope, snapshot, "edit-one", stuck, student=student, run="stuck-run")
-    assert edited["action"] == "edit_block"
-    assert edited["edit"] == {
-        "blockId": "repeat", "field": "times", "before": 2, "after": 4, "previousSteps": 2, "previousMoves": 2,
-    }
-    assert _chat(client, app, scope, snapshot, "edit-one", stuck, student=student, run="stuck-run") == edited
-
-    new_program = _program("main", 4, 1)
-    stale = _chat(client, app, scope, new_program, "stale-run", stuck, student=student, run="stuck-run")
-    assert "edit" not in stale
-    result = _run(client, app, student, scope, new_program, "after-edit", [edited["hintId"]])
-    assert result["success"] is True
-    observations = _progress(client, app, student)
-    assert observations[0]["details"]["support"] == "assisted"
+    again = _chat(client, app, scope, snapshot, "stuck-after-run", stuck, student=student, run="stuck-run")
+    assert "edit" not in again and again["message"]
+    assert _chat(client, app, scope, snapshot, "stuck-after-run", stuck, student=student, run="stuck-run") == again
 
 
-def test_explicit_edit_rejects_ambiguous_or_invalid_commands(client, app):
+def test_explicit_change_requests_never_edit_the_canvas(client, app):
     scope = _scope(client, "main", "explicit-edit")
     snapshot = _program("main", 2, 1)
-    edited = _chat(client, app, scope, snapshot, "one", "把这块的次数改成三次", selected="repeat")
-    assert edited["edit"]["after"] == 3
     for turn, message, selected in (
+        ("one", "把这块的次数改成三次", "repeat"),
         ("two", "把这块的次数改成三次", None),
         ("three", "把重复次数改成零", "repeat"),
         ("four", "把次数和步数改成三", "repeat"),
         ("five", "把重复次数改成三次会怎样？", "repeat"),
         ("six", "把前进步数改成三步", "move"),
     ):
-        assert "edit" not in _chat(client, app, scope, snapshot, turn, message, selected=selected)
+        reply = _chat(client, app, scope, snapshot, turn, message, selected=selected)
+        assert "edit" not in reply
+        assert reply["message"]
 
 
 def test_model_receives_sanitized_history_across_program_versions(client, app):
@@ -438,17 +429,23 @@ def test_square_chat_distinguishes_route_from_loop_structure(client, app):
     chain = None
     for index in range(4):
         turn = node(f"turn-{index}", "motion.turn_left", {"degrees": 90}, nxt=chain)
-        chain = node(f"move-{index}", "motion.move", {"steps": 2}, nxt=turn)
+        chain = node(f"move-{index}", "motion.move", {}, nxt=turn)
     unrolled = program(node("start", "event.start", {}, nxt=chain), "transfer-square")
     result = _run(client, app, student, scope, unrolled, "unrolled-square")
     assert result["learning"]["routeMet"] is True
     assert result["learning"]["structureMet"] is False
+    assert result["success"] is True, "路线对了就算完成，写法只提示"
     reply = _chat(client, app, scope, unrolled, "unrolled", "为什么回到起点还没完成？",
                   student=student, run="unrolled-square")
     assert "路线已经走对了" in reply["message"]
     assert "同一个重复积木" in reply["message"]
 
-    loop = _square_program()
+    loop = program(node("start", "event.start", {}, nxt=node(
+        "loop", "control.repeat", {"times": 4}, body=[
+            node("move", "motion.move", {}),
+            node("turn", "motion.turn_left", {"degrees": 90}),
+        ],
+    )), "transfer-square")
     result = _run(client, app, student, scope, loop, "loop-square", [reply["hintId"]])
     assert result["success"] is True
     reply = _chat(client, app, scope, loop, "loop", "这样呢？", student=student, run="loop-square")

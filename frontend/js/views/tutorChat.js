@@ -17,7 +17,6 @@ export function createTutorChat({ elements, state, editor, onLocate, onReplayFra
   let welcome = log.firstElementChild;
   let pending = null;
   let awaiting = null;
-  let pendingEdit = null;
   let turns = [];
   let recorder = null;
   let recognizeController = null;
@@ -41,7 +40,6 @@ export function createTutorChat({ elements, state, editor, onLocate, onReplayFra
       activeScope = captureLearningContext(state);
       pending = null;
       awaiting = null;
-      pendingEdit = null;
       turns = [];
       input.value = "";
       voiceSourcePending = false;
@@ -65,24 +63,6 @@ export function createTutorChat({ elements, state, editor, onLocate, onReplayFra
         turn.seen = true;
       }
     }
-    explainRunAfterEdit();
-  }
-
-  function explainRunAfterEdit() {
-    if (!pendingEdit) return;
-    if (pendingEdit.programRevision !== state.programRevision) {
-      pendingEdit = null;
-      return;
-    }
-    const result = state.lastResult;
-    if (result?.status !== "completed" || state.lastResultOwnership !== "current" ||
-        state.lastRunContext?.requestId === pendingEdit.originalRunId ||
-        state.lastRunContext?.programRevision !== pendingEdit.programRevision) return;
-
-    const row = appendDiv(log, "", "tutor-turn");
-    appendParagraph(row, describeEditedRun(result, pendingEdit.edit), "tutor-chat-reply");
-    pendingEdit = null;
-    scrollToLatest();
   }
 
   async function submitTurn(turn) {
@@ -97,34 +77,15 @@ export function createTutorChat({ elements, state, editor, onLocate, onReplayFra
 
       clearNode(turn.answer);
       const isCurrent = () => sameWorkspace(turn.snapshot) && isLearningContextCurrent(state, turn.snapshot);
-      if (reply.edit) {
-        if (!isCurrent() || turn.payload.selectedBlockId !== state.selectedBlockId ||
-            !editor.applyTeachingEdit(reply.edit)) {
-          appendParagraph(turn.answer, "这次还没有改动积木。等当前操作结束后，可以再请我看看。", "tutor-chat-reply");
-          awaiting = null;
-          return;
-        }
-        pendingEdit = {
-          edit: reply.edit, programRevision: state.programRevision, originalRunId: turn.snapshot.runRequestId,
-        };
-        turn.snapshot = captureLearningContext(state);
-        if (reply.hintId) {
-          state.seenHintIds = addSeenHint(state.seenHintIds, reply.hintId).seen;
-          turn.seen = true;
-        }
-      }
       appendParagraph(turn.answer, reply.message, "tutor-chat-reply");
       const casual = reply.action === "conversation";
-      if (!reply.edit && !casual) {
+      if (!casual) {
         turn.staleNotice = appendParagraph(turn.answer, "这条回复参考了之前的积木或运行。", "tutor-chat-meta");
       }
       turn.hintId = reply.hintId;
       awaiting = reply.awaitingAnswer ? reply.turnId : null;
-      if (reply.mode !== "model" && !reply.edit && !casual) {
+      if (reply.mode !== "model" && !casual) {
         appendParagraph(turn.answer, "本地教学回复", "tutor-chat-meta");
-      }
-      if (reply.memorySaved === false) {
-        appendParagraph(turn.answer, "学习进度暂时无法保存。", "tutor-chat-meta");
       }
       if (reply.controls?.length && isCurrent()) {
         turn.controls = appendDiv(turn.answer, "", "tutor-chat-tools");
@@ -585,29 +546,6 @@ export function createTutorChat({ elements, state, editor, onLocate, onReplayFra
     input.focus();
     scrollToLatest();
   } };
-}
-
-export function describeEditedRun(result, edit) {
-  const stage = result.objects?.find((object) => object.id === "stage");
-  const { steps, moves, heading } = stage || {};
-  const observations = [];
-  if (Number.isInteger(steps) && Number.isInteger(moves)) {
-    observations.push(`调整后，海龟前进了 ${moves} 次，一共走了 ${steps} 步。`);
-  }
-  if (edit.field === "degrees" && Number.isFinite(heading)) {
-    observations.push(`海龟最后朝向 ${heading}°。`);
-  }
-  const change = edit.field === "times" && Number.isInteger(edit.previousMoves) && Number.isInteger(moves)
-    ? { after: moves, before: edit.previousMoves, label: "前进", unit: "次" }
-    : edit.field === "steps" && Number.isInteger(edit.previousSteps) && Number.isInteger(steps)
-      ? { after: steps, before: edit.previousSteps, label: "走", unit: "步" }
-      : null;
-  if (change && change.after !== change.before) {
-    const delta = change.after - change.before;
-    observations.push(`和改前相比，海龟${delta > 0 ? "多" : "少"}${change.label}了 ${Math.abs(delta)} ${change.unit}。`);
-  }
-  observations.push(result.success === true ? "这次达到任务目标了。" : "这次还没达到任务目标。");
-  return observations.join("");
 }
 
 function appendReplyDetails(parent, reply) {

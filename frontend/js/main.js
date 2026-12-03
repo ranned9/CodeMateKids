@@ -125,7 +125,8 @@ function showReplayFrame(frame) {
   if (!state.lastResult || runner?.isBusy()) return;
   const task = state.tasks.get(state.activeTaskId);
   const showFrame = state.lastResultOwnership === "current" ? frame : null;
-  updateObjectView(stageElements(), state.lastResult.objects, task, state.lastResult.learning, showFrame);
+  updateObjectView(stageElements(), state.lastResult.objects, task, state.lastResult.learning, showFrame, null,
+    state.lastResult.success === true);
   editor.state.runningBlockId = showFrame?.action?.blockId || null;
   editor.render();
 }

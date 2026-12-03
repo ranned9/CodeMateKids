@@ -74,16 +74,13 @@ assert.deepEqual(learning.buildLearningContext({ scope, seenHintIds: [] }).seenH
 const { buildResultSummary } = await import(asUrl("frontend/js/ux/resultSummary.js"));
 const square = { type: "variant", teaching: { goalKind: "square" } };
 const pathOnly = buildResultSummary({ task: square, data: { status: "completed", learning: { routeMet: true, structureMet: false } } });
-assert.equal(pathOnly.reached, false);
+assert.equal(pathOnly.reached, true, "路线到了就算到达目标；写法是另一条教学目标");
 assert.match(pathOnly.goalLine, /放进同一个循环/);
 assert.equal(buildResultSummary({ task: { type: "variant", nextTaskId: "transfer-square" }, data: { status: "completed", success: true } }).nextAction, "nextTask");
 
 console.log("JS-AI-TEACHING-EXTENDED PASSED");
 
-const { createTutorChat, describeEditedRun } = await import(asUrl("frontend/js/views/tutorChat.js"));
-assert.match(describeEditedRun({
-  success: true, objects: [{ id: "stage", steps: 4, moves: 4 }],
-}, { field: "times", previousMoves: 2 }), /前进了 4 次.*多前进了 2 次.*达到任务目标/);
+const { createTutorChat } = await import(asUrl("frontend/js/views/tutorChat.js"));
 let onChatKey;
 let submissions = 0;
 createTutorChat({

@@ -23,10 +23,27 @@ from backend.service.course import load_course
 from backend.service.program_digest import digest_program
 from backend.service.task_resolver import resolve
 from backend.service.teaching import learning_key, structure_facts, teaching_anchor, validate_snapshot
-from backend.tutor import chat_adapter, classroom, small_edits
+from backend.tutor import chat_adapter, classroom
 from backend.tutor.diagnosis import build_facts
 from backend.tutor.engine import PERSONAL_TOKENS
 from backend.tutor.model_config import ADAPTER_CHAT
+
+
+def _selected_block_kind(program: dict[str, Any], block_id: str | None) -> str | None:
+    """选中积木的种类；只用于描述，不参与任何改动。"""
+    if not block_id:
+        return None
+    for root in program_roots(program):
+        stack = [root]
+        while stack:
+            block = stack.pop()
+            if block.get("blockId") == block_id:
+                return block.get("kind")
+            stack.extend(block.get("body") or [])
+            stack.extend(value for value in (block.get("inputs") or {}).values() if isinstance(value, dict))
+            if block.get("next"):
+                stack.append(block["next"])
+    return None
 
 
 @dataclass(frozen=True)
@@ -66,10 +83,7 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
         context["memory"] = classroom.teaching_approach(store.learning_observations(bundle.course["courseId"], points))
         message = _classroom_answer(body.message, limit=300)
         social = classroom.social_reply(message)
-        edit_reply, edit = (None, None) if social else small_edits.plan_small_edit(
-            message, context, learning.program, body.selectedBlockId, bundle.registry,
-        )
-        reply = edit_reply or (social if social and social.action == "stop_guidance" else None)
+        reply = social if social and social.action == "stop_guidance" else None
         active = deps.model_config.active()
         origin = "mock"
         fallback = None
@@ -122,8 +136,6 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
             "mode": origin,
             "fallbackReason": fallback,
         }
-        if edit is not None:
-            response["edit"] = edit
         if level:
             store.teaching.issue_hint(key, request_id, {
                 "level": level, "pattern": context["pattern"], "action": reply.action, "knowledgePoints": points,
@@ -190,6 +202,7 @@ def _scoped_context(body, bundle, store, key: str, task: dict) -> dict:
         "outcome": result.get("outcome"),
         "block_targets": {ref: structure.get(name) for ref, name in (
             ("loopBlock", "loop_id"), ("moveBlock", "move_id"), ("outsideMoveBlock", "outside_move_id"),
+            ("ifBlock", "if_id"), ("turnBlock", "turn_id"),
         ) if structure.get(name)},
         "program_digest": digest,
         "structure": structure,
@@ -202,11 +215,9 @@ def _add_chat_context(context, body, task, store, key, history) -> None:
     learning = body.learningContext
     selected_kind = None
     if context["program_digest"] and body.selectedBlockId:
-        for block in small_edits.snapshot_blocks(learning.program):
-            if block["blockId"] == body.selectedBlockId:
-                selected_kind = block["kind"]
-                context["block_targets"]["selectedBlock"] = body.selectedBlockId
-                break
+        selected_kind = _selected_block_kind(learning.program, body.selectedBlockId)
+        if selected_kind:
+            context["block_targets"]["selectedBlock"] = body.selectedBlockId
 
     structure = context["structure"]
     static_facts = build_facts(
@@ -218,7 +229,7 @@ def _add_chat_context(context, body, task, store, key, history) -> None:
         row["programDigest"] for row in store.teaching.recent_runs(key)
     }) > 1)
     actions = {action: [None] for action in classroom.HELP_LEVELS if action not in (
-        "stop_guidance", "point_to_block", "show_execution", "edit_block",
+        "stop_guidance", "point_to_block", "show_execution",
     )}
     if context["block_targets"]:
         actions["point_to_block"] = list(context["block_targets"])
@@ -228,6 +239,7 @@ def _add_chat_context(context, body, task, store, key, history) -> None:
     context.update(
         objective=task["objective"],
         history=history, selected_kind=selected_kind, actions=actions,
+        linked_levels=classroom.linked_hint_levels(task, context["pattern"]),
         off_topic=previous.get("offTopic", {"turns": 0, "invited": False}),
         reply_to=next((turn for turn in reversed(history) if
                        turn["turnId"] == learning.replyToTurnId and turn["awaitingAnswer"]), None),

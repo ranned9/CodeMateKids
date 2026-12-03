@@ -17,12 +17,15 @@ from backend.infra.config import Settings
 from backend.infra.errors import ApiError
 from backend.infra.patterns import CONTENT_VERSION_RE, IDENTIFIER_RE
 from backend.tutor.engine import TUTOR_ACTIONS
+from backend.tutor.enums import Pattern
 
 SUPPORTED_COURSE_VERSION = 1
 TASK_TYPES = ("main", "variant")
 CONTENT_FILES = ("course.json", "blocks.used.json")
 # 执行条件可以核对的动作种类，以及它必须发生在哪个容器里。
 RUNNING_CONTAINERS = ("control.if", "control.else", "control.repeat", "control.repeat_until")
+# 命名判据：只在实现里能说清"什么算达标"的判据才进这个白名单。
+PROGRAM_CRITERIA = ("square_single_repeat", "rectangle_two_sides")
 
 
 @dataclass
@@ -287,6 +290,7 @@ def _validate_task(task: dict[str, Any]) -> None:
         ):
             raise _content_error("successCriteria", f"task={task['taskId']}")
     _validate_execution_criteria(task)
+    _validate_structure_criteria(task)
     teaching = task.get("teaching", {})
     goal = teaching.get("goalKind", "distance") if isinstance(teaching, dict) else None
     if goal not in ("distance", "square", "route"):
@@ -294,6 +298,7 @@ def _validate_task(task: dict[str, Any]) -> None:
     feedback = teaching.get("feedback", {})
     if (
         type(teaching.get("useHintLadder", False)) is not bool
+        or type(teaching.get("pathCriteria", False)) is not bool
         or any(key in teaching and not _short_text(teaching[key], 24) for key in ("badge", "goalLabel"))
         or not isinstance(feedback, dict)
         or any(key not in ("success", "retry", "structureMissed") or not _short_text(value)
@@ -310,7 +315,12 @@ def _validate_task(task: dict[str, Any]) -> None:
         route_length = sum(abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in zip(route, route[1:]))
         if not route_length or route_length % suggested:
             raise _content_error("teaching", f"task={task['taskId']} 步长无法整除目标")
-    if task.get("programCriteria", []) not in ([], ["square_single_repeat"]):
+    program_criteria = task.get("programCriteria", [])
+    if (
+        not isinstance(program_criteria, list)
+        or len(program_criteria) > 1
+        or any(item not in PROGRAM_CRITERIA for item in program_criteria)
+    ):
         raise _content_error("programCriteria", f"task={task['taskId']}")
     if "nextTaskId" in task and task["nextTaskId"] is not None and (
         not isinstance(task["nextTaskId"], str) or not task["nextTaskId"]
@@ -319,6 +329,16 @@ def _validate_task(task: dict[str, Any]) -> None:
     errors = task["commonErrors"]
     if not isinstance(errors, list) or len(errors) < 2:
         raise _content_error("commonErrors", f"task={task['taskId']}")
+    known_patterns = {item.value for item in Pattern}
+    for item in errors:
+        if (
+            not isinstance(item, dict)
+            or item.get("errorPattern") not in known_patterns
+            or not isinstance(item.get("linkedHintLevels"), list)
+            or not item["linkedHintLevels"]
+            or any(level not in (1, 2, 3) for level in item["linkedHintLevels"])
+        ):
+            raise _content_error("commonErrors", f"task={task['taskId']}")
     ladder = task["hintLadder"]
     if not isinstance(ladder, list) or len(ladder) < 3:
         raise _content_error("hintLadder", f"task={task['taskId']}")
@@ -343,6 +363,30 @@ def _valid_stage_goal(goal: Any) -> bool:
 
 def _short_text(value: Any, limit: int = 160) -> bool:
     return isinstance(value, str) and bool(value.strip()) and len(value) <= limit
+
+
+def _validate_structure_criteria(task: dict[str, Any]) -> None:
+    """静态结构条件：与执行条件共用积木与容器词表，但没有舞台位置。
+
+    `pattern` 可选：结构没成立时直接作为错因，省得辅导层再猜一次。
+    """
+    rules = task.get("structureCriteria", [])
+    if not isinstance(rules, list):
+        raise _content_error("structureCriteria", f"task={task['taskId']}")
+    for rule in rules:
+        check = rule.get("check") if isinstance(rule, dict) else None
+        required = {"kind", "inside"}
+        optional = {"only"}
+        if (
+            not isinstance(check, dict) or not required <= check.keys() or check.keys() - required - optional
+            or check["kind"] not in (*TURN_KINDS, "motion.move")
+            or check["inside"] not in RUNNING_CONTAINERS
+            or type(check.get("only", False)) is not bool
+            or set(rule) - {"code", "description", "check", "pattern"}
+            or ("pattern" in rule and rule["pattern"] not in {item.value for item in Pattern})
+            or not _short_text(rule.get("code"), 64) or not _short_text(rule.get("description"))
+        ):
+            raise _content_error("structureCriteria", f"task={task['taskId']}")
 
 
 def _validate_execution_criteria(task: dict[str, Any]) -> None:
@@ -394,6 +438,7 @@ def course_payload(settings: Settings, course_id: str | None = None, bundle: Cou
                 "nextTaskId": next_task_id(task),
                 "teaching": task.get("teaching"),
                 "programCriteria": task.get("programCriteria", []),
+                "structureCriteria": task.get("structureCriteria", []),
                 "executionCriteria": task.get("executionCriteria", []),
             }
         )

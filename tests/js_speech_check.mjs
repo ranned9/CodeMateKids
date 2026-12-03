@@ -366,7 +366,7 @@ async function main() {
     const stopBlock = source.slice(source.indexOf("function stopPlayback"), source.indexOf("function releasePlayback"));
     assert.ok(stopBlock.includes("abort?.abort()"), "停止必须中断在途合成");
     assert.ok(stopBlock.includes("pause()"), "停止必须暂停音频");
-    const updateBlock = source.slice(source.indexOf("function updateContext"), source.indexOf("function explainRunAfterEdit"));
+    const updateBlock = source.slice(source.indexOf("function updateContext"), source.indexOf("async function submitTurn"));
     assert.ok(updateBlock.includes("releasePlayback()"), "updateContext 清理点必须挂播报释放");
     assert.ok(updateBlock.includes("cancelSpeech()"), "updateContext 清理点必须挂录音取消");
   });

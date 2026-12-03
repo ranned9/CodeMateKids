@@ -700,24 +700,6 @@ export class EditorView {
     return true;
   }
 
-  applyTeachingEdit({ blockId, field, before, after }) {
-    if (this.state.readonly || !["editing", "result", "error"].includes(this.state.phase) ||
-        this.fieldEditor || this.dnd.session || !Number.isInteger(before) || !Number.isInteger(after) || before === after) {
-      return false;
-    }
-    const block = findBlock(this.state.root, blockId);
-    const eligibleField = {
-      "control.repeat": "times",
-      "motion.turn_left": "degrees",
-      "motion.turn_right": "degrees",
-      "motion.face": "degrees",
-    }[block?.kind];
-    if (!eligibleField || field !== eligibleField || numberInputValue(block.inputs?.[field]) !== before) {
-      return false;
-    }
-    return this.commitFieldValue(blockId, field, after) === true;
-  }
-
   cancelFieldEdit() {
     if (this.fieldEditor) {
       this.fieldEditor.remove();

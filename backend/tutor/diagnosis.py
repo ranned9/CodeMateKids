@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from backend.domain.program import evaluate_criteria
+from backend.domain.program import TURN_KINDS, evaluate_criteria
 from backend.tutor.enums import Pattern
 
 PRIORITY = (
@@ -13,10 +13,11 @@ PRIORITY = (
     Pattern.RUN_INCOMPLETE,
     Pattern.NOT_RUN,
     Pattern.SQUARE_LOOP_STRUCTURE,
+    Pattern.TURN_OFF_MARKER,
+    Pattern.BRANCH_NOT_USED,
     Pattern.ACTION_OUTSIDE_LOOP,
     Pattern.LOOP_COUNT_MISMATCH,
     Pattern.MOVE_STEPS_MISMATCH,
-
     Pattern.GOAL_MET,
     Pattern.UNKNOWN,
 )
@@ -37,6 +38,8 @@ class Facts:
     structureMet: bool | None = None
     outsideMoves: int = 0
     loopBodyHasMove: bool | None = None
+    structurePattern: str | None = None
+    executionCauses: list[dict[str, Any]] = field(default_factory=list)
     extras: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
@@ -90,6 +93,8 @@ def build_facts(
         structureMet=report.get("structure_met"),
         outsideMoves=int(report.get("outside_moves") or 0),
         loopBodyHasMove=report.get("loop_body_has_move"),
+        structurePattern=report.get("structure_pattern"),
+        executionCauses=list(report.get("execution_causes") or []),
     )
 
 
@@ -106,8 +111,30 @@ def classify(facts: Facts) -> str:
     if facts.goalKind == "square" and facts.routeMet and facts.structureMet is False:
         return Pattern.SQUARE_LOOP_STRUCTURE.value
 
+    # 执行条件没满足：原因比"步数差多少"更具体，先按它归因。
+    if facts.executionCauses:
+        reasons = {str(cause.get("reason")) for cause in facts.executionCauses}
+        kinds = {str(cause.get("kind")) for cause in facts.executionCauses}
+        turns = bool(kinds & set(TURN_KINDS))
+        if "wrong_container" in reasons:
+            return Pattern.BRANCH_NOT_USED.value if turns else Pattern.ACTION_OUTSIDE_LOOP.value
+        if turns:
+            return Pattern.TURN_OFF_MARKER.value
+        return Pattern.ACTION_OUTSIDE_LOOP.value
+
+    # 目标到了但结构没成立：由课包在结构条件上声明的错因决定教法。
+    if facts.structureMet is False and facts.routeMet and facts.structurePattern:
+        return facts.structurePattern
+
+    # 动作全在循环外，不管走几格都是同一个教法：把它挪进重复积木。
+    if (
+        facts.goalKind == "distance" and facts.routeMet and facts.structureMet is False
+        and facts.outsideMoves >= 1 and facts.loopBodyHasMove is False
+    ):
+        return Pattern.ACTION_OUTSIDE_LOOP.value
+
     if facts.goalKind == "distance" and facts.targetSteps is not None and facts.actualSteps != facts.targetSteps:
-        if facts.outsideMoves == 1 and facts.moves == 1 and facts.loopBodyHasMove is False:
+        if facts.outsideMoves >= 1 and facts.loopBodyHasMove is False:
             return Pattern.ACTION_OUTSIDE_LOOP.value
         suggested = facts.suggestedStepsPerMove
         if facts.repeatTimes is not None and suggested:

@@ -52,6 +52,9 @@ MARKER_KINDS = ("路口", "岔路", "终点", "起点")
 MAX_ELEMENTS = 20
 MAX_OBSTACLE_CELLS = 40
 MAX_ELEMENT_NAME = 8
+# 舞台坐标与目标路线：20 步题要求 x 至少能表示到 20，留一倍余量给更长的练习。
+MAX_STAGE_CELL = 40
+MAX_ROUTE_POINTS = 40
 
 
 
@@ -105,6 +108,60 @@ def program_roots(program: dict[str, Any], *, runnable_only: bool = False) -> li
         return [stack["root"] for stack in program["stacks"] if not runnable_only or _stack_runs(stack)]
     root = program.get("root")
     return [root] if isinstance(root, dict) else []
+
+
+def iter_blocks(
+    node: dict[str, Any] | None, ancestors: frozenset[str] = frozenset()
+) -> list[tuple[dict[str, Any], frozenset[str]]]:
+    """按执行顺序展开程序树，返回每块积木和它的祖先容器种类。
+
+    只走 `body` 与 `next`：`inputs` 里的数字积木不是动作，其祖先关系也不构成"放进某个容器"。
+    列表而不是生成器，调用方要反复遍历同一棵树时不必重建。
+    """
+    result: list[tuple[dict[str, Any], frozenset[str]]] = []
+    current = node
+    while isinstance(current, dict):
+        result.append((current, ancestors))
+        kind = current.get("kind")
+        inner = ancestors | {kind} if isinstance(kind, str) else ancestors
+        for child in current.get("body") or []:
+            result.extend(iter_blocks(child, inner))
+        current = current.get("next")
+    return result
+
+
+def failing_structure_criteria(
+    roots: list[dict[str, Any]], rules: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """静态结构判据：只看程序树写法，不看运行结果，返回没通过的规则本身。
+
+    规则形如 `{"code", "description", "check": {"kind", "inside", "only"?}}`：
+    必须有一块 `kind` 动作放在 `inside` 容器里；`only` 为真时全树只允许这一块 `kind`。
+    返回规则而不是文案，调用方才能同时拿到 `description` 与可选的 `pattern`。
+    """
+    if not rules:
+        return []
+    blocks = [item for root in roots for item in iter_blocks(root)]
+    failed: list[dict[str, Any]] = []
+    for rule in rules:
+        check = rule.get("check") or {}
+        kind = check.get("kind")
+        inside = check.get("inside")
+        hits = [node for node, ancestors in blocks if node.get("kind") == kind and inside in ancestors]
+        total = [node for node, _ in blocks if node.get("kind") == kind]
+        if not hits or (check.get("only") and len(total) != 1):
+            failed.append(rule)
+    return failed
+
+
+def evaluate_structure_criteria(
+    roots: list[dict[str, Any]], rules: list[dict[str, Any]]
+) -> list[str]:
+    """静态结构判据的文案视图：返回不通过规则的 `description`。"""
+    return [
+        str(rule.get("description") or "再看看积木的摆放位置")
+        for rule in failing_structure_criteria(roots, rules)
+    ]
 
 
 def validate_program(
@@ -234,6 +291,9 @@ def _validate_node(
     if block_id in seen_ids:
         raise ProgramError("PROGRAM_SCHEMA_INVALID", "积木编号重复了。")
     seen_ids.add(block_id)
+    if len(seen_ids) > MAX_NODES:
+        # 先挡住超长链条再往下递归：否则递归深度会先于节点数上限爆掉。
+        raise ProgramError("PROGRAM_TOO_LARGE", "积木太多啦，请先删掉一些。")
 
     kind = node.get("kind")
     definition = registry.get(kind) if isinstance(kind, str) else None
@@ -320,7 +380,8 @@ def _validate_node(
     if next_node is not None:
         if not isinstance(next_node, dict):
             raise ProgramError("PROGRAM_SCHEMA_INVALID", "积木连接结构不对。", block_id)
-        _validate_node(next_node, registry, depth + 1, counter, seen_ids, max_depth, enforce_runnable)
+        # 顺序链是"接着做"，不是"嵌套"：深度不随 next 增长，长题才不会被当成立体结构。
+        _validate_node(next_node, registry, depth, counter, seen_ids, max_depth, enforce_runnable)
 
 
 def _validate_branch_order(heads: list[dict[str, Any]]) -> None:
@@ -456,7 +517,7 @@ def _summarize_chain(root: dict[str, Any], registry: BlocksRegistry) -> str:
 
 def _valid_cell(cell: Any) -> bool:
     return isinstance(cell, list) and len(cell) == 2 and all(
-        type(value) is int and -20 <= value <= 20 for value in cell
+        type(value) is int and -MAX_STAGE_CELL <= value <= MAX_STAGE_CELL for value in cell
     )
 
 
@@ -468,7 +529,7 @@ def valid_stage_goal(goal: Any) -> bool:
     if goal["scene"] not in ("grid", "road", "beach"):
         return False
     route = goal["route"]
-    if not isinstance(route, list) or not 2 <= len(route) <= 20:
+    if not isinstance(route, list) or not 2 <= len(route) <= MAX_ROUTE_POINTS:
         return False
     if not all(_valid_cell(point) for point in route):
         return False

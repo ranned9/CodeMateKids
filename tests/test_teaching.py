@@ -137,7 +137,7 @@ def test_api_square_fractional_turn_does_not_claim_the_route_is_correct(client) 
     assert result["success"] is False
     assert result["learning"]["routeMet"] is False
     assert result["learning"]["structureMet"] is False
-    assert any("转一个直角" in message for message in result["failures"])
+    assert any("转一个直角" in message for message in result["teachingNotes"])
     assert all("路线走对了" not in message for message in result["failures"])
 
 

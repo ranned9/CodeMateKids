@@ -94,15 +94,19 @@ assert.equal(explained.reached, false);
 const authored = summaryModule.buildResultSummary({
   data: {
     status: "completed",
-    success: false,
-    failures: ["让「如果」里面的左转在石头前面执行。"],
+    success: true,
+    failures: [],
+    teachingNotes: ["把「向前走」放进重复积木里。"],
     learning: { routeMet: true, structureMet: false },
     objects: [{ id: "stage", moves: 5, blocked: 0 }],
   },
   task: { ...mainTask, teaching: { ...mainTask.teaching, feedback: { structureMissed: "路线走对了，再把「如果」放进去。" } } },
   ownership: "current",
 });
-assert.equal(authored.reasonLine, "路线走对了，再把「如果」放进去。", "题目写了提示就优先用题目的话");
+assert.equal(authored.reached, true, "完成时 reached 为真");
+assert.equal(authored.teachingLine, "把「向前走」放进重复积木里。", "写法建议单独成一句，不再重复前缀");
+assert.equal(authored.reasonLine, "", "写法没达标不算没做到");
+assert.match(authored.goalLine, /目标做到了/, "完成与写法分开说");
 
 const detached = summaryModule.buildResultSummary({
   data: { status: "completed", success: false, detachedStacks: 1, objects: [{ id: "stage", moves: 3, blocked: 0 }] },
@@ -131,6 +135,25 @@ const stale = summaryModule.buildResultSummary({
 assert.equal(stale.staleLabel, "上次运行 · 积木已修改");
 assert.equal(stale.nextAction, "rerun");
 assert.equal(stale.compareLine, "这次角色动了 3 次。");
+
+// 颜色只表达结论：绿=做到且方法达标，黄=做到但方法没达标，灰=上次运行，红=没做到
+const doneCurrent = { status: "completed", success: true, learning: { structureMet: true } };
+const doneLoose = { status: "completed", success: true, learning: { structureMet: false } };
+assert.equal(summaryModule.resultTone({ data: doneCurrent }), "ok");
+assert.equal(summaryModule.resultTone({ data: doneLoose }), "warn");
+assert.equal(summaryModule.resultTone({ data: doneLoose, ownership: "stale" }), "muted", "过期优先于结论");
+assert.equal(summaryModule.resultTone({ data: { status: "completed", success: false } }), "bad");
+assert.equal(summaryModule.resultTone({ data: { status: "failed" } }), "bad");
+assert.equal(classroomModule.stateHintTone("result-stale"), "", "上次运行不再借用黄色语气");
+
+const improve = summaryModule.buildResultSummary({ data: doneLoose, task: variantTask, ownership: "current" });
+assert.equal(improve.nextAction, "improve", "黄态先改一改，不去下一题");
+assert.equal(improve.teachingLine, "", "没有 teachingNotes 时不出建议句");
+assert.equal(
+  summaryModule.buildResultSummary({ data: doneCurrent, task: { ...variantTask, nextTaskId: "branch-crossroad" } }).nextAction,
+  "nextTask",
+  "方法达标后照常去下一题",
+);
 
 const variantDone = summaryModule.buildResultSummary({
   data: { status: "completed", success: true, objects: [{ id: "stage", moves: 6, blocked: 0 }] },

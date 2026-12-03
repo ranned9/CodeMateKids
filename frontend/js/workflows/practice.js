@@ -50,6 +50,8 @@ export function createPracticeWorkflow({
 
   function noteSolved() {
     if (state.lastResult?.success !== true || state.lastResultOwnership !== "current") return;
+    // 结果做到了但写法没达标时，先让孩子把结构补上，再换题。
+    if (state.lastResult?.learning?.structureMet === false) return;
     if (state.activeTaskId) solved.add(state.activeTaskId);
   }
 

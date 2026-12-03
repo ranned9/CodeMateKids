@@ -22,6 +22,7 @@ def _settings(tmp_path: Path):
             {
                 "CMK_COURSE_DIR": str(target),
                 "CMK_LOG_DIR": str(tmp_path / "logs"),
+                "CMK_LEARNING_DB_PATH": str(tmp_path / "data" / "learning.sqlite3"),
             }
         ),
         target,

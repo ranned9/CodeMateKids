@@ -1,4 +1,4 @@
-"""DV-AI-04 / DV-AI-05：九类 pattern 优先级、教学索引边界与错因词表基线。"""
+"""DV-AI-04 / DV-AI-05：十一类 pattern 优先级、教学索引边界与错因词表基线。"""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ TEACHING_PATTERN_BASELINE = (
     "action_outside_loop",
     "loop_count_mismatch",
     "move_steps_mismatch",
+    "turn_off_marker",
+    "branch_not_used",
     "goal_met",
     "unknown",
 )
@@ -107,4 +109,4 @@ def test_teaching_store_scopes_and_limits() -> None:
 
 def test_teaching_patterns_unchanged() -> None:
     assert [item.value for item in Pattern] == list(TEACHING_PATTERN_BASELINE)
-    assert len(Pattern) == 9, "预测环节移除后 9 条，与 design 2.3.3 文字一致"
+    assert len(Pattern) == 11, "预测环节移除后 9 条，分支与时机错因补到 11 条"

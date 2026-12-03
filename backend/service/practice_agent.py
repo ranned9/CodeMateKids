@@ -159,10 +159,11 @@ def _crossroad_spec(tag: str, before: int, after: int, degrees: int) -> dict[str
     }
 
 
-LOOP_STEPS = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
-CROSS_BEFORE = (1, 2, 3, 4)
-CROSS_AFTER = (1, 2, 3, 4)
+LOOP_STEPS = tuple(range(2, 21))
+CROSS_BEFORE = (1, 2, 3, 4, 5, 6, 7, 8)
+CROSS_AFTER = (1, 2, 3, 4, 5, 6, 7, 8)
 SQUARE_VARIANTS = ((90, 1), (270, 1), (90, 2), (270, 2), (90, 3), (270, 3))
+RECTANGLE_SIZES = ((2, 3), (3, 2), (2, 4), (4, 2), (3, 4), (4, 3), (3, 5), (5, 3), (4, 5), (5, 4))
 
 
 def _route_key(route: list[list[int]]) -> str:
@@ -233,6 +234,52 @@ def _obstacle_spec(tag: str, blocked_x: int) -> dict[str, Any]:
     }
 
 
+def _rectangle_spec(tag: str, a: int, b: int, degrees: int = 90) -> dict[str, Any]:
+    """长方形：两条边分别重复 a 次和 b 次，四个角各转一个直角。
+
+    用四个循环而不是嵌套：两条边各走两遍，孩子只要改两个重复次数。
+    """
+    last_turn = _turn(f"{tag}-turn-4", degrees)
+    edge_b2 = _repeat(f"{tag}-edge-b2", b, [_move(f"{tag}-move-b2")])
+    edge_b2["next"] = last_turn
+    turn_3 = _turn(f"{tag}-turn-3", degrees, edge_b2)
+    edge_a2 = _repeat(f"{tag}-edge-a2", a, [_move(f"{tag}-move-a2")])
+    edge_a2["next"] = turn_3
+    turn_2 = _turn(f"{tag}-turn-2", degrees, edge_a2)
+    edge_b1 = _repeat(f"{tag}-edge-b1", b, [_move(f"{tag}-move-b1")])
+    edge_b1["next"] = turn_2
+    turn_1 = _turn(f"{tag}-turn-1", degrees, edge_b1)
+    edge_a1 = _repeat(f"{tag}-edge-a1", a, [_move(f"{tag}-move-a1")])
+    edge_a1["next"] = turn_1
+    dy = b if degrees > 0 else -b
+    route = [[0, 0], [a, 0], [a, dy], [0, dy], [0, 0]]
+    long_side, short_side = max(a, b), min(a, b)
+    return {
+        "family": "rectangle_turn",
+        "title": f"再画一个 {a}×{b} 的长方形",
+        "objective": (
+            f"画一个长方形：长边每条重复 {long_side} 次、短边每条重复 {short_side} 次，"
+            "四条边按顺序画完，最后回到起点。"
+        ),
+        "stageScene": "grid",
+        "route": route,
+        "allowedBlockKinds": [
+            "event.start", "control.repeat", "control.repeat_until", "motion.move", "motion.turn_left", "motion.turn_right",
+        ],
+        "referenceRoot": _start(f"{tag}-start", edge_a1),
+        "hintLadder": [
+            _hint(1, "ask_question", "长方形有两条长边、两条短边。每条边要走几步？", "数一数两条长边和两条短边各几格"),
+            _hint(2, "explain", f"长边每条重复 {long_side} 次，短边每条重复 {short_side} 次，每条边后面转一个直角。", "四条边各用一个重复积木，按长短长短接起来"),
+            _hint(3, "point_to_block", f"四条边一共要走 {a + a + b + b} 次。数数你的程序走满了吗？", "核对四个角是不是都转了直角"),
+        ],
+        "feedback": {
+            "success": "海龟按长边、短边、长边、短边的顺序画完，回到了起点。",
+            "retry": f"按目标轮廓数一数：两条长边、两条短边，一共要走 {a + a + b + b} 次。",
+            "structureMissed": "路线对了。四条边各用一个重复积木，长边和短边的次数不一样。",
+        },
+    }
+
+
 def practice_theme(task: dict[str, Any]) -> str:
     """来源题在练哪个能力：正方形、躲避障碍物、路口判断，还是纯循环。"""
     teaching = task.get("teaching") or {}
@@ -251,17 +298,21 @@ def practice_theme(task: dict[str, Any]) -> str:
 def _candidate(theme: str, level: int, rng: random.Random) -> dict[str, Any]:
     tag = f"p{rng.randrange(1, 9999):04d}"
     if theme == "square":
+        if rng.random() < 0.5:
+            a, b = rng.choice(RECTANGLE_SIZES)
+            return _rectangle_spec(tag, a, b, 90 if rng.random() < 0.7 else -90)
         degrees, laps = SQUARE_VARIANTS[rng.randrange(len(SQUARE_VARIANTS))] if level >= 3 \
             else SQUARE_VARIANTS[rng.randrange(4)]
         return _square_spec(tag, degrees, laps)
     if theme == "obstacle":
-        low, high = {1: (2, 3), 2: (2, 5), 3: (3, 7)}[level]
+        low, high = {1: (2, 4), 2: (2, 8), 3: (3, 12)}[level]
         return _obstacle_spec(tag, rng.randint(low, high))
     if theme == "crossroad":
-        before = rng.choice(CROSS_BEFORE[: 2 + level])
-        after = rng.choice(CROSS_AFTER[: 1 + level])
+        before = rng.choice(CROSS_BEFORE[: 2 * level + 1])
+        after = rng.choice(CROSS_AFTER[: level + 1])
         return _crossroad_spec(tag, before, after, 90 if rng.random() < 0.6 else -90)
-    low, high = {1: (3, 5), 2: (4, 8), 3: (6, 12)}[level]
+    # 「走几步」是这一课的核心参数：步子越大，越能逼出循环。
+    low, high = {1: (3, 8), 2: (6, 14), 3: (10, 20)}[level]
     steps = rng.choice([value for value in LOOP_STEPS if low <= value <= high])
     return _loop_spec(tag, steps)
 
@@ -324,7 +375,7 @@ def _model_prompt(bundle, source_task: dict[str, Any], difficulty: int) -> list[
         "difficulty": difficulty,
         "blockVocabulary": vocabulary,
         "output": {
-            "family": "loop_move | square_turn | crossroad_turn | obstacle_detour | 自定义短标识",
+            "family": "loop_move | square_turn | rectangle_turn | crossroad_turn | obstacle_detour | 自定义短标识",
             "title": "不超过 20 字",
             "objective": "给孩子看的一句话目标，不超过 160 字，不要写出答案",
             "stageScene": "beach | grid | road",
@@ -343,6 +394,7 @@ def _model_prompt(bundle, source_task: dict[str, Any], difficulty: int) -> list[
             "motion.move 每次走 1 步；control.repeat 用 inputs.times；motion.turn_left / motion.turn_right 用 inputs.degrees（0 到 180）；",
             "control.if 用 inputs.condition 放一块判断积木：sense.at_label / sense.not_at_label（inputs.label 取「路口/岔路/终点/起点」）或 sense.front_obstacle / sense.front_clear。",
             "用「如果」的题必须在 elements 里放对应的标签；躲避障碍物的题要放 obstacle，且石头不能压在 route 上。",
+            "rectangle_turn 表示长方形：两条边的重复次数必须不同，四个角各转一个直角。",
             "route 必须与 referenceRoot 实际走出的拐点完全一致。",
             "题面不要出现 blockId、字段名或做法答案。",
         ],

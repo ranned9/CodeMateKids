@@ -55,6 +55,14 @@
           "check": {"object": "stage", "field": "x", "op": "eq", "value": 4}
         }
       ],
+      "structureCriteria": [
+        {
+          "code": "loop_wraps_move",
+          "description": "把「向前走」放进重复积木里，让循环重复这一步",
+          "pattern": "action_outside_loop",
+          "check": {"kind": "motion.move", "inside": "control.repeat", "only": true}
+        }
+      ],
       "commonErrors": [
         {
           "errorPattern": "loop_count_mismatch",
@@ -106,6 +114,7 @@
         "badge": "迁移挑战",
         "goalLabel": "正方形",
         "stageGoal": {"scene": "grid", "route": [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]},
+        "pathCriteria": true,
         "knowledgePointIds": ["kp.loop"],
         "feedback": {
           "success": "海龟走完了四条边，前进和转弯也在同一个循环里。",
@@ -200,7 +209,8 @@
         }
       ],
       "commonErrors": [
-        {"errorPattern": "unknown", "linkedHintLevels": [1, 2, 3], "description": "在路口之前或之后转了弯，或转弯没有放进「如果」"},
+        {"errorPattern": "turn_off_marker", "linkedHintLevels": [1, 2], "description": "在路口之前或之后转了弯"},
+        {"errorPattern": "branch_not_used", "linkedHintLevels": [2, 3], "description": "转弯没有放进「如果」"},
         {"errorPattern": "program_invalid", "linkedHintLevels": [1], "description": "「如果」里还没有放判断积木"}
       ],
       "hintLadder": [
@@ -211,7 +221,7 @@
       "variantOf": "main",
       "nextTaskId": "branch-obstacle",
       "ageNote": "先动一步再判断，单步观察条件成立时才执行转弯。",
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed"
     },
     {
       "taskId": "branch-obstacle",
@@ -262,7 +272,7 @@
         }
       ],
       "commonErrors": [
-        {"errorPattern": "unknown", "linkedHintLevels": [1, 2, 3], "description": "没有绕开石头，或者前进没有放进「重复执行直到」"},
+        {"errorPattern": "action_outside_loop", "linkedHintLevels": [2], "description": "前进没有放进「重复执行直到」"},
         {"errorPattern": "program_invalid", "linkedHintLevels": [1], "description": "「重复执行直到」里还没有放判断积木"}
       ],
       "hintLadder": [
@@ -273,12 +283,12 @@
       "variantOf": "main",
       "nextTaskId": null,
       "ageNote": "「重复执行直到」把“走几步”换成“走到什么时候”，先想清楚要停在哪。",
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed"
     }
   ],
   "otherThemes": [
     {"themeId": "variable", "title": "变量", "status": "coming_soon"}
   ],
   "reviewStatus": "reviewed",
-  "contentVersion": "1.6.0"
+  "contentVersion": "1.8.0"
 }

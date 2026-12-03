@@ -24,9 +24,21 @@ from backend.service.program_digest import digest_program
 from backend.service.startup import check_startup
 from backend.service.task_resolver import resolve
 from backend.service.teaching import (
-    build_learning, described_edit, edit_signatures, execution_failures, learning_key,
-    structure_facts, validate_snapshot,
+    build_learning, described_edit, edit_signatures, execution_causes, learning_key,
+    path_failures, structure_facts, validate_snapshot,
 )
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    """按出现顺序去重：同一句结构提示可能来自结构与练习两条路径。"""
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in items:
+        text = str(item).strip()
+        if text and text not in seen:
+            seen.add(text)
+            result.append(text)
+    return result
 from backend.session.store import SessionStore
 from backend.tutor.enums import Support
 
@@ -158,7 +170,9 @@ class RunManager:
 
         limits = self._clamp_limits(payload.get("limits"))
         digest = digest_program(program) if key else None
-        support = Support.UNKNOWN if (key or task.get("programCriteria") or task.get("executionCriteria")) else None
+        support = Support.UNKNOWN if (
+            key or task.get("programCriteria") or task.get("structureCriteria") or task.get("executionCriteria")
+        ) else None
         hint_level = None
         if key:
 
@@ -262,25 +276,55 @@ class RunManager:
                 stage={"elements": task_stage_elements(context.task_snapshot)},
                 **({"take_step": context.take_step} if context.debug else {}),
             )
-            success, failures = evaluate_criteria(context.task_snapshot, result.get("objects", []))
+            stage_success, stage_failures = evaluate_criteria(context.task_snapshot, result.get("objects", []))
+            failures = list(stage_failures)
+            teaching_notes: list[str] = []
             structure = None
             task = context.task_snapshot
             practice_structure = practice_structure_failures(task, program, result) if task.get("practice") else None
-            if practice_structure:
-                failures.extend(practice_structure)
-            if context.learning_key or task.get("programCriteria") or task.get("executionCriteria"):
+            if (context.learning_key or task.get("programCriteria") or task.get("practice")
+                    or task.get("structureCriteria") or task.get("executionCriteria")
+                    or (task.get("teaching") or {}).get("pathCriteria")):
                 roots = program_roots(program, runnable_only=True)
                 structure = structure_facts(roots, task)
                 if structure["structure_met"] is False:
-                    failures.append("把前进和转弯按顺序放进同一个重复积木，每次转一个直角。")
+                    teaching_notes.extend(
+                        structure.get("structure_failures")
+                        or ["把前进和转弯按顺序放进同一个重复积木，每次转一个直角。"]
+                    )
                 if task.get("executionCriteria") and result.get("status") == "completed":
-                    missed = execution_failures(roots, task, result)
-                    structure["structure_met"] = not missed and structure["structure_met"] is not False
-                    failures.extend(missed)
+                    causes = execution_causes(roots, task, result)
+                    if causes is None:
+                        # 轨迹不可核对：判不了就不放行，也不编原因。
+                        failures.append("这次没有记录到完整的动作，可以试试用更少的积木再跑一次。")
+                    else:
+                        structure["execution_causes"] = causes
+                        timing = [cause for cause in causes if cause.get("dimension") == "timing"]
+                        structural = [cause for cause in causes if cause.get("dimension") == "structure"]
+                        failures.extend(cause["description"] for cause in timing)
+                        teaching_notes.extend(cause["description"] for cause in structural)
+                        structure["structure_met"] = (
+                            structure["structure_met"] is not False and not structural
+                        )
+                # 路线判据只在"其它条件都满足"时才看：没走到目标时再报路线只会添乱。
+                if stage_success and (task.get("teaching") or {}).get("pathCriteria"):
+                    path_missed = path_failures(roots, task, result)
+                    if path_missed is None:
+                        # 轨迹不可核对：判不了就不放行。
+                        failures.append("这次没有记录到完整的动作，可以试试用更少的积木再跑一次。")
+                    else:
+                        failures.extend(path_missed)
                 if practice_structure is not None:
-                    structure["structure_met"] = not practice_structure
-            result["success"] = bool(success and not failures and result.get("status") == "completed")
+                    structure["structure_met"] = (
+                        structure["structure_met"] is not False and not practice_structure
+                    )
+                    # 有命名判据的生成题以命名判据为准，别再叠一条"动作序列不匹配"。
+                    if not task.get("programCriteria"):
+                        teaching_notes.extend(practice_structure)
+            # 任务完成只看"做到没有"；"写得够不够省力"记成教学目标，不挡完成。
+            result["success"] = bool(stage_success and not failures and result.get("status") == "completed")
             result["failures"] = failures
+            result["teachingNotes"] = _dedupe(teaching_notes)
             result["memoryLimitMode"] = result.get("memoryLimitMode", "unavailable")
             self._complete(context, program, result, structure)
         except Exception as exc:  # noqa: BLE001 - 编排异常必须收敛为崩溃终态
@@ -292,7 +336,10 @@ class RunManager:
             self._finalize_run(context, started)
 
     def _complete(self, context: RunContext, program: dict, result: dict, structure: dict | None = None) -> None:
-        if context.learning_key or context.task_snapshot.get("programCriteria") or context.task_snapshot.get("executionCriteria"):
+        if (context.learning_key or context.task_snapshot.get("programCriteria")
+                or context.task_snapshot.get("structureCriteria")
+                or context.task_snapshot.get("executionCriteria")
+                or (context.task_snapshot.get("teaching") or {}).get("pathCriteria")):
             try:
                 learning = build_learning(
                     program=program, task=context.task_snapshot, run_result=result,
@@ -387,9 +434,12 @@ class RunManager:
         if outcome == "succeeded" and not result.get("success"):
             outcome = "failed"
         task_id = context.task_id
+        learning = result.get("learning") or {}
+        structure_met = learning.get("structureMet")
         context.session.record_attempt(
             task_id, context.request_id, outcome, context.hint_level,
             support=context.support, content_version=context.content_version,
+            structure_met=structure_met,
         )
         objects = result.get("objects") or []
         steps = next((item.get("steps") for item in objects if isinstance(item, dict) and item.get("id") == "stage"), None)
@@ -401,6 +451,10 @@ class RunManager:
             observed = "这次没有读到舞台的步数。"
             interpretation = "可以重新运行后再观察。"
             confidence = 1.0
+        elif outcome == "succeeded" and structure_met is False:
+            observed = f"本次运行角色累计走了 {steps} 步，达到目标，但写法还没用上题目要求的循环或分支"
+            interpretation = "结果做到了，写法这条教学目标还差一步；可以引导用更省力的写法"
+            confidence = 0.85
         elif outcome == "succeeded":
             observed = f"本次运行角色累计走了 {steps} 步，达到任务成功标准"
             interpretation = "孩子在这一次任务中达成了可见目标"
@@ -423,7 +477,6 @@ class RunManager:
             knowledge_point_id=next(iter(task.get("teaching", {}).get("knowledgePointIds", [])), "kp.loop"),
         )
         if context.session.student_id and context.learning_key:
-            learning = result.get("learning") or {}
             context.session.observe(
                 context.learning_key, task.get("teaching", {}).get("knowledgePointIds", []),
                 "run", context.request_id, "run_result",
@@ -437,6 +490,14 @@ class RunManager:
             )
             if not context.session.memory_available:
                 result["memorySaved"] = False
+                # 孩子界面上不再提示这件事；写进开发日志方便排查。
+                write_log(self.settings, {
+                    "event": "memory_save_failed",
+                    "requestId": context.request_id,
+                    "category": "storage",
+                    "contentVersion": context.content_version,
+                    "appVersion": self.settings.app_version,
+                })
 
     def _log_finished_safely(self, context: RunContext, started: float) -> None:
         try:

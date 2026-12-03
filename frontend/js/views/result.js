@@ -1,5 +1,5 @@
 /** 结果区：简短结论、可展开的运行证据与下一步引导。 */
-import { buildResultSummary, deriveTargetMoves } from "../ux/resultSummary.js";
+import { buildResultSummary, deriveTargetMoves, resultTone } from "../ux/resultSummary.js";
 import { completeStraightTail } from "../ux/stageRoute.js";
 import { LOOP_OBSERVATION } from "../ux/loopEvidence.js";
 import { appendDiv, appendList, appendParagraph, clearNode } from "../util/dom.js";
@@ -35,19 +35,21 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   }
   const ownership = state.lastResultOwnership || "current";
   const summary = buildResultSummary({ data, task, ownership });
+  const tone = resultTone({ data, ownership });
+  const structureMissed = data.learning?.structureMet === false;
 
-  const success = Boolean(data.success);
   const status = document.createElement("p");
-  status.className = `result-status ${ownership === "stale" ? "warn" : success ? "ok" : "bad"}`;
+  status.className = `result-status ${tone}`;
   status.setAttribute("data-result-ownership", ownership);
+  status.setAttribute("role", "status");
   if (ownership === "stale") {
     status.textContent = summary.staleLabel;
   } else if (data.status === "cancelled") {
     status.textContent = "这轮已停止。";
   } else if (data.error) {
     status.textContent = "这轮需要再试一下。";
-  } else if (data.status === "completed" && success) {
-    status.textContent = "这次做到了！";
+  } else if (data.status === "completed" && data.success) {
+    status.textContent = structureMissed ? "做到了，还能更省力" : "这次做到了！";
   } else if (data.status === "completed") {
     status.textContent = "还没达到目标。";
   } else {
@@ -65,6 +67,10 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   if (facts.length) appendDiv(container, facts.join("，"), "result-line");
   if (summary.reasonLine) appendDiv(container, summary.reasonLine, "result-line result-reason");
   if (summary.detachedLine) appendDiv(container, summary.detachedLine, "result-line result-reason");
+  // 写法建议只在"做到了"时出现在结论卡里：没做到时说"更省力"会跑题。
+  if (summary.teachingLine && ownership === "current" && data.success) {
+    appendDiv(container, summary.teachingLine, "result-line result-teach");
+  }
 
   const observations = document.createElement("div");
   observations.className = "result-block";
@@ -72,8 +78,6 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   appendDiv(observations, summary.goalLine);
   if (data.loopBlockId) {
     appendDiv(observations, LOOP_OBSERVATION);
-  } else if (data.status === "completed" && data.success && task?.teaching?.suggestedStepsPerMove) {
-    appendDiv(observations, "再看看前进积木是不是放在重复里。");
   }
   const stage = data.objects?.find((item) => item.id === "stage");
   callbacks.details?.appendChild(observations);
@@ -156,7 +160,9 @@ export function renderResult(container, state, task, data, callbacks = {}) {
   if (target && ownership === "current" && callbacks.onLocate) {
     addAction(data.error ? "定位积木" : "看看重复里的前进", () => callbacks.onLocate(target), detailActions);
   }
-  if (summary.nextAction === "hint") {
+  if (summary.nextAction === "improve") {
+    addAction("改一改", callbacks.onBackToBlocks);
+  } else if (summary.nextAction === "hint") {
     addAction(callbacks.hintLabel || "给我一点提示", callbacks.onHint);
   } else if (summary.nextAction === "nextTask") {
     if (callbacks.onNextTask) {
@@ -180,7 +186,7 @@ export function renderResult(container, state, task, data, callbacks = {}) {
 }
 
 /** 所有任务共用二维舞台：运行前画出目标，运行后画实际路线；分步查看和单步调试画到当前这一步。 */
-export function updateObjectView(elements, objects, task = null, learning = null, replayFrame = null, debugPath = null) {
+export function updateObjectView(elements, objects, task = null, learning = null, replayFrame = null, debugPath = null, settled = null) {
   const stage = (objects || []).find((item) => item.id === "stage");
   let actions = debugPath ?? learning?.replay?.actions ?? [];
   // 后端只给了前几轮时，能确定是一直往前走的就把剩下的路线补齐，舞台画到最终位置。
@@ -199,6 +205,7 @@ export function updateObjectView(elements, objects, task = null, learning = null
       goal: task?.teaching?.stageGoal ?? null,
       goalLabel: task?.teaching?.goalLabel ?? null,
       blocked: stage?.blocked ?? 0,
+      succeeded: settled,
     }).note;
   }
   if (!elements.meta) return;

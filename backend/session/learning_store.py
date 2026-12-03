@@ -12,12 +12,13 @@ from pathlib import Path
 
 from backend.infra.errors import ApiError
 
+LOCAL_PROFILE_NAME = "本机学生"
+
 
 class LearningStore:
     def __init__(self, path: Path):
         self.path = path
         self._schema_lock = threading.Lock()
-        self._initialized = False
 
     @contextmanager
     def _transaction(self):
@@ -27,9 +28,9 @@ class LearningStore:
                 connection.row_factory = sqlite3.Row
                 connection.execute("PRAGMA foreign_keys = ON")
                 with self._schema_lock:
-                    if not self._initialized:
-                        self._initialize(connection)
-                        self._initialized = True
+                    # 每次都确认一次表结构：数据库文件被删掉或替换后能自动重建，
+                    # 不能靠进程内的"已初始化"标记一直跳过。
+                    self._initialize(connection)
                 with connection:
                     yield connection
         except (sqlite3.Error, OSError) as exc:
@@ -82,6 +83,17 @@ class LearningStore:
         with self._transaction() as connection:
             connection.execute("INSERT INTO students VALUES (?, ?, ?)", (student_id, display_name, _now()))
         return {"studentId": student_id, "displayName": display_name}
+
+    def ensure_local_profile(self, display_name: str = LOCAL_PROFILE_NAME) -> dict:
+        """本机工作台固定使用的那条档案：首次启动建立，之后复用。
+
+        工作台只服务一个学生，界面上也不提供档案切换；这条档案让运行观察有归属可写，
+        又不引入"多学生"语义。存储不可用时由调用方降级为无记忆会话。
+        """
+        for row in self.list_students():
+            if row["displayName"] == display_name:
+                return row
+        return self.create_student(display_name)
 
     def has_student(self, student_id: str) -> bool:
         with self._transaction() as connection:

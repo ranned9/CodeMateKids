@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -15,6 +16,7 @@ from backend.api.security import require_local_same_origin
 from backend.api.student_context import StudentSessions
 from backend.infra.config import BASE_DIR, Settings, load_settings
 from backend.infra.errors import ApiError, fail
+from backend.infra.logging import write_log
 from backend.service.run import RunManager
 from backend.service.speech import SpeechService
 from backend.session.store import SessionStore
@@ -34,6 +36,29 @@ class FrontendFiles(StaticFiles):
         return response
 
 
+def _ensure_local_profile(settings: Settings, learning: LearningStore) -> str | None:
+    """取本机默认档案；存储不可用时返回 None，课堂照常但学习观察不落库。"""
+    try:
+        return str(learning.ensure_local_profile()["studentId"])
+    except ApiError as exc:
+        write_log(settings, {"event": "learning_profile_unavailable", "category": exc.code})
+        return None
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    """档案与记忆在服务启动时绑定；只构造 app（如导入模块）不触碰数据库。"""
+    _bind_local_profile(app, app.state.settings)
+    yield
+
+
+def _bind_local_profile(app: FastAPI, settings: Settings) -> None:
+    """启动时把工作台会话接到本机默认档案；存储不可用时保持无记忆会话。"""
+    profile_id = _ensure_local_profile(settings, app.state.learning)
+    app.state.local_profile_id = profile_id
+    app.state.session.bind_memory(profile_id, app.state.learning if profile_id else None, local=True)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(
@@ -41,10 +66,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=settings.app_version,
         docs_url=None,
         redoc_url=None,
+        lifespan=_lifespan,
     )
     app.state.settings = settings
-    app.state.session = SessionStore()
     app.state.learning = LearningStore(settings.learning_db_path)
+    app.state.local_profile_id = None
+    app.state.session = SessionStore()
     app.state.student_sessions = StudentSessions(app.state.learning)
     app.state.conversations = ConversationStore()
     PRACTICE_STORE.reset()

@@ -7,7 +7,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.domain.program import ProgramError, program_roots, task_stage_elements, validate_program
+from backend.domain.program import (
+    IF_KIND, TURN_KINDS, ProgramError, failing_structure_criteria, iter_blocks, program_roots,
+    task_stage_elements, validate_program,
+)
+from backend.domain.practice import path_corners
 from backend.infra.errors import ApiError
 from backend.runner.protocol import MAX_EVENTS
 from backend.service.program_digest import edit_digest
@@ -16,6 +20,7 @@ from backend.tutor.diagnosis import build_facts, classify
 from backend.tutor.enums import Outcome, Pattern, TraceQuality
 from backend.tutor.replay import ReplayResult, analyze
 from backend.tutor.square import inspect
+from backend.tutor.rectangle import inspect_rectangle
 
 
 def learning_key(context: dict[str, Any] | None, bundle, task_id: str) -> str | None:
@@ -80,27 +85,115 @@ def _check_matches(check: dict[str, Any], action: dict[str, Any], task: dict[str
     return True
 
 
-def execution_failures(roots: list[dict[str, Any]], task: dict, result: dict) -> list[str]:
-    rules = task.get("executionCriteria", [])
-    if not rules or result.get("status") != "completed":
+def _execution_causes(replay: ReplayResult, task: dict) -> list[dict[str, Any]]:
+    """把执行条件的失败拆成两个维度：
+
+    - `structure`：动作有没有放进指定容器、整轮次数对不对（写法，记教学目标）；
+    - `timing`：动作有没有发生在指定的格子或标签上（行为，挡完成）。
+    """
+    causes: list[dict[str, Any]] = []
+    for rule in task.get("executionCriteria", []):
+        check = rule["check"]
+        actions = [action for action in replay.actions if action["kind"] == check["kind"]]
+        inside = [
+            action for action in actions
+            if check["inside"] in replay.ancestor_kinds.get(action["blockId"], set())
+        ]
+        placed = [action for action in inside if _check_matches(check, action, task)]
+        repeated = bool(check.get("only")) and len(actions) != 1
+        needs_timing = "atElement" in check or "atKind" in check
+        timing_met = (
+            not needs_timing
+            or any(_check_matches(check, action, task) for action in actions)
+        )
+        structure_met = bool(inside) and not repeated
+        anchor = placed or inside or actions
+        block_id = anchor[0]["blockId"] if anchor else None
+        # 动作一次都没执行时不判"放没放对容器"：那是行为问题，不是写法问题。
+        if actions and not structure_met:
+            causes.append({
+                "code": rule.get("code"),
+                "kind": check["kind"],
+                "dimension": "structure",
+                "reason": "repeated" if inside else "wrong_container",
+                "blockId": block_id,
+                "description": rule["description"],
+            })
+        if not timing_met:
+            causes.append({
+                "code": rule.get("code"),
+                "kind": check["kind"],
+                "dimension": "timing",
+                "reason": "wrong_place" if actions else "missing",
+                "blockId": block_id,
+                "description": rule["description"],
+            })
+    return causes
+
+
+def execution_causes(
+    roots: list[dict[str, Any]], task: dict, result: dict
+) -> list[dict[str, Any]] | None:
+    """执行条件没满足的结构化原因。
+
+    返回 `None` 表示轨迹不可核对：这不是"没原因"，而是判不了，调用方应按判不过处理。
+    """
+    if not task.get("executionCriteria") or result.get("status") != "completed":
         return []
     replay = analyze(
         roots, result.get("events"), result.get("objects"),
         max_actions=MAX_EVENTS, elements=task_stage_elements(task),
     )
     if not replay.replayable:
-        return ["这次没有记录到完整的动作，可以试试用更少的积木再跑一次。"]
-    failures = []
-    for rule in rules:
-        check = rule["check"]
-        actions = [action for action in replay.actions if action["kind"] == check["kind"]]
-        if not any(
-            check["inside"] in replay.ancestor_kinds[action["blockId"]]
-            and _check_matches(check, action, task)
-            for action in actions
-        ) or (check.get("only") and len(actions) != 1):
-            failures.append(rule["description"])
-    return failures
+        return None
+    return _execution_causes(replay, task)
+
+
+def _trace_action_budget(task: dict[str, Any]) -> int:
+    """回放要放得下这道题的动作：按目标路线的步数给预算，短题仍用 12。"""
+    route = ((task.get("teaching") or {}).get("stageGoal") or {}).get("route") or []
+    steps = 0
+    if isinstance(route, list) and len(route) >= 2:
+        steps = sum(
+            abs(pair[1][0] - pair[0][0]) + abs(pair[1][1] - pair[0][1])
+            for pair in zip(route, route[1:])
+            if isinstance(pair[0], list) and isinstance(pair[1], list)
+            and len(pair[0]) == 2 and len(pair[1]) == 2
+        )
+    return max(12, min(MAX_EVENTS, steps + 8))
+
+
+PATH_MISMATCH_HINT = "沿着舞台上的目标路线画：起点、拐弯的位置和最后回到的格子都要对上。"
+
+
+def path_failures(
+    roots: list[dict[str, Any]], task: dict, result: dict
+) -> list[str] | None:
+    """路线判据：把回放拐点与 `stageGoal.route` 逐点比对。
+
+    返回 `None` 表示轨迹不可核对（判不了，调用方按判不过处理）。
+    """
+    teaching = task.get("teaching") or {}
+    if not teaching.get("pathCriteria") or result.get("status") != "completed":
+        return []
+    route = (teaching.get("stageGoal") or {}).get("route")
+    expected = [
+        [int(point[0]), int(point[1])]
+        for point in route or []
+        if isinstance(point, list) and len(point) == 2
+    ]
+    if len(expected) < 2:
+        return []
+    replay = analyze(
+        roots, result.get("events"), result.get("objects"),
+        max_actions=MAX_EVENTS, elements=task_stage_elements(task),
+    )
+    if not replay.replayable:
+        return None
+    observed = path_corners([
+        {"point": [action["x"], action["y"]]} for action in replay.actions
+    ])
+    return [] if observed == expected else [PATH_MISMATCH_HINT]
 
 
 def build_learning(
@@ -115,6 +208,8 @@ def build_learning(
         result = run_result or {}
         status = str(result.get("status") or "") or None
         objects = result.get("objects") or []
+        if max_actions is None:
+            max_actions = _trace_action_budget(task)
 
         roots = program_roots(program, runnable_only=True) if program is not None else []
         report = structure if structure is not None else structure_facts(roots, task)
@@ -159,7 +254,8 @@ def build_learning(
                 "hasMore": replay.has_more or len(actions) < len(replay.actions),
             },
         }
-        if facts.goalKind == "square" or task.get("executionCriteria"):
+        if (facts.goalKind == "square" or task.get("programCriteria")
+                or task.get("structureCriteria") or task.get("executionCriteria")):
             learning.update(routeMet=facts.routeMet, structureMet=facts.structureMet)
         return learning
     except Exception:  # noqa: BLE001 - 教学增强失败必须静默降级
@@ -172,20 +268,54 @@ def _outcome(status: str | None, route_met: bool | None) -> str:
     return Outcome.GOAL_MET.value if route_met else Outcome.GOAL_MISSED.value
 
 
+def _single_block_id(roots: list[dict[str, Any]], kinds: tuple[str, ...]) -> str | None:
+    """整棵树里只有一块时才返回它的编号：锚点要唯一，多块就不指。"""
+    matches = [
+        node.get("blockId")
+        for root in roots for node, _ in iter_blocks(root)
+        if node.get("kind") in kinds
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+RECTANGLE_HINT = "两条边要分别放进两个重复积木，次数一个长一个短，四个角各转一个直角。"
+
+
 def structure_facts(roots: list[dict[str, Any]], task: dict[str, Any]) -> dict[str, Any]:
     teaching = task.get("teaching") or {}
     square_task = "square_single_repeat" in task.get("programCriteria", [])
+    rectangle_task = "rectangle_two_sides" in task.get("programCriteria", [])
+    rules = task.get("structureCriteria") or []
     report = inspect(roots, teaching.get("suggestedStepsPerMove"))
+    rectangle = inspect_rectangle(roots) if rectangle_task else None
+    failed_rules = failing_structure_criteria(roots, rules)
+    met_values: list[bool] = []
+    structure_failures = [
+        str(rule.get("description") or "再看看积木的摆放位置") for rule in failed_rules
+    ]
+    if square_task:
+        met_values.append(report.structure_met)
+    if rectangle is not None:
+        met_values.append(rectangle.structure_met)
+        if not rectangle.structure_met:
+            structure_failures.append(RECTANGLE_HINT)
+    if rules:
+        met_values.append(not failed_rules)
+    patterns = [rule.get("pattern") for rule in failed_rules if isinstance(rule.get("pattern"), str)]
     return {
-        "structure_met": report.structure_met if square_task else None,
+        "structure_met": all(met_values) if met_values else None,
+        "structure_failures": structure_failures,
+        "structure_pattern": patterns[0] if patterns else None,
         "simple_move_loop": report.simple_move_loop,
         "outside_moves": report.outside_moves,
         "repeat_times": report.repeat_times,
         "steps_per_move": report.steps_per_move,
         "loop_body_has_move": report.loop_body_has_move,
-        "loop_id": report.loop_id,
+        "loop_id": report.loop_id or (rectangle.loop_id if rectangle is not None else None),
         "move_id": report.move_id,
         "outside_move_id": report.outside_move_id,
+        "turn_id": _single_block_id(roots, TURN_KINDS),
+        "if_id": _single_block_id(roots, (IF_KIND,)),
     }
 
 
@@ -195,6 +325,8 @@ def teaching_anchor(pattern: str, structure: dict[str, Any]) -> str | None:
         Pattern.LOOP_COUNT_MISMATCH: "loop_id",
         Pattern.MOVE_STEPS_MISMATCH: "move_id",
         Pattern.SQUARE_LOOP_STRUCTURE: "loop_id",
+        Pattern.TURN_OFF_MARKER: "turn_id",
+        Pattern.BRANCH_NOT_USED: "if_id",
     }.get(pattern)
     return structure.get(key) if key else None
 

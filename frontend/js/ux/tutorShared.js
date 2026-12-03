@@ -12,7 +12,6 @@ export const ACTION_LABEL = {
   explain: "讲解",
   offer_variant: "换一个练习",
   stop_guidance: "自己试试",
-  edit_block: "修改一处积木",
 };
 
 export function addButton(parent, label, handler) {

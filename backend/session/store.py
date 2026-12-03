@@ -28,7 +28,13 @@ def _now() -> str:
 
 
 class SessionStore:
-    def __init__(self, student_id: str | None = None, memory: LearningStore | None = None) -> None:
+    def __init__(
+        self,
+        student_id: str | None = None,
+        memory: LearningStore | None = None,
+        *,
+        local_profile: bool = False,
+    ) -> None:
         self._lock = threading.Lock()
         self.session_started_at = _now()
         self.evidence: list[dict[str, Any]] = []
@@ -40,7 +46,18 @@ class SessionStore:
         self.teaching = TeachingStore()
         self.student_id = student_id
         self.memory = memory
+        # 只有"本机默认档案"可以在数据库被重建后自动补一条；带档案头的学生不这么做。
+        self.local_profile = local_profile
         self.memory_available = True
+
+    def bind_memory(
+        self, student_id: str | None, memory: LearningStore | None, *, local: bool = False
+    ) -> None:
+        """把会话接到某个档案上（应用启动时调用）；不换对象，运行管理器持有的引用继续有效。"""
+        with self._lock:
+            self.student_id = student_id
+            self.memory = memory
+            self.local_profile = local
 
     def observe(self, scope: str | None, points: list[str], source: str, source_id: str,
                 kind: str, details: dict) -> None:
@@ -49,9 +66,26 @@ class SessionStore:
         try:
             self.memory.observe(self.student_id, scope, points, source, source_id, kind, details)
         except ApiError:
-            self.memory_available = False
+            # 数据库文件可能在运行中被删掉重建，本机默认档案就没了：重建一条再写一次。
+            if not self.local_profile or not self._rebind_local_profile():
+                self.memory_available = False
+                return
+            try:
+                self.memory.observe(self.student_id, scope, points, source, source_id, kind, details)
+            except ApiError:
+                self.memory_available = False
+            else:
+                self.memory_available = True
         else:
             self.memory_available = True
+
+    def _rebind_local_profile(self) -> bool:
+        try:
+            profile = self.memory.ensure_local_profile()
+        except ApiError:
+            return False
+        self.student_id = str(profile["studentId"])
+        return True
 
     def learning_observations(self, course_id: str, points: list[str]) -> list[dict]:
         if self.memory is None or self.student_id is None:
@@ -156,6 +190,7 @@ class SessionStore:
         *,
         support: str | None = None,
         content_version: str | None = None,
+        structure_met: bool | None = None,
     ) -> dict[str, Any]:
         level = self.highest_hint(task_id) if highest_hint_level is None else int(highest_hint_level)
         attempt = {
@@ -166,6 +201,7 @@ class SessionStore:
             "independent": outcome == "succeeded" and (support == Support.NONE if support is not None else level == 0),
             "support": support,
             "contentVersion": content_version,
+            "structureMet": structure_met,
             "finishedAt": _now(),
         }
         with self._lock:

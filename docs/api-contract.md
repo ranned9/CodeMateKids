@@ -63,8 +63,11 @@
 ## 5. 课程与内容
 
 - `GET /course` 返回 `CMK_COURSE_DIR` 配置的活动课包。旧入口 `GET /course/{course_id}` 仍可用，路径 ID 需与活动课包的 `courseId` 一致。
-- 响应中的 `entryTaskId` 指向主任务。任务的 `nextTaskId`、`successCriteria`、`programCriteria`、`executionCriteria` 和 `teaching` 来自课包。总结按任务链接推荐首个可运行且尚未完成的关卡。
+- 响应中的 `entryTaskId` 指向主任务。任务的 `nextTaskId`、`successCriteria`、`programCriteria`、`structureCriteria`、`executionCriteria` 和 `teaching` 来自课包。总结按任务链接推荐首个可运行且尚未完成的关卡。
 - 执行条件 `{kind:"motion.turn_left", inside:"control.if", atElement:"crossing-main", only:true}` 校验已执行动作属于指定分支，且发生在指定舞台元素所在的格子上；`atKind` 可以换成按标签种类（`路口`/`岔路`/`终点`/`起点`）判定，两者都不写时只核对分支归属。`kind` 取 `motion.turn_left` 或 `motion.turn_right`，两种转向积木的度数都不超过 180 度（`degrees` 记为正数，方向由积木种类决定）。开启 `only` 时整轮只允许该类动作出现一次。后端用完整事件和舞台终态核对，证据不完整时该条件无法通过。
+- 结构条件 `{kind:"motion.move", inside:"control.repeat", only:true}` 只看程序树：必须有一块 `kind` 动作放在 `inside` 容器里；`only` 为真时全树只允许这一块该动作。它不读运行事件，证据不足（画布空、没接到「当开始」）一律判不通过。可选 `pattern` 指定结构没成立时的错因，缺省时由辅导层按步数与结构事实推断。执行条件没满足时，后端按「没做这个动作 / 动作放错容器 / 时机或次数不对」分类，分别对应 `turn_off_marker`、`branch_not_used` 等错因。
+- 命名判据 `programCriteria` 现有两个值：`square_single_repeat`（单一正方形循环）与 `rectangle_two_sides`（长方形：至少两个不同次数的重复、每个循环体只有一块前进、四角各转一个直角、循环外没有前进）。命名判据和结构条件一样只作教学目标，不挡完成。
+- 路线判据 `teaching.pathCriteria: true`（当前只有正方形题打开）：回放拐点必须与 `teaching.stageGoal.route` 逐点一致，不一致记为完成失败（不是教学提示）；轨迹不可核对时按判不过处理。未声明该字段的任务，路线仍只用于展示与偏离提示。
 - 课程加载期对每个任务 `initialProgram` 执行完整程序结构校验：
   - 结构/规模/课程引用错误 → 课程加载失败（既有 `COURSE_VERSION_UNSUPPORTED`，开发者详情含 `task/code/block`）；
   - 含不可运行积木 → 仅该任务 `blocked`，其他任务不受影响。
@@ -91,7 +94,10 @@
 
 - `learningContext.scope` 包含 `contentVersion`、`workspaceId`，也接受 `courseId`、`taskId`。课程版本变化时复用 `COURSE_VERSION_UNSUPPORTED` 错误，提示刷新课程。
 - 运行请求在 `learningContext` 可带最近八个已呈现提示 ID 和 `workspaceSource`。
-- 运行 SSE `result.learning` 包含 `outcome`、`pattern`、`facts`、`traceQuality` 和可空的 `replay`。`replay.actions` 包含积木 ID、动作种类、动作参数、轮次及执行后的舞台状态。正方形和配置了执行条件的任务还返回 `routeMet`、`structureMet`。字段附在浏览器 SSE 结果，运行摘要和作品使用原有格式。
+- 运行 SSE `result.learning` 包含 `outcome`、`pattern`、`facts`、`traceQuality` 和可空的 `replay`。`replay.actions` 包含积木 ID、动作种类、动作参数、轮次及执行后的舞台状态。正方形、配置了结构条件或执行条件的任务还返回 `routeMet`、`structureMet`。字段附在浏览器 SSE 结果，运行摘要和作品使用原有格式。
+- `result.success` 只表示「做到没有」：舞台终态与执行时机都满足才算完成。`result.failures` 因此只装挡住完成的原因；写法类结论（结构条件不满足、动作没放进要求的容器、多做了可以省掉的动作、临时练习的结构对不上）放在 `result.teachingNotes`，不影响 `success`。两条互不覆盖：完成但写法没达标的运行会同时出现 `success=true` 与 `teachingNotes` 非空。
+- 执行条件按两个维度判定：`inside`/`only` 属于写法（进 `teachingNotes`），`atElement`/`atKind` 属于行为（进 `failures`）。轨迹不可核对时按判不过处理，不猜原因。
+- `pattern` 词表 11 项：`program_invalid`、`run_incomplete`、`not_run`、`square_loop_structure`、`action_outside_loop`、`loop_count_mismatch`、`move_steps_mismatch`、`turn_off_marker`、`branch_not_used`、`goal_met`、`unknown`。后两类分支错因只在执行条件没满足且轨迹可核对时出现：「动作放错容器」给 `branch_not_used`，「时机或次数不对」给 `turn_off_marker`（前进类动作仍归 `action_outside_loop`）。
 - 辅导请求可带当前 `program`、`runRequestId` 和 `seenHintIds`。回复用 `controls` 给出本轮可用的后续动作：`locate_block` 带积木 ID，`replay` 带运行 ID；`hintId` 只在给出提示层级时出现。定位与回放只使用属于当前工作区的程序和结果。
 - 课程总结返回 `nextTaskId`。配置迁移题时还返回带任务标题的 `transfer`，有可引用的观察时补充 `observation`。已验证提示记为 `assisted`。任务工作区明确上报空列表时记为 `none`。缺少帮助证据时记为 `unknown`。
 - 模型回复只用于生成课堂文字。解析失败、超时或措辞不合规时回退到本地回复，`fallbackReason` 记录原因，`mode` 说明实际来源。
@@ -151,11 +157,12 @@
 
 ## 10. AI 老师对话与会话身份
 
-- 工作台只服务一个学生，界面上没有档案切换与“新建档案”。请求不再携带 `X-CMK-Student-Id`，课堂使用共享会话；下文的档案接口保留给脚本与旧客户端。
+- 工作台只服务一个学生，界面上没有档案切换与“新建档案”。请求不再携带 `X-CMK-Student-Id`，课堂使用共享会话；这条会话在启动时绑定本机默认档案（显示名 `本机学生`），运行观察因此有归属可写。下文的档案接口保留给脚本与旧客户端。
+- 启动检查新增 `tutorMemoryEnabled`：本机默认档案可用时为 `true`；学习库不可用时为 `false`，课堂照常、观察不落库。
 - `POST /api/v1/tutor/chat` 接收任务、学生消息、带轮次 ID 的工作区上下文和可选的选中积木 ID。返回 `message`、`action`、`awaitingAnswer`、`supportLevel` 和有版本归属的 `controls`。服务端可能返回本地回复、`TUTOR_TURN_BUSY` 或 `TUTOR_TURN_CONFLICT`。重试需保留轮次 ID 和快照。
-- 聊天返回 `action=edit_block` 时附带 `edit`，包含积木 ID、参数名称、新旧值和可用的改前运行计数。每轮只允许改动一个现有的次数、步数或角度参数。浏览器核对提交时的工作区和原值后，通过编辑器应用改动、记入撤销记录，并在同一版积木运行完毕后解释实际结果。
+- 聊天回复只给建议，不改画布：返回的 `action` 与 `targetRef` 必须落在本轮 `actions` 清单内，越界时退化为讲解或闲聊。积木的增删改一律由孩子在编辑器里自己完成。
 - `GET /api/v1/students` 读取档案，`POST /api/v1/students` 用昵称创建档案。 `GET /api/v1/students/{studentId}/progress` 返回该档案的学习观察。无效档案返回 `STUDENT_NOT_FOUND`，存储不可用返回 `LEARNING_STORE_UNAVAILABLE`。
-- 带档案的请求使用 `X-CMK-Student-Id`，SSE URL 使用 `studentId`。旧请求可以省略此标识。学生档案和观察使用 `CMK_LEARNING_DB_PATH`，默认 `data/learning.sqlite3`。返回 `memorySaved=false` 表示本轮课堂可以继续，学习观察暂不可保存。
+- 带档案的请求使用 `X-CMK-Student-Id`，SSE URL 使用 `studentId`。旧请求可以省略此标识。学生档案和观察使用 `CMK_LEARNING_DB_PATH`，默认 `data/learning.sqlite3`。返回 `memorySaved=false` 表示本轮课堂可以继续，学习观察暂不可保存；界面不再展示这条提示，只写开发日志 `memory_save_failed`。
 
 [首版开发和验收文档](archive/CodeMateKids_AI老师对话与学习记忆开发文档.md)
 
@@ -224,8 +231,8 @@
 
 ### 12.3 运行与判题的隔离
 
-- 临时练习复用同一套程序校验、Worker 执行与判题路径。它的 `courseRef.taskId` 就是 `practiceId`，`version` 仍是所属课包版本，因此运行、回放与语音朗读都按同一入口解析任务。
-- 判题分两条独立结论：舞台 `x/y/heading/moves/blocked` 由参考解终态反推；动作种类、所在容器与循环轮数由回放比对。命中「路线对、结构错」时给出结构提示，而不是误报成路线错误。
+- 临时练习复用同一套程序校验、Worker 执行与判题路径，并且生成时默认打开路线判据：参考解的拐点在验题期已经与声明路线核对过，孩子运行的拐点也必须一致。它的 `courseRef.taskId` 就是 `practiceId`，`version` 仍是所属课包版本，因此运行、回放与语音朗读都按同一入口解析任务。
+- 判题分两条独立结论：舞台 `x/y/heading/moves/blocked` 由参考解终态反推；动作种类、所在容器与循环轮数由回放比对。命中「路线对、结构错」时给出结构提示（进 `teachingNotes`），不判失败，也不误报成路线错误。
 - 临时练习不计入课堂总结、学习档案与本机观察，也不写入运行尝试记录。
 - 练习工作区不提供作品保存：保存入口提示「做完点返回原题」，避免产生指向不存在任务的 `courseRef`。
 

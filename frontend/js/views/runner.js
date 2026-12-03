@@ -311,7 +311,8 @@ export function createRunner({
     state.lastResultOwnership = classifyResult({ state, record: runContext });
     if (elements.objectView) {
       const objects = data.objects?.length ? data.objects : debug?.stage ? [debug.stage] : [];
-      updateObjectView(elements.objectView, objects, task, data.learning, null, debug?.path);
+      // 舞台的"回到起点"徽标以判题结论为准：闭合不等于做对。
+      updateObjectView(elements.objectView, objects, task, data.learning, null, debug?.path, data.success === true);
     }
     renderResult(elements.result, state, task, data, getResultActions());
   }
@@ -400,9 +401,6 @@ export function createRunner({
         toast("运行完成，和目标比一比。");
       } else {
         toast("程序没有跑完，看看结果区的建议。");
-      }
-      if (data.memorySaved === false) {
-        toast("这次运行已结束，学习进度暂未保存。", true);
       }
       updateControls();
       refresh();

@@ -86,6 +86,7 @@ def test_cancelled_attempt_is_not_success(app) -> None:
 def test_timeout_run_only_records_unfinished_fact(tmp_path) -> None:
     env = {
         "CMK_LOG_DIR": str(tmp_path / "logs"),
+        "CMK_LEARNING_DB_PATH": str(tmp_path / "data" / "learning.sqlite3"),
         "CMK_COURSE_DIR": str((tmp_path / "missing").resolve()),
         "CMK_RUN_WALL_MS": "200",
     }

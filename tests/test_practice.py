@@ -13,7 +13,8 @@ from backend.service.practice_agent import _crossroad_spec, build_practice, loca
 from backend.service.practice_verify import verify
 from tests.helpers import drain, node, program, submit
 from tests.test_classroom_chat import _post
-from tests.test_teaching import _browser_headers
+from tests.test_teaching import _browser_headers, _distance_program, _learning_scope
+from tests.test_teaching import _run as _run_with_scope
 
 GUEST_A = "guest-" + "a" * 32
 GUEST_B = "guest-" + "b" * 32
@@ -50,10 +51,11 @@ def _loop_program(task_id: str, times: int) -> dict:
 
 
 def _flat_program(task_id: str, steps: int) -> dict:
-    return program(
-        node("p-start", "event.start", {}, nxt=node("p-move", "motion.move", {"steps": steps})),
-        task_id,
-    )
+    """同样是走 `steps` 步，但不用循环：用来验证"结果对、写法不同"的处理。"""
+    current = node(f"p-move-{steps - 1}", "motion.move", {})
+    for index in reversed(range(steps - 1)):
+        current = node(f"p-move-{index}", "motion.move", {}, nxt=current)
+    return program(node("p-start", "event.start", {}, nxt=current), task_id)
 
 
 def _run(client, snapshot: dict, request_id: str) -> dict:
@@ -111,6 +113,24 @@ def test_practice_falls_back_when_disabled(client, app) -> None:
     assert error["code"] == "PRACTICE_UNAVAILABLE"
 
 
+def test_long_walk_practice_keeps_every_replay_action(client, app) -> None:
+    """难度 3 的走步题可以到 20 步；回放不能被 12 个动作截断。"""
+    created = _create(client, app, difficulty=3)
+    task = _open(client, app, created["practiceId"])["task"]
+    steps = _target_steps(task)
+    assert 10 <= steps <= 20, steps
+
+    scope = _learning_scope(client, task["taskId"], workspace=f"ws-{created['practiceId']}")
+    flat = _run_with_scope(
+        client, scope, _flat_program(task["taskId"], steps), f"run-{created['practiceId']}-long-flat",
+    )
+    assert flat["success"] is True
+    replay = flat["learning"]["replay"]
+    assert replay and len(replay["actions"]) == steps, "长题要能全部回放"
+    assert replay["hasMore"] is False
+    assert flat["teachingNotes"]
+
+
 def test_correct_solution_passes_and_wrong_structure_is_flagged(client, app) -> None:
     created = _create(client, app)
     task = _open(client, app, created["practiceId"])["task"]
@@ -122,8 +142,9 @@ def test_correct_solution_passes_and_wrong_structure_is_flagged(client, app) -> 
 
     flat = _run(client, _flat_program(task["taskId"], steps), f"run-{created['practiceId']}-flat")
     assert flat["status"] == "completed"
-    assert flat["success"] is False
-    assert any("重复" in item for item in flat["failures"])
+    # 直排也走到终点：算完成，"没用循环"记成教学目标提示。
+    assert flat["success"] is True
+    assert any("重复" in item for item in flat["teachingNotes"])
 
 
 def test_practice_run_stays_out_of_summary(client, app) -> None:

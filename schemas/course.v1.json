@@ -86,6 +86,26 @@
         }
       }
     },
+    "structureCriterion": {
+      "type": "object",
+      "required": ["code", "description", "check"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {"type": "string", "minLength": 1, "maxLength": 64},
+        "description": {"type": "string", "minLength": 1, "maxLength": 160},
+        "pattern": {"type": "string", "minLength": 1, "maxLength": 40},
+        "check": {
+          "type": "object",
+          "required": ["kind", "inside"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["motion.move", "motion.turn_left", "motion.turn_right"]},
+            "inside": {"enum": ["control.if", "control.else", "control.repeat", "control.repeat_until"]},
+            "only": {"type": "boolean"}
+          }
+        }
+      }
+    },
     "executionCriterion": {
       "type": "object",
       "required": ["code", "description", "check"],
@@ -183,6 +203,10 @@
           "type": "array",
           "items": {"$ref": "#/$defs/executionCriterion"}
         },
+        "structureCriteria": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/structureCriterion"}
+        },
         "commonErrors": {
           "type": "array",
           "minItems": 2,
@@ -209,6 +233,7 @@
             "goalLabel": {"type": "string", "minLength": 1, "maxLength": 24},
             "stageView": {"enum": ["track", "path"], "deprecated": true, "description": "已停用：所有任务都用二维舞台。旧课包里的这个字段会被忽略。"},
             "useHintLadder": {"type": "boolean"},
+            "pathCriteria": {"type": "boolean", "description": "为真时把 stageGoal.route 当判据：回放拐点必须与路线逐点一致。"},
             "stageGoal": {
               "type": "object",
               "required": ["scene", "route"],
@@ -218,12 +243,12 @@
                 "route": {
                   "type": "array",
                   "minItems": 2,
-                  "maxItems": 20,
+                  "maxItems": 40,
                   "items": {
                     "type": "array",
                     "minItems": 2,
                     "maxItems": 2,
-                    "items": {"type": "integer", "minimum": -20, "maximum": 20}
+                    "items": {"type": "integer", "minimum": -40, "maximum": 40}
                   }
                 },
                 "elements": {
@@ -287,7 +312,7 @@
         },
         "programCriteria": {
           "type": "array",
-          "items": {"enum": ["square_single_repeat"]}
+          "items": {"enum": ["square_single_repeat", "rectangle_two_sides"]}
         },
         "ageNote": {"type": "string"},
         "reviewStatus": {"enum": ["draft", "reviewed"]}

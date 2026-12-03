@@ -223,11 +223,15 @@ nav.task-tabs[data-primary="true"]:focus-visible { outline-offset: 4px; }
 .control-panel .result-panel { margin-top: 10px; }
 #result-content { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 8px 10px 8px 12px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--line); }
 #result-content:has(.result-status.ok) { background: #E3F1E1; border-color: #BFDDBF; }
-#result-content:has(.result-status.bad) { background: var(--coral-soft); border-color: #F2C4B1; }
 #result-content:has(.result-status.warn) { background: #FFF3DC; border-color: #F0DCAA; }
+#result-content:has(.result-status.bad) { background: var(--coral-soft); border-color: #F2C4B1; }
+/* 上次运行不是评价，是"这张卡过期了"：中性灰 + 虚线，把黄色让给"方法没达标" */
+#result-content:has(.result-status.muted) { background: #F4F4F2; border-color: #E1E1DA; border-left: 2px dashed #C8C8C0; }
 #result-content > .result-status { margin: 0; font-size: var(--font-body); white-space: nowrap; }
 #result-content > .result-line { flex: 1 1 120px; min-width: 0; font-size: var(--font-small); color: var(--ink-soft); }
 #result-content > .result-reason { color: var(--ink); font-weight: 600; }
+/* 写法建议与结论同框：做到了也顺手说下一步怎么更省力 */
+#result-content > .result-teach { color: var(--ink); }
 #result-content > .result-next-actions { margin: 0 0 0 auto; }
 #result-content > .result-next-actions button { min-height: 30px; padding: 2px 10px; font-size: var(--font-small); }
 #result-content > .muted { font-size: var(--font-small); }
@@ -622,6 +626,7 @@ nav.task-tabs[data-primary="true"]:focus-visible { outline-offset: 4px; }
 .result-status.warn { color: var(--warn); }
 .result-status.ok { color: var(--ok); }
 .result-status.bad { color: var(--danger); }
+.result-status.muted { color: var(--ink-soft); }
 .result-block { margin-top: 8px; font-size: var(--font-small); line-height: 1.6; }
 .result-block h4 { margin: 8px 0 4px; font-size: var(--font-small); color: var(--ink-soft); font-weight: 600; }
 .result-output {

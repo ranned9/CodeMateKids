@@ -148,10 +148,12 @@ def test_reaching_the_end_without_the_loop_explains_why(client) -> None:
     assert result["status"] == "completed"
     stage = result["objects"][0]
     assert (stage["x"], stage["y"], stage["heading"], stage["moves"], stage["blocked"]) == (5, 1, 0, 6, 0)
-    assert result["success"] is False, "没用循环不该判过"
-    assert result["failures"], "判不过必须说清原因"
-    assert "重复执行直到" in result["failures"][0]
-    assert result["failures"][0] in task["executionCriteria"][0]["description"]
+    # 结果做到就算完成；"有没有用「重复执行直到」"改成教学目标提示。
+    assert result["success"] is True
+    assert result["failures"] == []
+    assert result["teachingNotes"], "没用循环必须留下结构提示"
+    assert "重复执行直到" in result["teachingNotes"][0]
+    assert result["teachingNotes"][0] in task["executionCriteria"][0]["description"]
 
 
 def test_negative_judgement_blocks() -> None:

@@ -46,12 +46,12 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 
 项目 ID、AK、SK 均配置后才启用语音。区域默认为北京四。语音停用时 Demo 正常启动，学生照常打字聊天。更改配置后重启服务即可生效。AK/SK 通过后端环境变量传入。 [语音对话开发文档](archive/CodeMateKids_AI老师语音对话开发文档.md)
 
-不想每次新开终端都重设变量时，把 4 个值写进 `logs\sis.env.local`（`logs/` 已被 Git 忽略），用一键启动。模板见 `scripts\sis.env.example`，值不要加引号或空格。
+不想每次新开终端都重设变量时，把 4 个值写进 `logs\sis.env.local`（`logs/` 已被 Git 忽略）。`run_demo.cmd` 启动时会自动读取它，语音因此常开；文件不存在或值不全时按无语音启动，不会拦住课堂。模板见 `scripts\sis.env.example`，值不要加引号或空格。
 
 ```powershell
 Copy-Item scripts\sis.env.example logs\sis.env.local
-# 编辑 logs\sis.env.local 填入真值后再运行
-.\scripts\run_demo_sis.cmd
+# 编辑 logs\sis.env.local 填入真值，然后照常启动
+.\run_demo.cmd
 ```
 
 启动前可先自检；`--probe` 会真实合成一次并保存到 `logs\sis-probe.mp3`（会计费）。
@@ -92,7 +92,8 @@ python scripts\check_sis.py --probe
 | 导出的作品 | 浏览器下载的 JSON，可通过「打开作品」载入 |
 | 课堂草稿 | 同一浏览器和站点地址的本地存储。回到同一任务时可恢复 |
 | 会话小结和当前运行 | 后端进程内存。重启后从新会话开始 |
-| 本机学生档案与学习观察 | `CMK_LEARNING_DB_PATH` 指定的 SQLite 文件。工作台只服务一个学生、不再调用档案接口，因此这些观察不写入数据库 |
+| 本机学生档案与学习观察 | `CMK_LEARNING_DB_PATH` 指定的 SQLite 文件。启动时自动建立并复用一条本机默认档案（`本机学生`），运行观察写进这条档案；删掉文件即清空记忆：运行中删掉也会在下一次写入时自动重建表结构，退出后删更稳妥 |
+| 跨题教学取向 | 由上面的观察推导（先核对次数 / 先自己试 / 先给机会独立完成）。存储不可用时启动检查 `tutorMemoryEnabled=false`，课堂照常 |
 | 网页模型配置 | 日志目录的 `model-config.local.json`，包括连接测试成功后保存的凭据 |
 
 要清理本机档案与网页模型配置，先退出服务，再按需备份和移除相应文件。浏览器数据可在浏览器中按站点清理。开发诊断和积木支持范围详见以下入口。[本机日志接口](http://127.0.0.1:8000/api/v1/diagnostics/logs?tail=20) · [能力矩阵](matrix.md)
@@ -112,6 +113,18 @@ foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs' | S
 ```
 
 本机冒烟检查可使用独立端口 `8011`。访问课堂首页，确认「系统信息」中运行小助手可用、当前内容版本与课程包一致，再走一遍编辑、运行、保存、打开。课堂页和静态资产以 `Cache-Control: no-store` 返回。尺寸、拖放、焦点及异常流程按[浏览器检查表](manual-checklist.md)验证，历次结论见[验收记录](acceptance.md)。
+
+### 当前基线
+
+全量回归的“当前数字”只记在这里：其他章节与对外材料引用本节，不再各自手写一套。改动代码或依赖后重跑并更新下表。
+
+| 项 | 命令 | 当前结果 |
+|---|---|---|
+| 后端回归 | `python -m pytest tests -q` | 收集 450 项，全部通过（约 40 秒） |
+| 前端断言 | `foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs') { node $check.FullName }` | 18 个脚本全部通过 |
+
+- 测试要用 `run_demo.cmd` 的同一个 Python 执行（PATH 上的 3.12，已按 `requirements.lock.txt` 装齐依赖）。换用编辑器或 IDE 自带的解释器时，若它没装 `huaweicloudsdksis`，`tests/test_speech_config.py`、`tests/test_speech_recognize.py` 里会有 6 项因 `ModuleNotFoundError` 失败——那是解释器选错，不是代码缺陷。
+- 数字随代码失效。引用时写明“截至某次提交”，不要沿用旧的通过项与耗时。
 
 ## 排错
 

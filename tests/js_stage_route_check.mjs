@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { compareRoute, completeStraightTail, deviationText, isClosedLoop, pathVertices, unitCells } from "../frontend/js/ux/stageRoute.js";
+import { stageComplete } from "../frontend/js/views/stagePath.js";
 
 const road = [[0, 0], [3, 0], [3, 2]];
 const walk = (...points) => pathVertices(points.map(([x, y]) => ({ x, y })));
@@ -43,5 +44,11 @@ assert.equal(completeStraightTail(twoRounds, { x: 0, y: 0, heading: 180, moves: 
 assert.equal(completeStraightTail(twoRounds, { x: 2, y: 0, heading: 0, moves: 2 }), null);
 // 很长的直线只补最终位置。
 assert.deepEqual(completeStraightTail(twoRounds, { x: 1000, y: 0, heading: 0, moves: 1000 }), [{ x: 1000, y: 0, heading: 0 }]);
+
+// 舞台"完成"徽标以判题结论为准：闭合但判不过的图形不能显示"回到起点"。
+assert.equal(stageComplete({ final: true, succeeded: false, geometric: true }), false, "判题说没做对就不显示完成");
+assert.equal(stageComplete({ final: true, succeeded: true, geometric: false }), true, "判题说做对了就显示完成");
+assert.equal(stageComplete({ final: true, succeeded: null, geometric: true }), true, "没有判题结论时才用几何判断");
+assert.equal(stageComplete({ final: false, succeeded: true, geometric: true }), false, "回放中间帧不显示完成");
 
 console.log("stage route checks passed");
