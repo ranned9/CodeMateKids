@@ -98,14 +98,6 @@ class PracticeStore:
             self._history[(owner, source_task_id)] = fresh
             return [dict(item) for item in fresh]
 
-    def drop(self, practice_id: str, *, student_id: str | None) -> bool:
-        with self._lock:
-            record = self._records.get(practice_id)
-            if record is None or record["owner"] != student_id:
-                return False
-            self._records.pop(practice_id, None)
-            return True
-
     def reset(self) -> None:
         with self._lock:
             self._records.clear()

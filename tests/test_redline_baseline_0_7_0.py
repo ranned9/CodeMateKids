@@ -22,8 +22,6 @@ BASELINE_ERROR_CODES = {
     "BAD_TAIL",
     "CANCEL_TOKEN_MISMATCH",
     "COURSE_VERSION_UNSUPPORTED",
-    "DEMO_LIMIT_REACHED",
-    "EDITOR_INVALID_CONNECTION",
     "FORBIDDEN",
     "MATRIX_INVALID",
     "PROGRAM_MIGRATION_FAILED",
@@ -153,7 +151,7 @@ def test_error_spec_keys_unchanged() -> None:
         # 临时练习：出题失败时的降级提示，只出现在 practices 路由。
         "PRACTICE_UNAVAILABLE",
     }
-    assert len(BASELINE_ERROR_CODES) == 26
+    assert len(BASELINE_ERROR_CODES) == 24
 
 
 def test_error_object_keys_unchanged() -> None:

@@ -43,19 +43,19 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 | `CMK_SIS_REGION` | `cn-north-4` | 华为云 SIS 区域，也支持 `cn-east-3`；其他区域视为不支持 |
 | `CMK_SIS_PROJECT_ID` | 空 | 已开通 SIS 的区域项目 ID |
 | `CMK_SIS_AK` | 空 | SIS 访问密钥 ID |
-| `CMK_SIS_SK` | 空 | SIS 访问密钥（仅保存在后端进程内存） |
+| `CMK_SIS_SK` | 空 | SIS 访问密钥（进程内使用；按下方说明写进 `logs\sis.env.local` 时为明文落盘） |
 | `CMK_SIS_TTS_VOICE` | `chinese_huaxiaorui_common` | 可选。任务和老师回复使用「华小蕊」精品音色，设为 `chinese_xiaoyan_common` 可切回普通音色「小燕」 |
 | `CMK_MODERATION_REGION` | `cn-north-4` | 内容审核区域，另支持 `cn-east-3`、`cn-north-1`、`cn-southwest-2`、`ap-southeast-3` |
 | `CMK_MODERATION_PROJECT_ID` | 空 | 已开通内容审核的区域项目 ID |
 | `CMK_MODERATION_AK` | 空 | 内容审核访问密钥 ID |
-| `CMK_MODERATION_SK` | 空 | 内容审核访问密钥（仅保存在后端进程内存） |
+| `CMK_MODERATION_SK` | 空 | 内容审核访问密钥（进程内使用；按下方说明写进 `logs\sis.env.local` 时为明文落盘） |
 | `CMK_MODERATION_GLOSSARY` | 空 | 可选。黑名单词库名称，逗号分隔，放课堂红线词 |
 | `CMK_MODERATION_WHITE_GLOSSARY` | 空 | 可选。白名单词库名称，逗号分隔，放过「海龟」「路口」等课程术语 |
 | `CMK_MODERATION_WORDLIB_VERSION` | 空 | 可选。词库版本标记，写进审核日志的 `wordLibVersion` |
 
 项目 ID、AK、SK 均配置后才启用语音。区域默认为北京四。语音停用时 Demo 正常启动，学生照常打字聊天。更改配置后重启服务即可生效。AK/SK 通过后端环境变量传入。 [语音对话开发文档](archive/CodeMateKids_AI老师语音对话开发文档.md)
 
-不想每次新开终端都重设变量时，把值写进 `logs\sis.env.local`（`logs/` 已被 Git 忽略）。这个文件会注入其中出现的**所有** `CMK_*` 变量，语音与内容审核共用一份。`run_demo.cmd` 启动时会自动读取它，语音与审核因此常开；文件不存在或值不全时按无语音、无审核启动，不会拦住课堂。模板见 `scripts\sis.env.example`，值不要加引号或空格。
+不想每次新开终端都重设变量时，把值写进 `logs\sis.env.local`（`logs/` 已被 Git 忽略）。这个文件会注入其中出现的**所有** `CMK_*` 变量，语音与内容审核共用一份。`run_demo.cmd` 启动时会自动读取它，语音与审核因此常开；文件不存在或值不全时按无语音、无审核启动，不会拦住课堂。模板见 `scripts\sis.env.example`，值不要加引号或空格。**注意：该文件与 `logs\model-config.local.json` 都是明文密钥，只放演示机；整包拷贝、压缩或录屏都会带走它们，泄露后需在华为云控制台轮换。**
 
 ```powershell
 Copy-Item scripts\sis.env.example logs\sis.env.local
@@ -188,7 +188,7 @@ foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs' | S
 
 | 项 | 命令 | 当前结果 |
 |---|---|---|
-| 后端回归 | `python -m pytest tests -q` | 收集 450 项，全部通过（约 40 秒） |
+| 后端回归 | `python -m pytest tests -q` | 收集 582 项，全部通过（2026-12-04 实测，约 50 秒） |
 | 前端断言 | `foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs') { node $check.FullName }` | 18 个脚本全部通过 |
 
 - 测试要用 `run_demo.cmd` 的同一个 Python 执行（PATH 上的 3.12，已按 `requirements.lock.txt` 装齐依赖）。换用编辑器或 IDE 自带的解释器时，若它没装 `huaweicloudsdksis`，`tests/test_speech_config.py`、`tests/test_speech_recognize.py` 里会有 6 项因 `ModuleNotFoundError` 失败——那是解释器选错，不是代码缺陷。

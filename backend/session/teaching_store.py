@@ -82,13 +82,6 @@ class TeachingStore:
         with self._lock:
             return self._scopes.get(key, {}).get("confirmedLevel", 0)
 
-    def snapshot(self) -> dict[str, Any]:
-        with self._lock:
-            return {
-                "scopes": len(self._scopes),
-                "entries": sum(len(scope["runs"]) for scope in self._scopes.values()),
-            }
-
 
 def _trim(store: OrderedDict[str, Any]) -> None:
     while len(store) > MAX_ENTRIES_PER_SCOPE:

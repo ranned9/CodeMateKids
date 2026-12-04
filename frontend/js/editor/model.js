@@ -716,38 +716,6 @@ export function validateTree(root, definitions) {
   return { ok: issues.length === 0, issues, invalidIds, blockedKinds };
 }
 
-export function programSummary(root, definitions) {
-  if (Array.isArray(root)) {
-    const summaries = runnableRoots(root).map((head) => programSummary(head, definitions));
-    return summaries.join(" / ") || (root.length ? "积木还没有接到「当开始」" : "画布还是空的");
-  }
-  if (!root) {
-    return "画布还是空的";
-  }
-  const parts = [];
-  let node = root;
-  let guard = 0;
-  while (node && guard < 30) {
-    guard += 1;
-    const definition = definitions.get(node.kind);
-    const name = definition?.displayName || "未知积木";
-    if (node.kind === "control.repeat") {
-      const bodyNames = [];
-      for (const child of bodyStatements(node.body)) {
-        bodyNames.push(definitions.get(child.kind)?.displayName || "未知积木");
-        if (bodyNames.length === 10) {
-          break;
-        }
-      }
-      parts.push(`重复 ${numberInputValue(node.inputs?.times) ?? "?"} 次（${bodyNames.join("、") || "没有动作"}）`);
-    } else {
-      parts.push(name);
-    }
-    node = node.next;
-  }
-  return parts.join(" → ");
-}
-
 export function buildProgram(root, task, courseId, options = {}) {
   const taskCourse = task.initialProgram?.courseRef;
   const updatedAt = new Date().toISOString();

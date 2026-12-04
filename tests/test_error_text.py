@@ -57,7 +57,6 @@ def test_api_errors_use_envelope_only(client) -> None:
 def test_categories_are_distinct() -> None:
     categories = [spec.category for spec in ERROR_SPECS.values()]
     required = {
-        "editor",
         "input",
         "environment",
         "policy",

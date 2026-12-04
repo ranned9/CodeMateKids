@@ -603,10 +603,6 @@ def task_stage_elements(task: dict[str, Any]) -> list[dict[str, Any]]:
     return [element for element in elements if isinstance(element, dict)] if isinstance(elements, list) else []
 
 
-def has_stage_elements(task: dict[str, Any]) -> bool:
-    return bool(task_stage_elements(task))
-
-
 def evaluate_criteria(task: dict[str, Any], objects: list[dict[str, Any]]) -> tuple[bool, list[str]]:
     by_id = {str(item.get("id")): item for item in objects if isinstance(item, dict)}
     failures: list[str] = []

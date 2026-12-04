@@ -251,7 +251,6 @@ def _validate_task(task: dict[str, Any]) -> None:
         "type",
         "title",
         "objective",
-
         "initialProgram",
         "expectedBehavior",
         "allowedBlockKinds",
@@ -461,11 +460,3 @@ def course_payload(settings: Settings, course_id: str | None = None, bundle: Cou
         "schemaVersion": bundle.registry.schema_version,
         "contentVersion": bundle.content_version,
     }
-
-
-def find_task(settings: Settings, task_id: str, bundle: CourseBundle | None = None) -> dict[str, Any]:
-    bundle = bundle or load_course(settings)
-    task = bundle.tasks.get(task_id)
-    if task is None:
-        raise ApiError("PROGRAM_SCHEMA_INVALID")
-    return task

@@ -75,7 +75,6 @@ export function createProjectWorkflow({ state, elements, editorReady, applyProje
     const ctx = captureContext(state);
     const revision = state.programRevision;
     const snapshot = cloneTree(state.root);
-    state.saveStateSaving = true;
     state.saveError = null;
     notify("save");
     try {
@@ -87,20 +86,16 @@ export function createProjectWorkflow({ state, elements, editorReady, applyProje
       }
       if (requestId >= latestAppliedSave) {
         latestAppliedSave = requestId;
-        state.savedSnapshot = snapshot;
-        state.lastSavedRevision = revision;
         state.dirty = revision !== state.programRevision;
         toast(state.dirty ? "之前的版本已保存，新的改动还没保存。" : "作品已保存到本机。");
       }
       if (requestId === saveRequestSequence) {
-        state.saveStateSaving = false;
         state.saveError = null;
       }
       notify("save");
       return !state.dirty;
     } catch (error) {
       if (requestId === saveRequestSequence && isCurrentContext(state, ctx)) {
-        state.saveStateSaving = false;
         state.saveError = error.messageForChild || "没有保存成功，可以再试一次。";
         notify("save");
         toast(state.saveError, true);

@@ -2,10 +2,7 @@
 
 export const PANEL_IDS = [
   "startupDetails",
-  "taskDetails",
-
   "codePreview",
-  "resultDetails",
   "result",
   "tutor",
   "systemInfo",

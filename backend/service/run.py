@@ -151,7 +151,6 @@ class RunManager:
             startup,
             task_id,
             task_enterable,
-
         )
         if not decision.allowed:
             raise ApiError(str(decision.code))

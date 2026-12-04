@@ -19,9 +19,6 @@ class ErrorSpec:
 
 
 ERROR_SPECS: dict[str, ErrorSpec] = {
-    "EDITOR_INVALID_CONNECTION": ErrorSpec(
-        "editor", 422, "这个积木不能放在这里，换一个位置试试。", True
-    ),
     "PROGRAM_SCHEMA_INVALID": ErrorSpec(
         "input", 422, "程序结构有点问题，检查一下积木和参数吧。", True
     ),
@@ -78,9 +75,6 @@ ERROR_SPECS: dict[str, ErrorSpec] = {
     ),
     "BAD_TAIL": ErrorSpec(
         "request", 400, "请求参数不太对，换一个数字试试。", True
-    ),
-    "DEMO_LIMIT_REACHED": ErrorSpec(
-        "limit", 429, "今天先练到这里，休息一下再来吧。", True
     ),
     "RUN_START_FAILED": ErrorSpec(
         "worker_start", 503, "这次没能开始运行，休息一下再点一次运行。", True

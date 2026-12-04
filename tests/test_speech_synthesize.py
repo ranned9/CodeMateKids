@@ -7,8 +7,8 @@ import pytest
 from types import SimpleNamespace
 
 from backend.api.routers import speech as speech_router
-from backend.service.course import find_task
 from backend.service.speech import SpeechServiceError
+from backend.service.task_resolver import resolve
 from tests.helpers import node, program
 from tests.test_classroom_chat import _chat, _program, _scope
 from tests.test_teaching import _browser_headers
@@ -175,7 +175,7 @@ def test_synthesize_audio_never_persisted(client, app, monkeypatch, settings, tm
 
 def test_task_speech_uses_current_course_text(client, app, monkeypatch) -> None:
     scope = _scope(client, "transfer-square", "task-audio")
-    task = find_task(app.state.settings, scope["taskId"])
+    task = resolve(app.state.settings, scope["taskId"]).task
     fake = FakeSynth()
     monkeypatch.setattr(app.state, "speech", fake)
     body = {"taskId": scope["taskId"], "contentVersion": scope["contentVersion"]}
@@ -194,7 +194,7 @@ def test_task_speech_uses_current_course_text(client, app, monkeypatch) -> None:
 
 def test_task_speech_continues_past_sis_character_limit(client, app, monkeypatch) -> None:
     scope = _scope(client, "main", "long-task-audio")
-    task = {**find_task(app.state.settings, "main"), "objective": "长" * 550}
+    task = {**resolve(app.state.settings, "main").task, "objective": "长" * 550}
     monkeypatch.setattr(
         speech_router, "resolve",
         lambda *_, task=task, **__: SimpleNamespace(task=task),

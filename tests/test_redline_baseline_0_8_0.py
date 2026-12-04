@@ -22,8 +22,6 @@ BASELINE_ERROR_CODES = {
     "BAD_TAIL",
     "CANCEL_TOKEN_MISMATCH",
     "COURSE_VERSION_UNSUPPORTED",
-    "DEMO_LIMIT_REACHED",
-    "EDITOR_INVALID_CONNECTION",
     "FORBIDDEN",
     "LEARNING_STORE_UNAVAILABLE",
     "MATRIX_INVALID",
@@ -104,7 +102,7 @@ def _requirement_names() -> set[str]:
 
 def test_error_codes_final_baseline() -> None:
     assert set(ERROR_SPECS) == BASELINE_ERROR_CODES | SPEECH_ERROR_CODES | {"PRACTICE_UNAVAILABLE"}
-    assert len(BASELINE_ERROR_CODES) == 30
+    assert len(BASELINE_ERROR_CODES) == 28
     assert len(SPEECH_ERROR_CODES) == 3
 
 

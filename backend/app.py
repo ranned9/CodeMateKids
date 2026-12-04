@@ -111,7 +111,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.student_sessions = StudentSessions(app.state.learning)
     app.state.conversations = ConversationStore()
     PRACTICE_STORE.reset()
-    app.state.practices = PRACTICE_STORE
     app.state.runs = RunManager(settings, app.state.session)
     app.state.model_config = ModelConfigStore(settings, persist_path=settings.log_dir / "model-config.local.json")
     app.state.model_resolver = None

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-import uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -41,7 +40,6 @@ class SessionStore:
         self.attempts: dict[str, list[dict[str, Any]]] = {}
         self.skipped: set[str] = set()
         self._skip_versions: dict[str, str | None] = {}
-        self.hint_levels: dict[str, int] = {}
         self._evidence_seq = 0
         self.teaching = TeachingStore()
         self.student_id = student_id
@@ -98,17 +96,6 @@ class SessionStore:
         except ApiError:
             self.memory_available = False
             return []
-
-    def note_hint(self, task_id: str, level: int) -> None:
-        if int(level) <= 0:
-            return
-        with self._lock:
-            current = self.hint_levels.get(task_id, 0)
-            self.hint_levels[task_id] = max(current, int(level))
-
-    def highest_hint(self, task_id: str) -> int:
-        with self._lock:
-            return int(self.hint_levels.get(task_id, 0))
 
     def confirm_teaching_hints(self, scope: str, task_id: str, ids: list[str] | None) -> list[dict[str, Any]]:
         hints, newly_seen = self.teaching.confirm_hints(scope, ids)
@@ -192,7 +179,8 @@ class SessionStore:
         content_version: str | None = None,
         structure_met: bool | None = None,
     ) -> dict[str, Any]:
-        level = self.highest_hint(task_id) if highest_hint_level is None else int(highest_hint_level)
+        # 提示等级由调用方给出：运行路径取 teaching 里已确认的等级，缺省记为 0。
+        level = 0 if highest_hint_level is None else int(highest_hint_level)
         attempt = {
             "taskId": task_id,
             "requestId": request_id,
@@ -220,18 +208,10 @@ class SessionStore:
             self.skipped.discard(task_id)
             self._skip_versions.pop(task_id, None)
 
-    def evidence_for(self, task_id: str) -> list[dict[str, Any]]:
-        with self._lock:
-            return [dict(item) for item in self.evidence if item["taskId"] == task_id]
-
     def recent_evidence(self, task_id: str, limit: int = 5) -> list[dict[str, Any]]:
         with self._lock:
             items = [dict(item) for item in self.evidence if item["taskId"] == task_id]
         return items[-limit:]
-
-    def attempts_for(self, task_id: str) -> list[dict[str, Any]]:
-        with self._lock:
-            return [dict(item) for item in self.attempts.get(task_id, [])]
 
     def session_snapshot(self) -> dict[str, Any]:
         """导出本次会话的纯数据快照，供 service.summary 计算课堂总结。
@@ -254,6 +234,3 @@ class SessionStore:
                 "evidence": len(self.evidence),
                 "skipped": len(self.skipped),
             }
-
-    def new_request_id(self) -> str:
-        return f"tutor-{uuid.uuid4().hex[:12]}"

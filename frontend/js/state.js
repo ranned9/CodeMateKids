@@ -27,13 +27,10 @@ export const state = {
   runIssue: "",
   lessonObservation: "",
 
-  saveStateSaving: false,
   saveError: null,
   draftSavedRevision: null,
   draftSaveFailed: false,
-  lastSavedRevision: 0,
   readonly: false,
-  savedSnapshot: null, // 最近一次成功保存的副本：迟到的保存响应不得覆盖它
   pageVersion: 0,
   artifactTaskId: null,
   artifactSource: "task",

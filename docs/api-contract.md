@@ -69,7 +69,7 @@
 - 执行条件 `{kind:"motion.turn_left", inside:"control.if", atElement:"crossing-main", only:true}` 校验已执行动作属于指定分支，且发生在指定舞台元素所在的格子上；`atKind` 可以换成按标签种类（`路口`/`岔路`/`终点`/`起点`）判定，两者都不写时只核对分支归属。`kind` 取 `motion.turn_left` 或 `motion.turn_right`，两种转向积木的度数都不超过 180 度（`degrees` 记为正数，方向由积木种类决定）。开启 `only` 时整轮只允许该类动作出现一次。后端用完整事件和舞台终态核对，证据不完整时该条件无法通过。
 - 结构条件 `{kind:"motion.move", inside:"control.repeat", only:true}` 只看程序树：必须有一块 `kind` 动作放在 `inside` 容器里；`only` 为真时全树只允许这一块该动作。它不读运行事件，证据不足（画布空、没接到「当开始」）一律判不通过。可选 `pattern` 指定结构没成立时的错因，缺省时由辅导层按步数与结构事实推断。执行条件没满足时，后端按「没做这个动作 / 动作放错容器 / 时机或次数不对」分类，分别对应 `turn_off_marker`、`branch_not_used` 等错因。
 - 命名判据 `programCriteria` 现有两个值：`square_single_repeat`（单一正方形循环）与 `rectangle_two_sides`（长方形：至少两个不同次数的重复、每个循环体只有一块前进、四角各转一个直角、循环外没有前进）。命名判据和结构条件一样只作教学目标，不挡完成。
-- 路线判据 `teaching.pathCriteria: true`（当前只有正方形题打开）：回放拐点必须与 `teaching.stageGoal.route` 逐点一致，不一致记为完成失败（不是教学提示）；轨迹不可核对时按判不过处理。未声明该字段的任务，路线仍只用于展示与偏离提示。
+- 路线判据 `teaching.pathCriteria: true`（正方形题与所有生成的相似题都打开）：回放拐点必须与 `teaching.stageGoal.route` 逐点一致，不一致记为完成失败（不是教学提示）；轨迹不可核对时按判不过处理。未声明该字段的任务，路线仍只用于展示与偏离提示。
 - 课程加载期对每个任务 `initialProgram` 执行完整程序结构校验：
   - 结构/规模/课程引用错误 → 课程加载失败（既有 `COURSE_VERSION_UNSUPPORTED`，开发者详情含 `task/code/block`）；
   - 含不可运行积木 → 仅该任务 `blocked`，其他任务不受影响。

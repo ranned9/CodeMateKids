@@ -27,7 +27,6 @@ def evaluate_run_gate(
     report: dict[str, Any],
     task_id: str,
     task_enterable: bool,
-
 ) -> RunGateDecision:
     if _check_status(report, "os") == "failed":
         spec = get_error_spec("PYTHON_VERSION_MISMATCH")

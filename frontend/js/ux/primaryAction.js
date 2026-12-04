@@ -42,7 +42,3 @@ export function applyPrimaryAction(doc, action) {
   }
   return target;
 }
-
-export function resetPrimaryActionWarnForTest() {
-  warned = false;
-}

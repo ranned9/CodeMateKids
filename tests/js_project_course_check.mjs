@@ -204,7 +204,6 @@ edit("4");
 saves[0].resolve();
 assert.equal(await firstSave, false);
 assert.equal(times(saves[0].program.root), 3);
-assert.equal(times(state.savedSnapshot), 3);
 assert.equal(times(state.root), 4);
 assert.equal(state.dirty, true);
 
@@ -215,7 +214,6 @@ saves[2].resolve();
 assert.equal(await newerSave, true);
 saves[1].resolve();
 await olderSave;
-assert.equal(times(state.savedSnapshot), 5);
 assert.equal(state.dirty, false);
 
 edit("6");
@@ -253,7 +251,6 @@ saves[3].resolve();
 await refreshAfterSave;
 assert.equal(state.contentVersion, initialVersion);
 assert.equal(times(state.root), 7);
-assert.equal(times(state.savedSnapshot), 6);
 assert.equal(state.dirty, true);
 
 const successfulRefresh = retry.click();

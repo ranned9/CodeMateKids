@@ -1,5 +1,4 @@
 /** 载入作品/切换任务的唯一状态转换。 */
-import { cloneTree } from "../editor/model.js";
 import { createWorkspaceId } from "../ux/learningContext.js";
 import { appendParagraph, clearNode } from "../util/dom.js";
 import { resetObjectView } from "./result.js";
@@ -17,7 +16,6 @@ export function resetDerivedState(state, dom = {}) {
   state.dirty = false;
   state.runRecovery = null;
   state.readonlyReason = "";
-  state.saveStateSaving = false;
   state.saveError = null;
   state.draftSavedRevision = null;
   state.draftSaveFailed = false;
@@ -84,8 +82,6 @@ export function applyArtifact({
 
   editor.setProgram(state.root, { clearHistory: true, notify: false });
   state.dirty = false;
-  state.savedSnapshot = cloneTree(state.root);
-  state.lastSavedRevision = state.programRevision;
   if (descriptor.draftSaved) state.draftSavedRevision = state.programRevision;
   renderAll("artifact");
   if (runner) {

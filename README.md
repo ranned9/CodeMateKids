@@ -30,7 +30,7 @@
 | `scripts/` | 环境检查与初始化脚本 |
 | `docs/` | 当前架构、运行说明、验收记录、能力矩阵和已知限制 |
 | `harmony/` | HarmonyOS / ArkTS 示例，用 DevEco Studio 单独验证，不是 Demo 运行依赖 |
-| `开发文档.md`、`项目计划.md` | 开发基线与项目计划 |
+| `docs/archive/` | 开发基线、项目计划、UI/UX 方案与历史设计稿（归档，非当前口径） |
 
 ## 快速开始
 

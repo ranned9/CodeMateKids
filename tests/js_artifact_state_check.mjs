@@ -47,7 +47,6 @@ const state = {
   phase: "result",
   selectedBlockId: "b-3",
   dirty: true,
-  savedSnapshot: { old: true },
   runRecovery: "x",
   readonlyReason: "y",
   tasks: new Map([
@@ -98,7 +97,6 @@ artifact.applyArtifact({
 assert.equal(state.activeTaskId, "main");
 assert.equal(state.readonly, false);
 assert.equal(state.dirty, false);
-assert.notEqual(state.savedSnapshot, state.root, "保存快照必须是副本");
 assert.equal(editorProgram, state.root);
 assert.equal(renderCalls, 1);
 assert.equal(dom["canvas-title"].textContent, "积木画布");

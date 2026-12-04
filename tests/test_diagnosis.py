@@ -104,8 +104,6 @@ def test_teaching_store_scopes_and_limits() -> None:
     assert store.confirm_hints(key, ["hint-1"])[1] == [], "同一提示只确认一次"
     assert store.confirm_hints("other", ["hint-1"]) == ([], [])
 
-    assert store.snapshot() == {"scopes": 1, "entries": 2}
-
 
 def test_teaching_patterns_unchanged() -> None:
     assert [item.value for item in Pattern] == list(TEACHING_PATTERN_BASELINE)
