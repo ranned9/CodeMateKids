@@ -105,6 +105,68 @@ def test_step_result_question_uses_stage_facts_even_when_model_reply_is_invalid(
     assert "actualSteps" not in contexts[-1]["facts"]
 
 
+def test_classroom_marker_survives_trailing_text() -> None:
+    """标记行后面模型常补一句解释；取出 JSON 即可，不要整条丢掉。"""
+    from backend.tutor import chat_adapter
+
+    message, metadata = chat_adapter._classroom_content(
+        '把「前进」放进「重复」里。\n@课堂 {"action":"hint"}\n（这行是模型多写的解释）'
+    )
+    assert message == '把「前进」放进「重复」里。'
+    assert metadata == {"action": "hint"}
+
+    assert chat_adapter._classroom_content("你好呀") == ("你好呀", {})
+    assert chat_adapter._classroom_content(
+        '{"message":"你好","action":"conversation"}'
+    ) == ("你好", {"message": "你好", "action": "conversation"})
+
+
+def test_huawei_maas_model_uses_standard_token_limit_on_both_paths(client, app):
+    """华为云 MaaS 用 max_tokens；探测与课堂走同一种请求形态；思维链模型关思考。"""
+    payloads = []
+
+    def upstream(payload, *_):
+        payloads.append(payload)
+        if payload["messages"][1]["content"] == '{"connectionTest":true}':
+            message = '{"status":"ok"}'
+        else:
+            message = '先数一数重复了几次。\n@课堂 {"action":"explain"}'
+        return json.dumps({"choices": [{"message": {"content": message}, "finish_reason": "stop"}]}).encode()
+
+    app.state.model_transport = upstream
+    app.state.model_resolver = lambda host: ["121.36.1.7"]
+    headers = _browser_headers(app)
+    tested = client.post("/api/v1/tutor/model-config/test", headers=headers, json={
+        "expectedRevision": 0,
+        "baseUrl": "https://api.modelarts-maas.com/v2",
+        "model": "openpangu-2.1-pro",
+        "apiKey": "fixture-key",
+    })
+    assert tested.status_code == 200, tested.text
+    candidate = tested.json()["data"]
+    enabled = client.post("/api/v1/tutor/model-config/activate", headers=headers, json={
+        "expectedRevision": candidate["revision"], "testId": candidate["testId"],
+    })
+    assert enabled.status_code == 200, enabled.text
+
+    probe_payload = payloads[0]
+    assert "response_format" not in probe_payload
+    assert probe_payload["max_tokens"] == 512
+    assert "max_completion_tokens" not in probe_payload
+    assert probe_payload["thinking"] == {"type": "disabled"}
+
+    student = _student(client, app, "朵朵")
+    scope = _scope(client, "main", "maas-turn")
+    reply = _chat(client, app, scope, _program("main", 4, 1), "maas-1",
+                  "重复积木怎么用？", student=student)
+    assert reply["mode"] == "model"
+    classroom_payload = payloads[-1]
+    assert classroom_payload["max_tokens"] == 512
+    assert "max_completion_tokens" not in classroom_payload
+    assert classroom_payload["thinking"] == {"type": "disabled"}
+    assert "response_format" not in classroom_payload
+
+
 def test_greeting_and_feelings_do_not_trigger_block_diagnosis(client, app):
     student = _student(client, app, "安安")
     scope = _scope(client, "main", "social-turn")

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
 from backend.infra.config import load_settings
+from backend.infra.logging import tail_logs
 from backend.service.speech import SpeechService
 
 SIS_CREDENTIALS = {
@@ -133,3 +136,42 @@ def test_tts_request_uses_configured_voice_and_classroom_pace(env, voice) -> Non
     assert request.body.config.sample_rate == "16000"
     assert request.body.config.speed == -40
     assert request.body.config.pitch is None
+
+
+def test_disabled_reason_written_at_startup(tmp_path) -> None:
+    settings = load_settings(
+        {
+            "CMK_LOG_DIR": str(tmp_path / "logs"),
+            "CMK_LEARNING_DB_PATH": str(tmp_path / "data" / "learning.sqlite3"),
+            "CMK_COURSE_DIR": str(tmp_path / "content"),
+        }
+    )
+    with TestClient(create_app(settings)):
+        pass
+    records = tail_logs(settings, 20)
+    event = next(item for item in records if item.get("event") == "speech_disabled")
+    assert event["category"] == "incomplete_credentials"
+    assert event["level"] == "info"
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (TimeoutError("x"), "timeout"),
+        (ConnectionError("x"), "connection"),
+        (SimpleNamespace(status_code=401), "auth"),
+        (SimpleNamespace(status_code=403), "auth"),
+        (SimpleNamespace(status_code=429), "throttled"),
+        (SimpleNamespace(status_code=400), "request"),
+        (SimpleNamespace(status_code=500), "upstream"),
+        (RuntimeError("x"), "upstream"),
+    ],
+)
+def test_classify_maps_sdk_failures(exc, expected) -> None:
+    assert SpeechService._classify(exc) == expected
+
+
+def test_error_code_and_request_id_are_captured() -> None:
+    exc = SimpleNamespace(status_code=400, error_code="SIS.0411", request_id="req-1")
+    assert SpeechService._error_code(exc) == "SIS.0411"
+    assert SpeechService._exception_trace_id(exc) == "req-1"

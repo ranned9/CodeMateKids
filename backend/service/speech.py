@@ -30,10 +30,12 @@ DISABLED_REASONS = ("incomplete_credentials", "region_unsupported", "client_init
 
 
 class SpeechServiceError(Exception):
-    """SIS 上游调用失败：按类别转换后交给路由层转错误包封。"""
+    """SIS 上游调用失败：分类、错误码与请求 ID 交给路由层脱敏记录。"""
 
-    def __init__(self, category: str) -> None:
+    def __init__(self, category: str, *, error_code: str = "", trace_id: str = "") -> None:
         self.category = category
+        self.error_code = error_code
+        self.trace_id = trace_id
         super().__init__(category)
 
 
@@ -181,13 +183,13 @@ class SpeechService:
         try:
             return self._client.recognize_short_audio(request)
         except Exception as exc:
-            raise SpeechServiceError(self._classify(exc)) from exc
+            raise self._wrap(exc) from exc
 
     def _call_synthesize(self, request):
         try:
             return self._client.run_tts(request)
         except Exception as exc:
-            raise SpeechServiceError(self._classify(exc)) from exc
+            raise self._wrap(exc) from exc
 
     @property
     def last_cloud_trace_id(self) -> str:
@@ -201,11 +203,36 @@ class SpeechService:
             or ""
         )
 
+    def _wrap(self, exc: Exception) -> SpeechServiceError:
+        """把 SDK 异常收敛为可脱敏记录的类别 + 错误码 + 云端请求 ID。"""
+        return SpeechServiceError(
+            self._classify(exc),
+            error_code=self._error_code(exc),
+            trace_id=self._exception_trace_id(exc),
+        )
+
     @staticmethod
     def _classify(exc: Exception) -> str:
         name = type(exc).__name__.lower()
         if "timeout" in name:
             return "timeout"
-        if "connection" in name or "connect" in name:
+        if "connection" in name or "connect" in name or "unreachable" in name or "ssl" in name:
             return "connection"
+        status = getattr(exc, "status_code", None)
+        if status in (401, 403):
+            return "auth"
+        if status == 429:
+            return "throttled"
+        if isinstance(status, int) and 400 <= status < 500:
+            return "request"
         return "upstream"
+
+    @staticmethod
+    def _error_code(exc: Exception) -> str:
+        """SIS 业务错误码（如 SIS.0411）；不含错误正文，可进脱敏日志。"""
+        return str(getattr(exc, "error_code", "") or "")[:64]
+
+    @staticmethod
+    def _exception_trace_id(exc: Exception) -> str:
+        """失败响应里的云端请求 ID；成功路径走 _capture_trace_id。"""
+        return str(getattr(exc, "request_id", "") or "")[:128]

@@ -22,6 +22,8 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 
 `run_demo.cmd` 会运行环境预检，`0` 表示通过，`1` 表示 Python 版本不符，`2` 表示缺少依赖。课堂「系统信息」可查看 Worker 实测版本、课程和积木定义版本、辅导模式与各项检查。处于受限状态时，运行能力取决于 `runCapability` 及当前任务。点击「重新检查」可刷新报告。 [启动和运行契约](api-contract.md)
 
+`run_demo.cmd` 只保留 ASCII，中文提示由 [scripts/run_demo.py](../scripts/run_demo.py) 打印；[.gitattributes](../.gitattributes) 与 [.editorconfig](../.editorconfig) 把 `.cmd` 行尾固定为 CRLF。原因：cmd.exe 在 LF/混合行尾下遇到中文会把一行切成两段，把注释或 echo 的后半截当成命令执行。
+
 ## 常用配置
 
 在启动服务的终端设置环境变量。手动运行 Uvicorn 时，监听地址与端口以命令行的 `--host` 和 `--port` 为准。Demo 仅在本机回环地址使用。 [配置代码](../backend/infra/config.py)
@@ -61,6 +63,8 @@ python scripts\check_sis.py
 python scripts\check_sis.py --probe
 ```
 
+语音不可用时，启动日志 `logs\run.jsonl` 会记一条 `speech_disabled`，`category` 是停用原因（缺凭证、区域不支持或客户端初始化失败）；识别/合成失败会记 `cloudErrorCode`（SIS 错误码，如 `SIS.0411`）与云端请求 ID。排障先看这两项，再跑 `check_sis.py`。
+
 ## AI 老师语音对话
 
 「AI 小老师」输入框右侧有「听写」麦克风和「语音对话」波形。点击开始录音，再点结束，也可以按住说话、松手转写。听写支持 `Alt+Shift+D`。转写结果可以先编辑再发送，使用「语音对话」发出的提问会自动尝试播报老师回复，听写和打字的回复可手动播放。 [语音对话开发文档](archive/CodeMateKids_AI老师语音对话开发文档.md)
@@ -77,7 +81,35 @@ python scripts\check_sis.py --probe
 
 使用 DeepSeek 官方服务时，基础地址填 `https://api.deepseek.com`，模型名可填 `deepseek-flash`。适配器为官方域名使用 `max_tokens` 并关闭思考模式。当本地 DNS 只返回代理虚拟地址时，项目通过 Cloudflare 公共 DNS 查找 IPv4 公网地址，再按原域名验证 TLS 证书。 [DeepSeek 官方接入](https://api-docs.deepseek.com/) · [DeepSeek 请求参数](https://api-docs.deepseek.com/api/create-chat-completion/)
 
-点「测试连接」，通过后点「启用模型」。连接测试验证模型返回可解析的 JSON，课堂回复另外核对事实及教学动作。进入「让角色走四步」，用重复积木让角色前进两次并运行，再点轻提示。该条回复应显示「真实模型」，并引用本次运行的事实。
+使用华为云 MaaS（大模型即服务平台）时，基础地址填 `https://api.modelarts-maas.com/openai/v1`，模型名填控制台「调用说明」里给出的值，密钥填在 MaaS 创建的 API Key。地址只写到 `/v1`，后端会自己拼 `/chat/completions`；写全了反而会被拒。适配器为 `*.modelarts-maas.com` 使用标准 `max_tokens`，不加 `thinking` 参数。分区域主机（例如 `api-ap-southeast-1.modelarts-maas.com`）同样识别。 [MaaS 模型即服务](https://www.huaweicloud.com/product/modelarts/studio.html) · [OpenAI 兼容接口说明](https://support.huaweicloud.com/intl/zh-cn/bulletin-maas/MaaS模型即服务 服务公告-pdf.pdf#1#1#1)
+
+更换服务商时先改地址、再改模型名，一次只动一项：连接测试能过、课堂回复显示「真实模型」，才算换成功。只看配置页的「真实模型已启用」不够，那一项只反映本机配置。
+
+点「测试连接」，通过后点「启用模型」。连接测试验证模型返回可解析的 JSON，课堂回复另外核对事实及教学动作。连接测试刻意不发 `response_format`，与课堂回复走同一种请求形态，避免出现「探测能过、课堂却不能过」或反过来的情况。进入「让角色走四步」，用重复积木让角色前进两次并运行，再点轻提示。该条回复应显示「真实模型」，并引用本次运行的事实。
+
+### 看模型到底有没有生效
+
+模型命中率与降级原因不显示在课堂界面上，避免干扰学生。它们记在脱敏日志里，用离线脚本读：
+
+```powershell
+python scripts\model_probe_report.py                    # 统计 logs\run.jsonl
+python scripts\model_probe_report.py --log-dir logs\probe --json
+```
+
+报表只读日志、不写日志目录，也不在课堂请求路径上，学生上课时可以另开一个终端运行。`mock` / `unconfigured` 表示这一轮根本没问模型（社交寒暄、本地教学回复直接命中），不计入命中率分母；其余取值都是「问了模型但降级」。
+
+换模型前先跑一次基线，换完再跑一次，两次的差别才是模型带来的差别。每次给不同的 `--label`，日志和学习档案库会各自落在 `logs\probe\<label>\`，互不掺杂：
+
+```powershell
+python scripts\run_model_probe.py --no-model --label baseline-mock
+python scripts\run_model_probe.py --label deepseek-maas
+python scripts\run_model_probe.py --label pangu-maas
+python scripts\model_probe_report.py --log-dir logs\probe\deepseek-maas
+```
+
+**每次运行必须换 `--label`**。共用一个日志目录会让两次结果混在一起；共用一份学习档案库更糟——上一轮的教学取向会写进下一轮的提示词，两次对比就不干净了。`--label` 只允许字母、数字、下划线和连字符。
+
+基线探测不碰真实的课堂日志和学习档案：日志在 `logs\probe\<label>\run.jsonl`，档案库在同一个目录下的 `probe.sqlite3`。没有凭据时 `--no-model` 直接跑演示回复基线。真实模型那次要设 `CMK_PROBE_BASE_URL`、`CMK_PROBE_MODEL`、`CMK_PROBE_API_KEY` 三个环境变量；没设或模型没启用成功时，脚本会在结尾说明，并退化成演示回复基线。
 
 「测试连接」通过后，地址、模型名和密钥自动保存到 `logs/model-config.local.json`，网页提示「密钥已保存」。即使还没点「启用模型」，重启后也能直接启用。已启用的模型会在重启后继续使用，切回「使用演示回复」也会保留配置。同一 API 地址重新测试时，密钥栏可留空以复用已保存的密钥。该文件存的是明文，Git 已忽略。使用 `CMK_LOG_DIR` 时，文件位于指定目录中。
 
@@ -95,6 +127,7 @@ python scripts\check_sis.py --probe
 | 本机学生档案与学习观察 | `CMK_LEARNING_DB_PATH` 指定的 SQLite 文件。启动时自动建立并复用一条本机默认档案（`本机学生`），运行观察写进这条档案；删掉文件即清空记忆：运行中删掉也会在下一次写入时自动重建表结构，退出后删更稳妥 |
 | 跨题教学取向 | 由上面的观察推导（先核对次数 / 先自己试 / 先给机会独立完成）。存储不可用时启动检查 `tutorMemoryEnabled=false`，课堂照常 |
 | 网页模型配置 | 日志目录的 `model-config.local.json`，包括连接测试成功后保存的凭据 |
+| 基线探测数据 | `logs\probe\<label>\` 下的 `run.jsonl`、`baseline.json` 与 `probe.sqlite3`。与课堂数据物理分开，删掉目录即重置该次基线 |
 
 要清理本机档案与网页模型配置，先退出服务，再按需备份和移除相应文件。浏览器数据可在浏览器中按站点清理。开发诊断和积木支持范围详见以下入口。[本机日志接口](http://127.0.0.1:8000/api/v1/diagnostics/logs?tail=20) · [能力矩阵](matrix.md)
 

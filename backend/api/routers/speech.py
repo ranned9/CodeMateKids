@@ -40,15 +40,20 @@ def _require_speech(request: Request):
     return service
 
 
-def _speech_log(settings, event: str, started: float, category: str, trace_id: str) -> None:
-    write_log(settings, {
+def _speech_log(
+    settings, event: str, started: float, category: str, trace_id: str, error_code: str = ""
+) -> None:
+    record = {
         "event": event,
         "requestId": f"speech-{uuid.uuid4().hex}",
         "durationMs": int((time.monotonic() - started) * 1000),
         "category": category,
         "cloudTraceId": trace_id,
         "appVersion": settings.app_version,
-    })
+    }
+    if error_code:
+        record["cloudErrorCode"] = error_code
+    write_log(settings, record)
 
 
 async def _call_sis(request, service, call, value, event, message=None):
@@ -64,8 +69,13 @@ async def _call_sis(request, service, call, value, event, message=None):
             timeout=SPEECH_CALL_TIMEOUT_SECONDS,
         )
     except (TimeoutError, SpeechServiceError) as exc:
-        category = exc.category if isinstance(exc, SpeechServiceError) else "timeout"
-        _speech_log(settings, event, started, category, "")
+        if isinstance(exc, SpeechServiceError):
+            category = exc.category
+            trace_id = exc.trace_id
+            error_code = exc.error_code
+        else:
+            category, trace_id, error_code = "timeout", "", ""
+        _speech_log(settings, event, started, category, trace_id, error_code)
         raise ApiError("SPEECH_UNAVAILABLE", message=message) from exc
     _speech_log(settings, event, started, "ok", trace_id)
     return result
@@ -112,7 +122,9 @@ async def synthesize_speech(body: SpeechSynthesizeRequest, request: Request):
     turn = request.app.state.conversations.peek((student_id, key), body.turnId)
     if turn is None:
         raise ApiError("RUN_NOT_FOUND")
-    text = str(turn.get("message") or "")
+    text = str(turn.get("message") or "").strip()
+    if not text:
+        return JSONResponse(content=ok({"playable": False, "reasonCode": "SPEECH_TEXT_EMPTY"}))
     if len(text) > MAX_SYNTH_TEXT_CHARS:
         return JSONResponse(content=ok({"playable": False, "reasonCode": "SPEECH_TEXT_TOO_LONG"}))
 

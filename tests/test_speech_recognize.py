@@ -9,6 +9,7 @@ import pytest
 
 from backend.api.routers import speech as speech_router
 from backend.infra.errors import ApiError
+from backend.infra.logging import tail_logs
 from backend.service.speech import SpeechService, SpeechServiceError
 from tests.test_teaching import _browser_headers
 
@@ -101,6 +102,22 @@ def test_upstream_failure_maps_to_503_with_zero_retry(client, app, monkeypatch) 
     assert error["code"] == "SPEECH_UNAVAILABLE"
     assert "没听清" in error["messageForChild"]
     assert fake.calls == 1
+
+
+def test_upstream_error_code_and_trace_logged(client, app, monkeypatch, settings) -> None:
+    fake = FakeSpeech(error=SpeechServiceError("request", error_code="SIS.0411", trace_id="trace-err"))
+    monkeypatch.setattr(app.state, "speech", fake)
+    reply = client.post(
+        _recog(None), headers=_headers(app), json={"audioBase64": base64.b64encode(b"hi").decode()}
+    )
+    assert reply.status_code == 503
+    records = tail_logs(settings, 20)
+    record = next(
+        item for item in records
+        if item.get("event") == "speech_recognize" and item.get("category") == "request"
+    )
+    assert record["cloudErrorCode"] == "SIS.0411"
+    assert record["cloudTraceId"] == "trace-err"
 
 
 def test_recognize_success_returns_text_with_no_store(client, app, monkeypatch) -> None:

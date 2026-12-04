@@ -84,7 +84,7 @@ def test_model_config(body: ModelConfigTestRequest, request: Request) -> JSONRes
         reason = exc.reason if isinstance(exc, ModelTargetError) else ""
         _log(request, request_id, "model_config_test_failed", category, store)
         message = {
-            "deepseek_public_dns_unavailable": "本机 DNS 返回了代理虚拟地址，暂时无法取得 DeepSeek 的公网地址。请将 api.deepseek.com 加入代理的 Fake-IP 过滤，再测试连接。",
+            "official_public_dns_unavailable": "本机 DNS 返回了代理虚拟地址，暂时无法取得模型服务的公网地址。请把这个域名加入代理的 Fake-IP 过滤，再测试连接。",
             "resolved_private": "这个域名解析到了非公网地址。请检查本机 DNS 或代理配置。",
         }.get(reason)
         return _error_response(category, message)

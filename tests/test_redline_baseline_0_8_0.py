@@ -1,7 +1,9 @@
-"""0.8.0 红线基线：32+3 键码表、16+1 字段白名单、协议 schema 与依赖增量边界。
+"""0.8.0 红线基线：32+3 键码表、16+2 字段白名单、协议 schema 与依赖增量边界。
 
 基线取自 2026-11-25 当前工作树。P1 语音增量后按 D-02/D-06 放行口径更新为
 32+3（语音错误码）与 16+1（cloudTraceId），并在 decisions-ai-voice-0.8.0.md 登记。
+2026-12-04 语音可观测性补丁再放行 cloudErrorCode，白名单为 16+2；只记录 SIS 错误码，
+不含错误正文、音频与转写原文。
 """
 
 from __future__ import annotations
@@ -106,7 +108,7 @@ def test_speech_codes_never_used_outside_speech_module() -> None:
 
 
 def test_logging_whitelist_final_baseline() -> None:
-    assert set(ALLOWED_FIELDS) == BASELINE_ALLOWED_FIELDS | {"cloudTraceId"}
+    assert set(ALLOWED_FIELDS) == BASELINE_ALLOWED_FIELDS | {"cloudTraceId", "cloudErrorCode"}
     assert len(BASELINE_ALLOWED_FIELDS) == 16
 
 

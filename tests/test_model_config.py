@@ -185,7 +185,7 @@ def test_model_config_explains_deepseek_public_dns_failure(settings, monkeypatch
 
     app = create_app(settings)
     app.state.model_resolver = lambda host: ["198.18.0.89"]
-    monkeypatch.setattr(net_policy, "_resolve_deepseek_public", lambda: [])
+    monkeypatch.setattr(net_policy, "_resolve_official_public", lambda host: [])
     with TestClient(app) as client:
         response = client.post("/api/v1/tutor/model-config/test", headers=_headers(settings), json={
             "expectedRevision": 0, "baseUrl": "https://api.deepseek.com", "model": "deepseek-flash", "apiKey": "fixture-key",

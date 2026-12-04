@@ -1,0 +1,6 @@
+# Windows 批处理必须保持 CRLF 行尾。
+# cmd.exe 在 LF/混合行尾下遇到中文多字节字符会把一行切成两段，
+# 注释或 echo 的后半截会被当成命令执行（例如 run_demo.cmd 报
+# "'…音按钮保持不可用。' is not recognized as an internal or external command"）。
+*.cmd text eol=crlf
+*.bat text eol=crlf

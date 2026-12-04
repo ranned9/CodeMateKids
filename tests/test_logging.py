@@ -109,6 +109,15 @@ def test_cloud_trace_id_requires_whitelist_registration() -> None:
     )["cloudTraceId"] == "t-1"
 
 
+def test_cloud_error_code_requires_whitelist_registration() -> None:
+    assert "cloudErrorCode" in ALLOWED_FIELDS
+    payload = write_log(
+        load_settings_for_log(), {"event": "speech_recognize", "cloudErrorCode": "SIS.0411"}
+    )
+    assert payload["cloudErrorCode"] == "SIS.0411"
+    assert "error_msg" not in payload
+
+
 def load_settings_for_log():
     from backend.infra.config import load_settings
 

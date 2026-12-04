@@ -15,6 +15,11 @@ from typing import Callable
 MAX_BASE_URL_LENGTH = 512
 CHAT_SUFFIX = "/chat/completions"
 DEEPSEEK_API_HOST = "api.deepseek.com"
+HUAWEI_MAAS_HOST_SUFFIX = ".modelarts-maas.com"
+# 官方模型主机：本机代理常把它们解析成 Fake-IP 占位地址，需要改走公共 DNS 复核。
+# 域名列表用于精确匹配，后缀列表用于覆盖同一服务的分区域主机名。
+OFFICIAL_MODEL_HOSTS: tuple[str, ...] = (DEEPSEEK_API_HOST,)
+OFFICIAL_MODEL_HOST_SUFFIXES: tuple[str, ...] = (HUAWEI_MAAS_HOST_SUFFIX,)
 FAKE_IP_NETWORKS = (ipaddress.ip_network("198.18.0.0/15"), ipaddress.ip_network("2001:2::/48"))
 
 FORBIDDEN_NETWORKS: tuple[ipaddress._BaseNetwork, ...] = tuple(
@@ -58,6 +63,26 @@ class ValidatedTarget:
     host: str
     port: int
     addresses: tuple[str, ...] = ()
+
+
+def normalize_host(host: str) -> str:
+    return (host or "").strip().lower().rstrip(".")
+
+
+def is_huawei_maas_host(host: str) -> bool:
+    """华为云 MaaS（大模型即服务平台）的 OpenAI 兼容接口主机。"""
+    normalized = normalize_host(host)
+    return bool(normalized) and normalized.endswith(HUAWEI_MAAS_HOST_SUFFIX)
+
+
+def is_official_model_host(host: str) -> bool:
+    """已知官方模型主机：这些主机允许在 DNS 只返回 Fake-IP 时改走公共 DNS。"""
+    normalized = normalize_host(host)
+    if not normalized:
+        return False
+    if normalized in OFFICIAL_MODEL_HOSTS:
+        return True
+    return any(normalized.endswith(suffix) for suffix in OFFICIAL_MODEL_HOST_SUFFIXES)
 
 
 def is_forbidden_ip(value: str) -> bool:
@@ -109,10 +134,11 @@ def _is_fake_ip(value: str) -> bool:
     return any(address in network for network in FAKE_IP_NETWORKS)
 
 
-def _resolve_deepseek_public() -> list[str]:
+def _resolve_official_public(host: str) -> list[str]:
+    """用公共 DNS 查官方主机的真实 IPv4 地址，避开本机代理的 Fake-IP 占位地址。"""
     connection = pinned_https("cloudflare-dns.com", 443, "1.1.1.1", 3.0)
     try:
-        query = urllib.parse.urlencode({"name": DEEPSEEK_API_HOST, "type": "A"})
+        query = urllib.parse.urlencode({"name": host, "type": "A"})
         connection.request("GET", f"/dns-query?{query}", headers={"Accept": "application/dns-json"})
         response = connection.getresponse()
         if response.status != 200:
@@ -135,12 +161,12 @@ def resolve_and_check(host: str, resolver: Callable[[str], list[str]] | None = N
     addresses = _resolve(host, resolver)
     if not addresses:
         raise ModelTargetError("endpoint", "dns_empty")
-    if host == DEEPSEEK_API_HOST and all(_is_fake_ip(address) for address in addresses):
+    if is_official_model_host(host) and all(_is_fake_ip(address) for address in addresses):
         # Some local proxies return benchmark addresses as placeholders. Query the official
         # hostname without sending model credentials, and apply the same outbound IP checks.
-        addresses = _resolve_deepseek_public()
+        addresses = _resolve_official_public(host)
         if not addresses or any(is_forbidden_ip(address) for address in addresses):
-            raise ModelTargetError("forbidden", "deepseek_public_dns_unavailable")
+            raise ModelTargetError("forbidden", "official_public_dns_unavailable")
     for address in addresses:
         if is_forbidden_ip(address):
             raise ModelTargetError("forbidden", "resolved_private")

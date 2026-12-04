@@ -18,7 +18,7 @@ from backend.infra.config import BASE_DIR, Settings, load_settings
 from backend.infra.errors import ApiError, fail
 from backend.infra.logging import write_log
 from backend.service.run import RunManager
-from backend.service.speech import SpeechService
+from backend.service.speech import DISABLED_REASONS, SpeechService
 from backend.session.store import SessionStore
 from backend.session.conversations import ConversationStore
 from backend.session.learning_store import LearningStore
@@ -49,7 +49,24 @@ def _ensure_local_profile(settings: Settings, learning: LearningStore) -> str | 
 async def _lifespan(app: FastAPI):
     """档案与记忆在服务启动时绑定；只构造 app（如导入模块）不触碰数据库。"""
     _bind_local_profile(app, app.state.settings)
+    _log_speech_state(app)
     yield
+
+
+def _log_speech_state(app: FastAPI) -> None:
+    """语音不可用时记一条脱敏原因，避免「配了没生效」无从排查。"""
+    service = getattr(app.state, "speech", None)
+    if service is not None and getattr(service, "available", False):
+        return
+    reason = getattr(service, "disabled_reason", "")
+    if reason not in DISABLED_REASONS:
+        reason = "client_init_failed"
+    write_log(app.state.settings, {
+        "event": "speech_disabled",
+        "category": reason,
+        "level": "info" if reason == "incomplete_credentials" else "warn",
+        "appVersion": app.state.settings.app_version,
+    })
 
 
 def _bind_local_profile(app: FastAPI, settings: Settings) -> None:

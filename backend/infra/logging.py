@@ -28,6 +28,7 @@ ALLOWED_FIELDS: tuple[str, ...] = (
     "modelRevision",
     "modelCategory",
     "cloudTraceId",
+    "cloudErrorCode",
 )
 
 _WRITE_LOCK = threading.Lock()

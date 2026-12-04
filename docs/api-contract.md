@@ -194,6 +194,7 @@
 | --- | --- |
 | 请求体 | `{ "turnId": string, "scope": { "courseId", "contentVersion", "taskId", "workspaceId" } }` |
 | 成功（音频） | 200 `audio/mpeg` + `Cache-Control: no-store`，body 为 MP3 字节 |
+| 成功（空文本） | 200 `application/json`，`{ "ok": true, "data": { "playable": false, "reasonCode": "SPEECH_TEXT_EMPTY" } }`（回复文本为空；不触达 SIS） |
 | 成功（超长） | 200 `application/json`，`{ "ok": true, "data": { "playable": false, "reasonCode": "SPEECH_TEXT_TOO_LONG" } }`（回复文本 >500 字符；前端按 Content-Type 区分双形态） |
 | 轮次未找到 | 404 `RUN_NOT_FOUND`（复用既有码；不存在、过期与跨学生同一口径，无细节泄露） |
 | scope 缺项 | 422 `PROGRAM_SCHEMA_INVALID`；版本不符 409 `COURSE_VERSION_UNSUPPORTED` |
@@ -203,7 +204,7 @@
 
 ### 11.4 错误码与日志
 
-错误码表新增语音命名空间 3 键：`SPEECH_UNAVAILABLE`(503)、`SPEECH_PAYLOAD_TOO_LARGE`(413)、`SPEECH_AUDIO_INVALID`(422)；既有 32 键零变更，语音码不出现在课程/运行/作品/编辑器/模型配置/对话分支。日志白名单新增 `cloudTraceId`（16+1）；语音事件 `speech_recognize`/`speech_synthesize` 只记录耗时、类别与云端追踪 ID，不记录音频、转写原文、回复原文、turnId 与 AK/SK。
+错误码表新增语音命名空间 3 键：`SPEECH_UNAVAILABLE`(503)、`SPEECH_PAYLOAD_TOO_LARGE`(413)、`SPEECH_AUDIO_INVALID`(422)；既有 32 键零变更，语音码不出现在课程/运行/作品/编辑器/模型配置/对话分支。日志白名单新增 `cloudTraceId`、`cloudErrorCode`（16+2）；`cloudErrorCode` 只记录 SIS 返回的错误码（如 `SIS.0411`），不含错误正文。语音事件 `speech_recognize`/`speech_synthesize` 只记录耗时、类别（`ok`/`timeout`/`connection`/`auth`/`throttled`/`request`/`upstream`）、云端追踪 ID 与错误码，不记录音频、转写原文、回复原文、turnId 与 AK/SK。启动时语音停用另记 `speech_disabled`，`category` 为停用原因（`incomplete_credentials`/`region_unsupported`/`client_init_failed`）。
 
 ## 12. 临时练习（生成题）
 

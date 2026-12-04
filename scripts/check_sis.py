@@ -83,7 +83,12 @@ def main(argv: list[str]) -> int:
     try:
         audio = service.synthesize(DEFAULT_PROBE_TEXT)
     except SpeechServiceError as exc:
-        print("[CodeMateKids] 合成失败，category=" + exc.category)
+        detail = "category=" + exc.category
+        if exc.error_code:
+            detail += " errorCode=" + exc.error_code
+        if exc.trace_id:
+            detail += " traceId=" + exc.trace_id
+        print("[CodeMateKids] 合成失败，" + detail)
         print("[CodeMateKids] 401/403 多为 AK/SK 与项目不匹配、子用户未授权或服务未开通；404 多为项目 ID 与区域不一致。")
         return 3
 

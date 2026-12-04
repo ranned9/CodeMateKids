@@ -1,0 +1,5 @@
+root = true
+
+# cmd.exe 需要 CRLF；编辑器默认 LF 会把中文注释行切成命令。
+[*.{cmd,bat}]
+end_of_line = crlf

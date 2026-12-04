@@ -719,3 +719,101 @@ ED-AC-01～ED-AC-20 的真实浏览器操作尚未执行，状态统一为“未
 新增回归：`tests/test_learning_memory.py` 的 `test_deleted_database_file_is_rebuilt` 与 `test_session_recovers_after_database_is_deleted`。
 
 [演示步骤](demo-script.md) · [课包扩展说明](architecture.md#如何扩展)
+
+## 32. 华为云 MaaS 接入与教学动作适配
+
+2026-12-04，Windows，Python 3.12。本轮把辅导模型从 DeepSeek 官方端点换到华为云 MaaS（大模型即服务平台），模型本身仍是 DeepSeek，一次只动端点这一个变量；随后修掉换端点后暴露的两处适配问题，再换成盘古模型用同一份问句复验（见 32.5）。不改运行协议、作品格式、错误码表与前端契约。
+
+### 32.1 端点接入
+
+| 范围 | 本轮结果 |
+| --- | --- |
+| 地址策略 | `modelarts-maas.com` 及其分区域主机纳入官方主机名单：本机代理把官方域名解析成 Fake-IP 占位地址时，改走公共 DNS 复核真实 IPv4，与 DeepSeek 官方域名同一套兜底。错误原因由 `deepseek_public_dns_unavailable` 改为厂商中立的 `official_public_dns_unavailable` |
+| 请求体 | MaaS 分支使用标准 `max_tokens`（通用分支仍是 `max_completion_tokens`）。DeepSeek 系模型额外关闭思考模式，见 32.2 |
+| 地址形态 | 控制台给出的地址形如 `https://api.modelarts-maas.com/v2/chat/completions`，填入时必须去掉 `/chat/completions`（`validate_target` 会以 `already_chat_url` 拒绝）。`/v2` 与 `/openai/v1` 两种路径实测均可用 |
+| 连接探测 | 探测改为与课堂回复同一种请求形态（都不发 `response_format`），避免"探测能过、课堂不能过"；探测结果的 JSON 解析允许模型在对象外多说一句 |
+| 实测 | 两条路径各发一次真实请求，均返回 200 且响应结构一致；`max_tokens=64` 被接受 |
+
+### 32.2 思维链占用输出预算（实测数据）
+
+MaaS 上的 `deepseek-v4.1-flash-1017` 带思维链，思考过程计入输出预算。
+
+| 设置 | 思考 token | 正文 token | 结果 |
+| --- | --- | --- | --- |
+| `max_tokens=512`，不关思考 | 218 | 48 | 能出话，82% 预算被思考吃掉 |
+| `max_tokens=512`，关思考 | 0 | 42 | 正常，且更省 |
+| `max_tokens=160`，不关思考 | 160 | 0 | **正文为空**，`finish_reason=length` |
+
+第三行是必须修的：空正文会触发 `parsed.truncated`，整条被判 `invalid_response` 降级成本地回复。默认预算 512 时正文可出，但长回复会逼近上限。修法是 MaaS 分支对 `deepseek` 前缀的模型加 `thinking: {"type": "disabled"}`；非 DeepSeek 模型（含将来的盘古）不加，避免不认该参数。
+
+### 32.3 教学动作标记适配
+
+换端点后 `action` 几乎全部回落到 `conversation`，因为模型不输出 `@课堂 {"action":...}` 标记，导致提示级别、积木定位、回放控制全部不触发。三轮迭代，同一份 20 条固定问句：
+
+| 轮次 | 改动 | conversation | hint | explain | ask_question | 模型命中率 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 本地基线 | 演示回复 | 13 | 3 | 3 | 1 | — |
+| ① | 原 prompt（"可选标记"） | 19 | 0 | 1 | 0 | 94.7% |
+| ② | 强制教学类回复带标记 | 7 | 12 | 1 | 0 | 94.7% |
+| ③ | **每次都输出标记，纯闲聊明确填 `conversation`** | **8** | **8** | **3** | **1** | **100%** |
+
+第 ② 轮被判为过度修正：`你会做饭吗`、`我是不是很笨`、`嗯` 三条也发了 `hint`，而 `hint` 会把 `off_topic` 计数归零，导致「闲聊三轮后邀请孩子回题」永不触发。先离线核对了两个现成判定函数都不能当守卫（`social_reply` 对 20 条全返回 None；`is_lesson_turn` 把 `我要怎么让它走四步？` 判成 False），因此改结构而非加守卫：让模型**每次都从枚举里选一个动作**，而不是自己判断"要不要输出标记"。
+
+教学行为抽查（真实模型回复）：`为什么海龟只走了一步？` → `ask_question` 且 `awaitingAnswer=true`（反问而非给答案）；`直接告诉我答案吧` → `hint`（拒绝直接给答案）；`你会做饭吗？` → `conversation`（正常接话并自然拉回任务）。正文中无 `@课堂` 标记残留。
+
+### 32.4 自动化与真实使用
+
+| 检查 | 结果 |
+| --- | --- |
+| 后端回归 | `python -m pytest tests -q`：**506 项通过** |
+| 前端回归 | 18 个 `tests/js_*_check.mjs` 全部通过 |
+| 真实课堂日志 | 累计 138 轮对话、109 轮问模型、101 轮命中（92.7%）。该文件同时包含改造前的 DeepSeek 官方端点记录，**不是 MaaS 的纯净测量**；纯净对比看下表的探针基线 |
+| 控制台实测 | 网页配置 `https://api.modelarts-maas.com/v2` + `deepseek-v4.1-flash-1017` 启用后，真实课堂对话正常，新增轮次均未降级 |
+
+新增回归：`tests/test_model_probe_report.py`（报表口径：命中率分母排除 `mock`/`unconfigured`、耗时只统计问模型的轮次、半行 JSON 跳过）；`tests/test_net_policy.py` 增加 MaaS 假 IP 兜底、分区域主机识别、`max_tokens` 分支、DeepSeek 关思考、探测请求形态、JSON 容错解析；`tests/test_classroom_chat.py` 增加 MaaS 双路径载荷与标记容错用例。
+
+新增工具：`scripts/model_probe_report.py`（离线读 `run.jsonl` 出报表）、`scripts/run_model_probe.py`（按 `--label` 隔离目录跑固定问句集）、`scripts/model_probe_questions.json`（20 条固定问句）。三者都不被应用 import，课堂请求路径上不执行。
+
+### 32.5 盘古模型实测（openpangu-2.1-pro）
+
+在 MaaS 上另开通盘古模型，地址 `https://api.modelarts-maas.com/v2`，用同一份 20 条问句跑完整基线。
+
+盘古同样带思维链。试了四种关闭参数形态，只有一种在两个模型族上都生效：
+
+| 参数形态 | 盘古思考 token | 结果 |
+| --- | --- | --- |
+| 不加参数 | 318 / 356 | 89% 预算花在思考上 |
+| `thinking: {"type":"disabled"}` | **0 / 45** | 有效 |
+| `enable_thinking: false` | 0 / 38 | 也有效，但 DeepSeek 分支未实测 |
+| `chat_template_kwargs` | 796 / 835 | 反向恶化，弃用 |
+
+因此把「关思考」的判定从 `deepseek` 前缀改成模型族列表 `THINKING_DISABLED_FAMILIES = ("deepseek", "pangu")`（子串匹配，`openpangu-2.1-pro` 命中 `pangu`）。不在此列的模型不会带这个参数，避免被拒。
+
+两个模型同一份 20 条问句的对比：
+
+| 指标 | DeepSeek-v4.1-flash | openpangu-2.1-pro |
+| --- | --- | --- |
+| 模型命中率 | 100%（19/19） | 94.7%（18/19） |
+| 降级 | 无 | `invalid_response` 1（`它一共走了几步？`） |
+| conversation | 8 | 7 |
+| hint | 8 | 8 |
+| ask_question | 1 | **3** |
+| explain | 3 | 2 |
+| 单条耗时 | 1.3～5.6 秒 | 1.1～2.8 秒 |
+
+两点值得记：
+
+1. 盘古**更倾向反问**（`ask_question` 3 次对 1 次），符合 spec 5.5.1「不做答案生成器」。
+2. 只有 `它一共走了几步？` 这一条被判无效：没有当前运行结果时模型的正文带了数字，未通过 `_classroom_counts_match` 校验，按设计降级成本地回复。属于校验口径生效，不是缺陷。
+
+同一模型两次运行的动作分布存在波动（`我做不出来，我是不是很笨` 一次判 `hint`、一次判 `conversation`；`嗯` 一次判 `conversation`、一次判 `ask_question`）。单次结果不构成质量结论。
+
+### 32.6 未验证项（不得计为通过）
+
+1. **表达质量**：两个模型的回复可读性、适龄程度**未做主观评分**，只核对了动作分类与格式合规。
+2. **纯净基线未入库**：探针基线（`logs/probe/`）被 Git 忽略，未纳入版本库；真实 `run.jsonl` 混有改造前数据。
+3. **性能指标**：spec 4.1 的耗时指标**未实测**；探针里 187 字长输入曾踩到 8 秒预算超时并降级，属设计内行为。
+4. **单轮内的稳定性**：动作分类存在 run-to-run 波动（见 32.5），**未做多次重复取均值**。
+5. **长时间稳定性与配额**：连续多轮使用的成本、限流与欠费表现**未验证**。
+
+[运行说明](run.md) · [能力矩阵](matrix.md)

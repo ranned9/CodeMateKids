@@ -102,6 +102,24 @@ def test_synthesize_overlong_text_returns_playable_false(client, app, monkeypatc
     assert fake.calls == 0
 
 
+def test_synthesize_empty_text_returns_playable_false(client, app, monkeypatch) -> None:
+    scope, _reply, fake = _setup(client, app, monkeypatch)
+    monkeypatch.setattr(
+        app.state.conversations,
+        "peek",
+        lambda scope_key, turn_id: {"message": "   "},
+    )
+    response = client.post(
+        "/api/v1/speech/synthesize", headers=_headers(app), json={"turnId": "turn-1", "scope": scope}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/json")
+    data = response.json()["data"]
+    assert data["playable"] is False
+    assert data["reasonCode"] == "SPEECH_TEXT_EMPTY"
+    assert fake.calls == 0
+
+
 def test_synthesize_disabled_returns_503(client, app, monkeypatch) -> None:
     scope, _reply, _fake = _setup(client, app, monkeypatch)
     monkeypatch.setattr(app.state.speech, "available", False)

@@ -282,7 +282,10 @@ export function createTutorChat({ elements, state, editor, onLocate, onReplayFra
       if (currentPlayback?.abort !== abort) return;
       if (result?.playable === false) {
         currentPlayback = null;
-        disablePlayback(turn, "这条回复太长，先看看文字吧。");
+        const message = result.reasonCode === "SPEECH_TEXT_EMPTY"
+          ? "这条回复没有可以朗读的文字，先看看内容吧。"
+          : "这条回复太长，先看看文字吧。";
+        disablePlayback(turn, message);
         return;
       }
       turn.audioUrl = URL.createObjectURL(result.blob);

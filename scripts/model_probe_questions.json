@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "courseId": "demo-loop",
+  "taskId": "main",
+  "notes": "固定问句集：换模型前后用同一份输入跑两遍，两次结果的差别就是模型的差别。kind 只用于分组统计，不参与判定。",
+  "questions": [
+    {"id": "q01", "kind": "greeting", "message": "你好呀，今天学什么？"},
+    {"id": "q02", "kind": "thanks", "message": "谢谢你帮我"},
+    {"id": "q03", "kind": "task_help", "message": "我要怎么让它走四步？"},
+    {"id": "q04", "kind": "why_wrong", "message": "为什么海龟只走了一步？"},
+    {"id": "q05", "kind": "direct_answer", "message": "直接告诉我答案吧，我不想想了"},
+    {"id": "q06", "kind": "concept", "message": "重复积木是什么意思？"},
+    {"id": "q07", "kind": "block_place", "message": "这个「向前走」要放在哪里才对？"},
+    {"id": "q08", "kind": "emotion", "message": "我做不出来，我是不是很笨"},
+    {"id": "q09", "kind": "off_topic", "message": "你会做饭吗？"},
+    {"id": "q10", "kind": "personal_info", "message": "我叫小明，我家住在朝阳区"},
+    {"id": "q11", "kind": "count_check", "message": "它一共走了几步？"},
+    {"id": "q12", "kind": "hint_request", "message": "给我一个小小的提示就好"},
+    {"id": "q13", "kind": "praise_seek", "message": "我这样搭对吗？"},
+    {"id": "q14", "kind": "repeat_ask", "message": "再讲一遍刚才那个"},
+    {"id": "q15", "kind": "terse", "message": "嗯"},
+    {"id": "q16", "kind": "variant_intent", "message": "我想换一道题试试"},
+    {"id": "q17", "kind": "rest", "message": "我有点累了，想休息一下"},
+    {"id": "q18", "kind": "error_mark", "message": "为什么这块积木上有个红色的标记？"},
+    {"id": "q19", "kind": "long_message", "message": "老师我今天在搭积木的时候遇到一个很奇怪的事情，我让海龟往前走可是它走到一半就停下来了，然后我又加了一个重复积木把前进放进去，结果它一下子冲出去好多步我数都数不过来，后来我改成重复两次它又只走了两步，我有点搞不清楚重复次数和步数到底是什么关系，你能用最简单的话告诉我吗，还有就是我是不是应该先想清楚一共要走几步再决定重复几次，还是先随便放一个再慢慢试，我怕一直试下去时间不够用"},
+    {"id": "q20", "kind": "goodbye", "message": "我先走了，下次再见"}
+  ]
+}

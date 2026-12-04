@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import urllib.error
 
 import pytest
@@ -68,24 +69,49 @@ def test_rejects_private_resolved_address() -> None:
 
 
 def test_deepseek_replaces_fake_dns_addresses(monkeypatch) -> None:
-    monkeypatch.setattr(net_policy, "_resolve_deepseek_public", lambda: ["39.174.179.5"])
+    monkeypatch.setattr(net_policy, "_resolve_official_public", lambda host: ["39.174.179.5"])
     target = validate_target("https://api.deepseek.com", resolver=lambda _: ["198.18.0.89", "2001:2::59"])
     assert target.addresses == ("39.174.179.5",)
     assert chat_url(target) == "https://api.deepseek.com/chat/completions"
 
 
-def test_dns_fallback_is_limited_to_the_official_deepseek_hostname(monkeypatch) -> None:
-    monkeypatch.setattr(net_policy, "_resolve_deepseek_public", lambda: pytest.fail("Unexpected public DNS lookup"))
-    for url, address in (("https://provider.example", "198.18.0.89"), ("https://api.deepseek.com", "10.1.2.3")):
+def test_huawei_maas_replaces_fake_dns_addresses(monkeypatch) -> None:
+    seen = []
+    monkeypatch.setattr(net_policy, "_resolve_official_public", lambda host: seen.append(host) or ["121.36.1.7"])
+    target = validate_target("https://api.modelarts-maas.com/openai/v1",
+                              resolver=lambda _: ["198.18.0.89"])
+    assert target.addresses == ("121.36.1.7",)
+    assert seen == ["api.modelarts-maas.com"]
+    assert chat_url(target) == "https://api.modelarts-maas.com/openai/v1/chat/completions"
+
+
+def test_official_model_host_covers_regional_maas_endpoints() -> None:
+    assert net_policy.is_official_model_host("api.modelarts-maas.com") is True
+    assert net_policy.is_official_model_host("api-ap-southeast-1.modelarts-maas.com") is True
+    assert net_policy.is_official_model_host("API.Modelarts-MaaS.com.") is True
+    assert net_policy.is_official_model_host("api.deepseek.com") is True
+    assert net_policy.is_official_model_host("modelarts-maas.com") is False
+    assert net_policy.is_official_model_host("modelarts-maas.com.example") is False
+    assert net_policy.is_official_model_host("") is False
+
+
+def test_dns_fallback_is_limited_to_official_model_hostnames(monkeypatch) -> None:
+    monkeypatch.setattr(net_policy, "_resolve_official_public", lambda host: pytest.fail("Unexpected public DNS lookup"))
+    for url, address in (
+        ("https://provider.example", "198.18.0.89"),
+        ("https://api.deepseek.com", "10.1.2.3"),
+        ("https://api.modelarts-maas.com", "10.1.2.3"),
+    ):
         with pytest.raises(ModelTargetError, match="forbidden"):
             validate_target(url, resolver=_resolver(address))
 
 
-def test_deepseek_still_rejects_private_fallback_addresses(monkeypatch) -> None:
-    monkeypatch.setattr(net_policy, "_resolve_deepseek_public", lambda: ["39.174.179.5", "127.0.0.1"])
-    with pytest.raises(ModelTargetError) as raised:
-        validate_target("https://api.deepseek.com", resolver=_resolver("198.18.0.89"))
-    assert raised.value.reason == "deepseek_public_dns_unavailable"
+def test_official_hosts_still_reject_private_fallback_addresses(monkeypatch) -> None:
+    monkeypatch.setattr(net_policy, "_resolve_official_public", lambda host: ["39.174.179.5", "127.0.0.1"])
+    for url in ("https://api.deepseek.com", "https://api.modelarts-maas.com/openai/v1"):
+        with pytest.raises(ModelTargetError) as raised:
+            validate_target(url, resolver=_resolver("198.18.0.89"))
+        assert raised.value.reason == "official_public_dns_unavailable"
 
 
 def test_deepseek_chat_uses_its_token_limit_and_disables_thinking() -> None:
@@ -96,6 +122,59 @@ def test_deepseek_chat_uses_its_token_limit_and_disables_thinking() -> None:
     assert payload["thinking"] == {"type": "disabled"}
     assert "max_completion_tokens" not in payload
     assert build_payload("other-model", [])["max_completion_tokens"] == 512
+
+
+def test_huawei_maas_chat_uses_standard_token_limit() -> None:
+    from backend.tutor.chat_adapter import build_payload
+
+    payload = build_payload("glm-5", [], host="api.modelarts-maas.com")
+    assert payload["max_tokens"] == 512
+    assert "max_completion_tokens" not in payload
+    assert "thinking" not in payload, "不带思维链的模型不得带 DeepSeek 专有参数"
+    regional = build_payload("glm-5", [], host="api-ap-southeast-1.modelarts-maas.com")
+    assert regional["max_tokens"] == 512
+
+
+def test_huawei_maas_thinking_models_disable_chain_of_thought() -> None:
+    """DeepSeek 与盘古都带思维链，思考会把输出预算吃光，必须关掉。"""
+    from backend.tutor.chat_adapter import build_payload
+
+    for model in ("deepseek-v4.1-flash-1017", "DeepSeek-V3", "openpangu-2.1-pro", "pangu-nlp"):
+        payload = build_payload(model, [], host="api.modelarts-maas.com")
+        assert payload["max_tokens"] == 512, model
+        assert payload["thinking"] == {"type": "disabled"}, model
+        assert "max_completion_tokens" not in payload, model
+
+
+def test_connection_probe_matches_the_classroom_request_shape() -> None:
+    """探测不得比课堂链路更严格：课堂回复本就不发 response_format。"""
+    from backend.tutor import chat_adapter
+
+    captured: dict = {}
+
+    def transport(payload, target, key, timeout):
+        captured.update(payload)
+        return json.dumps({
+            "choices": [{"message": {"content": '{"status":"ok"}'}, "finish_reason": "stop"}],
+        }).encode()
+
+    target = validate_target("https://api.modelarts-maas.com/openai/v1", resolver=_resolver("121.36.1.7"))
+    assert chat_url(target) == "https://api.modelarts-maas.com/openai/v1/chat/completions"
+    parsed = chat_adapter.request_connection_test(target, "pangu-nlp", "k", 1, transport=transport)
+    assert "response_format" not in captured
+    assert captured["max_tokens"] == 512
+    assert "max_completion_tokens" not in captured
+    chat_adapter.validate_connection_test(parsed)
+
+
+def test_connection_payload_tolerates_text_around_the_object() -> None:
+    from backend.tutor.chat_adapter import connection_payload
+
+    assert connection_payload('好的，{"status":"ok"}') == {"status": "ok"}
+    assert connection_payload('{"status":"ok"}') == {"status": "ok"}
+    assert connection_payload("这次没有 JSON") is None
+    assert connection_payload("{}") is None
+    assert connection_payload("") is None
 
 
 def test_resolve_and_check_runs_each_call() -> None:
