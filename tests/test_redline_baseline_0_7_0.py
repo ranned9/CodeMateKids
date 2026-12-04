@@ -3,6 +3,7 @@
 基线取自 2026-11-21 当前工作树。TQ-02 放行并追加新错误码时，
 必须同步更新本文件的 `BASELINE_ERROR_CODES` 并在
 `decisions-ai-teacher-memory-0.7.0.md` 登记。
+内容审核不新增错误码：命中只替换回复并记事件，依赖增量在 0.8.0 基线登记。
 """
 
 from __future__ import annotations
@@ -181,7 +182,8 @@ def test_program_public_entrypoints_unchanged() -> None:
 
 
 def test_requirements_have_no_new_dependency() -> None:
-    assert _requirement_names() == BASELINE_REQUIREMENTS
+    # 内容审核按 0.8.0 基线的登记口径放行 huaweicloudsdkmoderation，其余保持不变。
+    assert _requirement_names() == BASELINE_REQUIREMENTS | {"huaweicloudsdkmoderation"}
     assert "sqlite3" not in _requirement_names()
 
 

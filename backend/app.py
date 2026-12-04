@@ -18,6 +18,8 @@ from backend.infra.config import BASE_DIR, Settings, load_settings
 from backend.infra.errors import ApiError, fail
 from backend.infra.logging import write_log
 from backend.service.run import RunManager
+from backend.service.moderation import DISABLED_REASONS as MODERATION_DISABLED_REASONS
+from backend.service.moderation import ModerationService
 from backend.service.speech import DISABLED_REASONS, SpeechService
 from backend.session.store import SessionStore
 from backend.session.conversations import ConversationStore
@@ -50,7 +52,24 @@ async def _lifespan(app: FastAPI):
     """档案与记忆在服务启动时绑定；只构造 app（如导入模块）不触碰数据库。"""
     _bind_local_profile(app, app.state.settings)
     _log_speech_state(app)
+    _log_moderation_state(app)
     yield
+
+
+def _log_moderation_state(app: FastAPI) -> None:
+    """审核不可用时记一条脱敏原因；未配置是正常态，不算告警。"""
+    service = getattr(app.state, "moderation", None)
+    if service is not None and getattr(service, "available", False):
+        return
+    reason = getattr(service, "disabled_reason", "")
+    if reason not in MODERATION_DISABLED_REASONS:
+        reason = "client_init_failed"
+    write_log(app.state.settings, {
+        "event": "moderation_disabled",
+        "category": reason,
+        "level": "info" if reason == "incomplete_credentials" else "warn",
+        "appVersion": app.state.settings.app_version,
+    })
 
 
 def _log_speech_state(app: FastAPI) -> None:
@@ -102,6 +121,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.speech = SpeechService(settings)
     except Exception:
         app.state.speech = None
+    try:
+        app.state.moderation = ModerationService(settings)
+    except Exception:
+        app.state.moderation = None
 
     @app.middleware("http")
     async def guard_local_api(request: Request, call_next):

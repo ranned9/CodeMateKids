@@ -19,6 +19,16 @@ SIS_REGION_ENDPOINTS: dict[str, str] = {
 SIS_DEFAULT_REGION = "cn-north-4"
 SIS_DEFAULT_TTS_VOICE = "chinese_huaxiaorui_common"
 
+# 内容审核 Moderation 的可用区域，只收 SDK 明确支持的值；未列出的按 region_unsupported 停用。
+MODERATION_REGIONS: tuple[str, ...] = (
+    "cn-north-4",
+    "cn-east-3",
+    "cn-north-1",
+    "cn-southwest-2",
+    "ap-southeast-3",
+)
+MODERATION_DEFAULT_REGION = "cn-north-4"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -40,6 +50,13 @@ class Settings:
     sis_ak: str = ""
     sis_sk: str = ""
     sis_tts_voice: str = SIS_DEFAULT_TTS_VOICE
+    moderation_region: str = MODERATION_DEFAULT_REGION
+    moderation_project_id: str = ""
+    moderation_ak: str = ""
+    moderation_sk: str = ""
+    moderation_glossary: tuple[str, ...] = ()
+    moderation_white_glossary: tuple[str, ...] = ()
+    moderation_wordlib_version: str = ""
 
 
 def _int_env(env: Mapping[str, str], name: str, default: int, minimum: int = 1) -> int:
@@ -53,6 +70,12 @@ def _int_env(env: Mapping[str, str], name: str, default: int, minimum: int = 1) 
     if value < minimum:
         return default
     return value
+
+
+def _list_env(env: Mapping[str, str], name: str) -> tuple[str, ...]:
+    """逗号分隔的名单型环境变量；空值视为未配置。"""
+    raw = (env.get(name) or "").strip()
+    return tuple(item.strip() for item in raw.split(",") if item.strip())
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -74,6 +97,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     learning_db_path = BASE_DIR / (source.get("CMK_LEARNING_DB_PATH") or "data/learning.sqlite3")
 
     sis_region = (source.get("CMK_SIS_REGION") or SIS_DEFAULT_REGION).strip() or SIS_DEFAULT_REGION
+    moderation_region = (
+        (source.get("CMK_MODERATION_REGION") or MODERATION_DEFAULT_REGION).strip() or MODERATION_DEFAULT_REGION
+    )
     practice_flag = (source.get("CMK_PRACTICE_ENABLED") or "1").strip().lower()
 
     return Settings(
@@ -94,6 +120,13 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         sis_ak=(source.get("CMK_SIS_AK") or "").strip(),
         sis_sk=(source.get("CMK_SIS_SK") or "").strip(),
         sis_tts_voice=(source.get("CMK_SIS_TTS_VOICE") or "").strip() or SIS_DEFAULT_TTS_VOICE,
+        moderation_region=moderation_region,
+        moderation_project_id=(source.get("CMK_MODERATION_PROJECT_ID") or "").strip(),
+        moderation_ak=(source.get("CMK_MODERATION_AK") or "").strip(),
+        moderation_sk=(source.get("CMK_MODERATION_SK") or "").strip(),
+        moderation_glossary=_list_env(source, "CMK_MODERATION_GLOSSARY"),
+        moderation_white_glossary=_list_env(source, "CMK_MODERATION_WHITE_GLOSSARY"),
+        moderation_wordlib_version=(source.get("CMK_MODERATION_WORDLIB_VERSION") or "").strip(),
     )
 
 

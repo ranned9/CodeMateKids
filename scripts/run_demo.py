@@ -1,4 +1,4 @@
-"""run_demo.cmd 的 Python 部分：中文提示、SIS 环境文件、依赖检查与 uvicorn。
+"""run_demo.cmd 的 Python 部分：中文提示、SIS 与审核环境文件、依赖检查与 uvicorn。
 
 .cmd 只保留 ASCII：cmd.exe 在 LF/混合行尾下遇到中文会把一行切成两段并执行后半截，
 把提示搬到 Python 后，启动脚本怎么存行尾都不会再触发该问题。
@@ -18,6 +18,7 @@ HOST = "127.0.0.1"
 PORT = "8000"
 
 SIS_KEYS = ("CMK_SIS_AK", "CMK_SIS_PROJECT_ID", "CMK_SIS_SK")
+MODERATION_KEYS = ("CMK_MODERATION_AK", "CMK_MODERATION_PROJECT_ID", "CMK_MODERATION_SK")
 
 
 def parse_env_file(path: Path) -> dict[str, str]:
@@ -51,6 +52,12 @@ def apply_sis_env(environ=None) -> str:
 def sis_ready(environ=None) -> bool:
     env = os.environ if environ is None else environ
     return all(env.get(key) for key in SIS_KEYS)
+
+
+def moderation_ready(environ=None) -> bool:
+    """审核与 SIS 各自记账：只配一项时另一项照常停用，互不牵连。"""
+    env = os.environ if environ is None else environ
+    return all(env.get(key) for key in MODERATION_KEYS)
 
 
 def _say(text: str = "") -> None:
@@ -92,6 +99,10 @@ def main() -> int:
         _say(f"[CodeMateKids] 已载入 SIS 语音配置（区域：{region}）。")
     else:
         _say("[CodeMateKids] 未启用 SIS 语音，课堂照常可用。")
+    if moderation_ready():
+        _say("[CodeMateKids] 已载入内容审核配置，模型回复多一道检查。")
+    else:
+        _say("[CodeMateKids] 未启用内容审核，课堂照常可用。")
 
     if not _check_python():
         return 1

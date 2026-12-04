@@ -16,9 +16,11 @@ def startup_check(request: Request, refresh: bool = False) -> dict:
     settings = request.app.state.settings
     report = check_startup(settings, refresh=refresh)
     speech = getattr(request.app.state, "speech", None)
+    moderation = getattr(request.app.state, "moderation", None)
     return ok({
         **report,
         "tutorMode": request.app.state.model_config.snapshot().effectiveMode,
         "tutorSpeechEnabled": bool(speech and speech.available),
+        "tutorModerationEnabled": bool(moderation and moderation.available),
         "tutorMemoryEnabled": bool(getattr(request.app.state, "local_profile_id", None)),
     })

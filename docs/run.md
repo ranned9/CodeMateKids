@@ -45,10 +45,17 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 | `CMK_SIS_AK` | 空 | SIS 访问密钥 ID |
 | `CMK_SIS_SK` | 空 | SIS 访问密钥（仅保存在后端进程内存） |
 | `CMK_SIS_TTS_VOICE` | `chinese_huaxiaorui_common` | 可选。任务和老师回复使用「华小蕊」精品音色，设为 `chinese_xiaoyan_common` 可切回普通音色「小燕」 |
+| `CMK_MODERATION_REGION` | `cn-north-4` | 内容审核区域，另支持 `cn-east-3`、`cn-north-1`、`cn-southwest-2`、`ap-southeast-3` |
+| `CMK_MODERATION_PROJECT_ID` | 空 | 已开通内容审核的区域项目 ID |
+| `CMK_MODERATION_AK` | 空 | 内容审核访问密钥 ID |
+| `CMK_MODERATION_SK` | 空 | 内容审核访问密钥（仅保存在后端进程内存） |
+| `CMK_MODERATION_GLOSSARY` | 空 | 可选。黑名单词库名称，逗号分隔，放课堂红线词 |
+| `CMK_MODERATION_WHITE_GLOSSARY` | 空 | 可选。白名单词库名称，逗号分隔，放过「海龟」「路口」等课程术语 |
+| `CMK_MODERATION_WORDLIB_VERSION` | 空 | 可选。词库版本标记，写进审核日志的 `wordLibVersion` |
 
 项目 ID、AK、SK 均配置后才启用语音。区域默认为北京四。语音停用时 Demo 正常启动，学生照常打字聊天。更改配置后重启服务即可生效。AK/SK 通过后端环境变量传入。 [语音对话开发文档](archive/CodeMateKids_AI老师语音对话开发文档.md)
 
-不想每次新开终端都重设变量时，把 4 个值写进 `logs\sis.env.local`（`logs/` 已被 Git 忽略）。`run_demo.cmd` 启动时会自动读取它，语音因此常开；文件不存在或值不全时按无语音启动，不会拦住课堂。模板见 `scripts\sis.env.example`，值不要加引号或空格。
+不想每次新开终端都重设变量时，把值写进 `logs\sis.env.local`（`logs/` 已被 Git 忽略）。这个文件会注入其中出现的**所有** `CMK_*` 变量，语音与内容审核共用一份。`run_demo.cmd` 启动时会自动读取它，语音与审核因此常开；文件不存在或值不全时按无语音、无审核启动，不会拦住课堂。模板见 `scripts\sis.env.example`，值不要加引号或空格。
 
 ```powershell
 Copy-Item scripts\sis.env.example logs\sis.env.local
@@ -112,6 +119,34 @@ python scripts\model_probe_report.py --log-dir logs\probe\deepseek-maas
 基线探测不碰真实的课堂日志和学习档案：日志在 `logs\probe\<label>\run.jsonl`，档案库在同一个目录下的 `probe.sqlite3`。没有凭据时 `--no-model` 直接跑演示回复基线。真实模型那次要设 `CMK_PROBE_BASE_URL`、`CMK_PROBE_MODEL`、`CMK_PROBE_API_KEY` 三个环境变量；没设或模型没启用成功时，脚本会在结尾说明，并退化成演示回复基线。
 
 「测试连接」通过后，地址、模型名和密钥自动保存到 `logs/model-config.local.json`，网页提示「密钥已保存」。即使还没点「启用模型」，重启后也能直接启用。已启用的模型会在重启后继续使用，切回「使用演示回复」也会保留配置。同一 API 地址重新测试时，密钥栏可留空以复用已保存的密钥。该文件存的是明文，Git 已忽略。使用 `CMK_LOG_DIR` 时，文件位于指定目录中。
+
+## 内容审核
+
+华为云 Moderation 的文本审核是课堂的**第二道闸**，不是教学红线。羞辱、能力诊断、直接给答案由 `backend/tutor/guard.py` 与课堂规则负责；谐音脏话、广告链接、违禁与涉政由云端补。两层独立，任一层不可用都能降级。 [接口契约](api-contract.md#13-内容审核可选能力)
+
+- **入站**：孩子打字或语音转写后的文本，紧接本地输入过滤之后送审。命中（`review`/`block`）按空消息处理，走既有的中性澄清回复，不写学习证据。
+- **出站**：只审模型来源的回复。命中换成安全转回文案，转回当前任务；课包生成的本机回复不送审。
+- **降级方向相反**：审核连不上时，入站**放行**（本地规则已过滤、原文不落库，拦住会破坏离线可用），出站**换成预置回复**（不采用未审内容）。
+- **不新增错误码**：命中不是错误，接口照常 200，只换文案并记一条 `tutor_safety`。前端「回复详情」按 `fallbackReason` 显示原因，同时 `mode` 为 `mock` 表示这条不是模型说的。
+- **词库建议**：黑名单放「你太笨」「已掌握」「直接给你答案」这类课堂红线词；白名单放「海龟」「路口」「石头」「转弯」，避免通用审核把课程术语误判。词库在控制台配置，`CMK_MODERATION_WORDLIB_VERSION` 只负责把版本记进日志。
+
+配好 4 个 `CMK_MODERATION_*`（区域 + 项目 ID + AK + SK）后重启，启动检查 `tutorModerationEnabled` 为 `true`，启动日志不再出现 `moderation_disabled`。未配置时审核整体停用，课堂行为与没有这一层完全一致。
+
+**开通前提**：官方文档写明「本服务仅面向企业用户开放」，需要企业实名认证的华为云账号，个人实名账号可能开不了。开通走工单：内容审核控制台 → 「总览」→ 「申请开通服务」→ 问题类型选「服务开通」→ 输入「申请开通内容审核服务」→ 「未解决，提交工单」→ 等客服审核。计费按月累计，**每月前 1000 次调用免费**，超出后 0.3 元/千次。 [开通服务步骤说明](https://support.huaweicloud.com/qs-moderation/moderation_07_0008.md) · [计费项](https://support.huaweicloud.com/price-moderation/moderation_09_0002.html)
+
+配好先自检，`--probe` 会真实审两条固定句子（会计费）：一条课程术语、一条辱骂类，用来确认术语不被误判、辱骂真能拦下，并给出单次耗时。
+
+```powershell
+python scripts\check_moderation.py            # 只验凭证与客户端，不触网
+python scripts\check_moderation.py --probe    # 真实审核两条固定句子
+python scripts\check_moderation.py --probe --text "你写的句子"   # 只审这一句
+```
+
+失败时脚本会打 `errorCode`：`APIG.0602` 多为项目 ID 不对或服务未在该区域开通，401/403 多为子用户未授权，429 为限流。
+
+审核日志只记结论：`safetySuggestion`、`safetyLabels`、`safetyDegraded`、`category`、`wordLibVersion`，**不含命中片段，也不含孩子的原话**。命中片段（SDK 的 `details[].segments`）本身就是原文，在服务层就丢弃了。
+
+`CMK_MODERATION_REGION` 支持 `cn-north-4`、`cn-east-3`、`cn-north-1`、`cn-southwest-2`、`ap-southeast-3`；其他区域按 `region_unsupported` 停用，不静默回退。 [内容审核 API 参考](https://support.huaweicloud.com/api-moderation/moderation_04_0003.html) · [自定义词库](https://support.huaweicloud.com/usermanual-moderation/moderation_02_0114.html)
 
 ## 切换课包
 

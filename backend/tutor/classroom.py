@@ -100,6 +100,11 @@ def _ask(message: str) -> Reply:
     return Reply(message, "ask_question", awaiting=True)
 
 
+# 内容审核命中模型回复时的替换文案：先转回学习任务，不解释拦截原因（spec 5.5.3）。
+SAFE_REDIRECT_TEXT = "我们先回到这一步看看。你想先改哪一块积木？"
+SAFE_REDIRECT_REPLY = Reply(SAFE_REDIRECT_TEXT, "explain", awaiting=True)
+
+
 def social_reply(message: str) -> Reply | None:
     text = message.strip().rstrip("。！!？?，,~～.").strip().casefold()
     if re.fullmatch(r"(?:我(?:想|要|先)?|让我)(?:自己)?(?:先)?试(?:试|一下|一试)?[吧啦呀]*", text):

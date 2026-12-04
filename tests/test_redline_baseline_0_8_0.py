@@ -4,6 +4,8 @@
 32+3（语音错误码）与 16+1（cloudTraceId），并在 decisions-ai-voice-0.8.0.md 登记。
 2026-12-04 语音可观测性补丁再放行 cloudErrorCode，白名单为 16+2；只记录 SIS 错误码，
 不含错误正文、音频与转写原文。
+2026-12-04 内容审核再放行 5 个 safety 字段与 1 个词库版本字段（白名单 16+2+5），
+另放行 huaweicloudsdkmoderation 依赖；只记录结论与类别标签，不含命中片段与待检原文。
 """
 
 from __future__ import annotations
@@ -76,6 +78,18 @@ BASELINE_ALLOWED_FIELDS = {
 
 BASELINE_REQUIREMENTS = {"fastapi", "httpx", "pydantic", "pytest", "uvicorn", "huaweicloudsdksis"}
 
+# 内容审核增量：一次文本审核调用所需的 SDK，与 SIS 分开登记。
+MODERATION_REQUIREMENTS = {"huaweicloudsdkmoderation"}
+
+# 内容审核增量：结论、类别、降级标记与词库版本；不含命中片段。
+MODERATION_ALLOWED_FIELDS = {
+    "safetyDirection",
+    "safetySuggestion",
+    "safetyLabels",
+    "safetyDegraded",
+    "wordLibVersion",
+}
+
 
 def _requirement_names() -> set[str]:
     names: set[str] = set()
@@ -108,8 +122,11 @@ def test_speech_codes_never_used_outside_speech_module() -> None:
 
 
 def test_logging_whitelist_final_baseline() -> None:
-    assert set(ALLOWED_FIELDS) == BASELINE_ALLOWED_FIELDS | {"cloudTraceId", "cloudErrorCode"}
+    assert set(ALLOWED_FIELDS) == (
+        BASELINE_ALLOWED_FIELDS | {"cloudTraceId", "cloudErrorCode"} | MODERATION_ALLOWED_FIELDS
+    )
     assert len(BASELINE_ALLOWED_FIELDS) == 16
+    assert len(MODERATION_ALLOWED_FIELDS) == 5
 
 
 def test_run_protocol_schema_unchanged() -> None:
@@ -119,10 +136,18 @@ def test_run_protocol_schema_unchanged() -> None:
 
 
 def test_requirements_only_sis_increment() -> None:
-    assert _requirement_names() == BASELINE_REQUIREMENTS
+    assert _requirement_names() == BASELINE_REQUIREMENTS | MODERATION_REQUIREMENTS
 
 
 def test_lock_file_pins_sis_version() -> None:
     lock_lines = (ROOT / "requirements.lock.txt").read_text(encoding="utf-8").splitlines()
     sis_lines = [line for line in lock_lines if line.strip().startswith("huaweicloudsdksis==")]
     assert len(sis_lines) == 1
+
+
+def test_lock_file_pins_moderation_version() -> None:
+    lock_lines = (ROOT / "requirements.lock.txt").read_text(encoding="utf-8").splitlines()
+    moderation_lines = [
+        line for line in lock_lines if line.strip().startswith("huaweicloudsdkmoderation==")
+    ]
+    assert len(moderation_lines) == 1

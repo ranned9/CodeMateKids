@@ -22,6 +22,8 @@
 | `courseId` | string | 当前配置课包的标识 |
 | `contentVersion` | string | `"x.y.z"` 内容版本，供前端对齐课程与回复包 |
 | `runCapability` | object | `{canRun, reasonCode, reasonForChild, workerReady, blockedTaskIds, contentVersion}` |
+| `tutorSpeechEnabled` | bool | SIS 语音是否可用（缺省 `false`），见[第 11 节](#11-ai-老师语音对话080可选能力) |
+| `tutorModerationEnabled` | bool | 内容审核是否可用（缺省 `false`），见[第 13 节](#13-内容审核可选能力) |
 
 `runCapability` 是运行门禁的单一真源：`worker` 检查未通过时 `canRun=false`、`reasonCode=RUNNER_UNAVAILABLE`；课程部分受限时 `canRun=true` 但 `blockedTaskIds` 列出受限任务。不能仅用顶层 `status=degraded` 判断可运行性。
 
@@ -172,7 +174,7 @@
 
 ### 11.1 `GET /api/v1/startup/check`（扩展）
 
-响应新增可选布尔 `tutorSpeechEnabled`（缺省 `false`），取值只看 SIS 可用性——语音能力与辅导面板形态无关。既有字段语义与缓存行为不变。
+响应新增可选布尔 `tutorSpeechEnabled`（缺省 `false`），取值只看 SIS 可用性——语音能力与辅导面板形态无关。既有字段语义与缓存行为不变。同一次扩展还返回 `tutorModerationEnabled`，见[内容审核](#13-内容审核可选能力)。
 
 ### 11.2 `POST /api/v1/speech/recognize`
 
@@ -245,3 +247,36 @@
 - 在相似题上继续出题时，服务端按来源题记住整条链，新题不会与链上任一道重复。
 - 新题顶替来源题的标签位，标签数量始终等于正式任务数量。相似题会一直占用该位置，切到别的题不会丢弃，可以点标签回去接着做。
 - 只有两种操作会结束相似题：聊天底部的「返回原题」，或直接打开那道正式题。两者都会丢弃练习题并恢复标签位。
+
+## 13. 内容审核（可选能力）
+
+华为云 Moderation 的文本审核是**第二道闸**，不是教学红线。教学红线（羞辱、能力诊断、直接给答案）由 `backend/tutor/guard.py` 与课堂规则负责，却抓不到谐音脏话与广告链接；云端审核补这一半，又抓不到教学红线。两层独立，任一层不可用都能降级。
+
+依赖 `CMK_MODERATION_*` 环境变量，未配置时审核整体停用，**不改动任何既有行为**。 [运行说明](run.md#内容审核)
+
+### 13.1 `GET /api/v1/startup/check`（扩展）
+
+响应新增可选布尔 `tutorModerationEnabled`（缺省 `false`），取值只看 Moderation 客户端是否可用——只反映本地配置与初始化状态，启动时无需访问华为云。既有字段语义与缓存行为不变。
+
+### 13.2 两个调用点与相反的降级方向
+
+| 方向 | 位置 | 命中 `review`/`block` | 审核不可达（`degraded`） |
+| --- | --- | --- | --- |
+| 入站（孩子输入） | `POST /tutor/chat` 入口，紧接本地输入过滤之后 | 按空消息处理，走既有中性澄清回复；不写学习证据 | **放行**：本地规则已过滤、原文不落库，拦住会破坏离线可用 |
+| 出站（模型回复） | 模型回复校验之后，仅 `mode=model` 时 | 换成安全转回文案，转回当前任务 | **换成预置回复**：不采用未审内容 |
+
+- 未配置凭据返回 `suggestion="unavailable"`，与「配了但这次失败」（`degraded`）分开：前者调用方无动作，后者才收紧。两者混为一谈会让「没配审核」变成「回复被替换」。
+- `review` 对儿童产品按拦截处理，不放到界面。
+- 课包生成的本机回复不送审，只有模型来源的文本付审核费用。
+
+### 13.3 不新增错误码
+
+审核命中**不是错误**：接口仍返回 200 与正常回复结构，只把文案换成安全转回，并写一条 `tutor_safety` 日志。既有错误码表零变更。前端在「回复详情」按 `fallbackReason` 区分 `moderation_blocked`（命中）与 `moderation_unavailable`（不可达），两者都伴随 `mode=mock`。
+
+### 13.4 日志与脱敏
+
+`tutor_safety` 只记 `safetyDirection`、`safetySuggestion`、`safetyLabels`、`safetyDegraded`、`category`（上游失败类别）、`wordLibVersion` 与 `appVersion`；白名单相应新增 5 个字段。**命中片段与待检原文一律不记录**：SDK 返回的 `details[].segments` 就是命中原文，在服务层丢弃，不出模块。启动时审核停用另记 `moderation_disabled`，`category` 为停用原因。
+
+### 13.5 自定义词库
+
+`CMK_MODERATION_GLOSSARY` 绑黑名单词库，放课堂红线词（如「你太笨」「已掌握」）；`CMK_MODERATION_WHITE_GLOSSARY` 绑白名单词库，放过课程术语（如「海龟」「路口」），避免通用审核把「撞上石头」「转弯」误判。词库配在控制台、不在仓库，因此 `CMK_MODERATION_WORDLIB_VERSION` 会写进每条审核日志，保证「这一轮用的是哪套规则」可回溯。

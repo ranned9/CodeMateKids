@@ -24,5 +24,6 @@ def create_chat(body: TutorChatRequest, request: Request) -> dict:
         model_config=state.model_config,
         model_resolver=state.model_resolver,
         model_transport=state.model_transport,
+        moderation=getattr(state, "moderation", None),
     )
     return ok(create_tutor_turn(deps, body, student_id, store))

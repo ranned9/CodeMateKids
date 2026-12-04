@@ -564,6 +564,10 @@ function appendReplyDetails(parent, reply) {
     appendParagraph(details, "模型回复未通过校验，这次使用了本地教学回复。");
   } else if (reply.fallbackReason === "repeated_question") {
     appendParagraph(details, "模型重复了上一轮的问题，这次使用了本地教学回复。");
+  } else if (reply.fallbackReason === "moderation_blocked") {
+    appendParagraph(details, "模型这句话没通过内容检查，这次换成了安全提示。");
+  } else if (reply.fallbackReason === "moderation_unavailable") {
+    appendParagraph(details, "内容检查暂时连不上，这次使用了本地教学回复。");
   } else if (reply.fallbackReason && reply.fallbackReason !== "unconfigured") {
     appendParagraph(details, "模型暂时无法完成这次回答。");
   }

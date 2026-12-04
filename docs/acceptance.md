@@ -816,4 +816,75 @@ MaaS 上的 `deepseek-v4.1-flash-1017` 带思维链，思考过程计入输出�
 4. **单轮内的稳定性**：动作分类存在 run-to-run 波动（见 32.5），**未做多次重复取均值**。
 5. **长时间稳定性与配额**：连续多轮使用的成本、限流与欠费表现**未验证**。
 
+## 33. 内容审核（华为云 Moderation，2026-12-04）
+
+### 33.1 定位与边界
+
+文本审核作为课堂的**第二道闸**接入，与本地教学红线正交：本地规则管「羞辱 / 能力诊断 / 直接给答案」，云端管「辱骂 / 广告 / 违禁 / 涉政 / 谐音变体」。两层互不替代，任一层不可用都能降级。
+
+| 方向 | 命中 `review`/`block` | 审核不可达（`degraded`） |
+| --- | --- | --- |
+| 入站（孩子输入） | 按空消息处理，走既有中性澄清回复，不写学习证据 | **放行** |
+| 出站（模型回复，仅 `mode=model`） | 换成安全转回文案，保留动作意图 | **换成预置回复，`mode=mock`** |
+
+`review` 对儿童产品按拦截处理。未配置凭据返回 `unavailable`（调用方无动作），与 `degraded`（配了但这次失败，调用方收紧）严格分开——混为一谈会让「没配审核」变成「回复被替换」。
+
+### 33.2 红线基线增量（已登记）
+
+| 项 | 增量 | 说明 |
+| --- | --- | --- |
+| 错误码 | **零新增** | 命中不是错误：接口照常 200，只换文案并记 `tutor_safety` |
+| 日志白名单 | 16+2+**5** | `safetyDirection`、`safetySuggestion`、`safetyLabels`、`safetyDegraded`、`wordLibVersion` |
+| 依赖 | +1 | `huaweicloudsdkmoderation`（两份 requirements 同步，锁 `3.1.225`） |
+
+`details[].segments` 是命中原文，在服务层丢弃，不出模块；日志不含命中片段与待检原文。`tests/test_redline_baseline_0_7_0.py`、`tests/test_redline_baseline_0_8_0.py` 按既有口径更新并注明放行理由。
+
+### 33.3 自动化
+
+| 项 | 结果 | 依据 |
+| --- | --- | --- |
+| 改动前基线 | 524 passed / Node 0 失败 | `python -m pytest tests -q`，20 个 `js_*_check.mjs` |
+| 改动后 | **573 passed** / Node 0 失败 | 新增 49 项：配置矩阵 26、结论映射 14、调用点 8、锁文件 1 |
+| 配置矩阵 | 全缺/部分凭证/坏区域/构造失败/缺 SDK/齐备六组合启动正常，`tutorModerationEnabled` 投影正确，凭证不进 `repr` 与响应 | `tests/test_moderation_config.py` |
+| 结论映射 | `pass`/`review`/`block`、四类上游失败降级、空文本不送审、未配置无意见、命中片段不外泄、追踪 ID 与错误码留存 | `tests/test_moderation_check.py` |
+| 调用点 | 入站命中→中性回复且零证据；出站命中→安全转回；出站降级→本地回复且 `mode=mock`；本地回复不送审；日志只含结论 | `tests/test_moderation_call_sites.py` |
+| 前端检查 | 20 个 `js_*_check.mjs` 全过 | 新增两条 `fallbackReason` 文案分支 |
+
+### 33.4 实机联调（假凭证，验证降级链路）
+
+用 `CMK_MODERATION_*` 假凭证起 `uvicorn` 于 `127.0.0.1:8137`：
+
+| 检查 | 结果 |
+| --- | --- |
+| 启动检查 | `tutorModerationEnabled=true`（客户端构造成功；构造期不触网） |
+| 一次对话回合 | HTTP 200，`mode=mock`，`action=explain`，返回教学回复 |
+| 真实上游调用 | 被华为云拒绝，`category=request`，`check()` 未抛出 |
+| 降级行为 | 入站放行，回合未被阻断 |
+| 日志 | `{"event":"tutor_safety","safetyDirection":"inbound","safetySuggestion":"degraded","safetyLabels":"","safetyDegraded":true,"category":"request","wordLibVersion":"smoke-1"}`，无孩子原话、无命中片段 |
+
+### 33.5 未验证项（不得计为通过）
+
+0. **企业用户门槛**：官方文档写明「本服务仅面向企业用户开放」，需企业实名认证并走工单开通。本次交付的验收环境无企业账号，因此审核是「已实现、可验证、按需接入」，不是演示时的默认能力。
+1. **真实命中未跑**：没有可用凭据，`block` 判定与误判率、`review` 阈值、自定义词库效果全部未实测。
+2. **出站的命中替换未跑**：出站的**放行**路径已在 33.6 实测；**命中后替换**仍只有注入替身覆盖。
+3. **延迟与计费**：单次审核延迟、每回合两次调用的成本**未实测**。
+4. **音频/图像审核未接**：语音先经 SIS 转写成文本再走同一入站路径，不单独送音频；图像审核等作品分享有入口再接。
+5. **词库版本靠手工对齐**：控制台词库与 `CMK_MODERATION_WORDLIB_VERSION` 无自动校验。
+
+### 33.6 真实盘古 × 未配置审核（端到端，2026-12-04）
+
+环境：`openpangu-2.1-pro` @ `https://api.modelarts-maas.com/v2`（MaaS，OpenAI 兼容），`CMK_MODERATION_*` 全空，服务跑的是改动后代码（源码 12:56 落盘，服务 13:05 启动）。
+
+| 检查 | 结果 |
+| --- | --- |
+| 启动投影 | `tutorMode=model`、`tutorModerationEnabled=false`、`tutorMemoryEnabled=true`、`contentVersion=1.8.0` |
+| 启动日志 | 一条 `moderation_disabled`，`category=incomplete_credentials`、`level=info` |
+| 回合 1「为什么重复三次只走了三步？」 | `mode=mock`、`fallbackReason=invalid_response`、1452ms。模型正文带了数字但没有当前运行结果，被既有 `_classroom_counts_match` 判无效后回退本地回复——与 32.5 同一口径，**不是审核导致的** |
+| 回合 2「我想先把前进放进重复里试试，这样对不对？」 | `mode=model`、`fallbackReason=null`、1500ms。回复原文「这样想很对！把「前进」放进「重复」里，就是让角色一次一次地走。放好后点运行，我们看看它一共走了几步。」**原样放行** |
+| 审核调用次数 | **0**：`/diagnostics/logs?tail=40` 内没有任何 `tutor_safety` 记录 |
+
+结论：「模型已启用、审核未配置」下出站层是纯 no-op——模型回复不被替换，也不产生任何云端调用与费用。该状态由 `tests/test_moderation_call_sites.py::test_unconfigured_moderation_does_not_touch_model_replies` 守住。
+
+顺带记一条与本能力无关的观察：盘古在被问到带数字的问题、而工作区没有当前运行结果时，仍会在正文里写「三步」这类数字，从而触发既有的计数校验并回退本地回复。这是 32.5 已记录的既有口径，不影响审核接入，但演示时问带数字的问题会遇到。
+
 [运行说明](run.md) · [能力矩阵](matrix.md)

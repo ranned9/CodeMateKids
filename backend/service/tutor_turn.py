@@ -55,6 +55,7 @@ class TutorTurnDeps:
     model_config: Any
     model_resolver: Any
     model_transport: Any
+    moderation: Any = None
 
 
 def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, store: Any) -> dict[str, Any]:
@@ -82,6 +83,7 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
         points = task.get("teaching", {}).get("knowledgePointIds", [])
         context["memory"] = classroom.teaching_approach(store.learning_observations(bundle.course["courseId"], points))
         message = _classroom_answer(body.message, limit=300)
+        message = _moderate_inbound(deps.moderation, message, settings)
         social = classroom.social_reply(message)
         reply = social if social and social.action == "stop_guidance" else None
         active = deps.model_config.active()
@@ -111,6 +113,13 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
                     fallback = "unconfigured"
             else:
                 reply = classroom.Reply("你可以再多说一点吗？我想确认自己理解对了。", "conversation", awaiting=True)
+
+        if origin == "model" and deps.moderation is not None:
+            reply, signal, replaced = _moderate_outbound(
+                deps.moderation, reply, message, context, settings, signal
+            )
+            if replaced:
+                origin, fallback = "mock", replaced
 
         off_topic = context["off_topic"]
         if reply.action != "conversation":
@@ -155,6 +164,53 @@ def create_tutor_turn(deps: TutorTurnDeps, body: Any, student_id: str | None, st
         return response
     finally:
         conversations.abort(scope, learning.turnId)
+
+
+def _moderation_log(settings: Settings, direction: str, verdict) -> None:
+    """只记结论与类别；命中片段和待检原文都不进日志（spec 4.3.3、4.4.3）。"""
+    write_log(settings, {
+        "event": "tutor_safety",
+        "safetyDirection": direction,
+        "safetySuggestion": verdict.suggestion,
+        "safetyLabels": ",".join(verdict.labels),
+        "safetyDegraded": verdict.degraded,
+        "category": verdict.error or "ok",
+        "wordLibVersion": settings.moderation_wordlib_version,
+        "appVersion": settings.app_version,
+    })
+
+
+def _moderate_inbound(moderation, message: str, settings: Settings) -> str:
+    """孩子输入的第二道闸；命中时按空消息交给既有的中性分支。
+
+    入站方向宁松：审核不可达就放行——本地规则已过滤，原文不落库，
+    拦住反而会破坏离线可用（spec 4.2.1）。命中不新增错误码（spec 5.5.3）。
+    """
+    if moderation is None or not message:
+        return message
+    verdict = moderation.check(message)
+    if verdict.degraded:
+        _moderation_log(settings, "inbound", verdict)
+        return message
+    if verdict.blocking:
+        _moderation_log(settings, "inbound", verdict)
+        return ""
+    return message
+
+
+def _moderate_outbound(moderation, reply, message: str, context: dict, settings: Settings, signal):
+    """模型回复的第三道闸；出站方向宁紧，审不了就不用未审内容。
+
+    返回 (reply, signal, replaced)：replaced 为空表示放行，非空表示已换来源。
+    """
+    verdict = moderation.check(reply.message)
+    if not verdict.degraded and not verdict.blocking:
+        return reply, signal, ""
+    _moderation_log(settings, "outbound", verdict)
+    if verdict.blocking:
+        return classroom.SAFE_REDIRECT_REPLY, None, "moderation_blocked"
+    preset = classroom.local_reply(message, context) if message else classroom.SAFE_REDIRECT_REPLY
+    return preset, None, "moderation_unavailable"
 
 
 def _scoped_context(body, bundle, store, key: str, task: dict) -> dict:
