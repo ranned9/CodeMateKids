@@ -27,7 +27,7 @@
 | `content/demo-loop/` | 默认课包（任务、判题和展示配置、积木清单） |
 | `schemas/` | 积木、课程、程序、运行协议与能力矩阵 JSON Schema |
 | `tests/` | pytest 后端测试与 Node 前端纯逻辑检查 |
-| `scripts/` | 环境检查与初始化脚本 |
+| `scripts/` | 环境检查与初始化脚本，以及离线自检（`check_offline.py`）与长时浸泡（`soak.py`） |
 | `docs/` | 当前架构、运行说明、验收记录、能力矩阵和已知限制 |
 | `harmony/` | HarmonyOS / ArkTS 示例，用 DevEco Studio 单独验证，不是 Demo 运行依赖 |
 | `docs/archive/` | 开发基线、项目计划、UI/UX 方案与历史设计稿（归档，非当前口径） |

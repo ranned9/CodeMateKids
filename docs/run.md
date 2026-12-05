@@ -182,6 +182,15 @@ foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs' | S
 
 本机冒烟检查可使用独立端口 `8011`。访问课堂首页，确认「系统信息」中运行小助手可用、当前内容版本与课程包一致，再走一遍编辑、运行、保存、打开。课堂页和静态资产以 `Cache-Control: no-store` 返回。尺寸、拖放、焦点及异常流程按[浏览器检查表](manual-checklist.md)验证，历次结论见[验收记录](acceptance.md)。
 
+两个可选的补强检查（都在仓库根目录，用启动 Demo 的同一个 Python 3.12）：
+
+```powershell
+python scripts/check_offline.py      # 进程级断网：拒绝全部非回环外连，跑课堂主流程
+python scripts/soak.py --minutes 60  # 长时浸泡：真实 HTTP + SSE 循环主流程，输出时延与 RSS
+```
+
+`check_offline.py` 退出码为 0 表示主流程在无外连条件下全部通过；`soak.py` 结束时打印 JSON 摘要（轮数、失败、p50/p95、RSS 起止与峰值），失败轮会列在 `failures` 里。
+
 ### 当前基线
 
 全量回归的“当前数字”只记在这里：其他章节与对外材料引用本节，不再各自手写一套。改动代码或依赖后重跑并更新下表。
