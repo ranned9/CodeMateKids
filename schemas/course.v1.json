@@ -217,7 +217,6 @@
           "minItems": 3,
           "items": {"$ref": "#/$defs/hintLevel"}
         },
-        "demoSolution": {"type": "object", "description": "保留键位，当前实现不读取。"},
         "variantOf": {"type": ["string", "null"]},
         "variantTaskId": {"type": ["string", "null"]},
         "nextTaskId": {"type": ["string", "null"]},

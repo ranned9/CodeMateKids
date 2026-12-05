@@ -102,25 +102,27 @@ def test_speech_events_never_log_credentials(settings, log_dir) -> None:
     assert "ak-x" not in line and "sk-x" not in line
 
 
-def test_cloud_trace_id_requires_whitelist_registration() -> None:
+def test_cloud_trace_id_requires_whitelist_registration(tmp_path) -> None:
     assert "cloudTraceId" in ALLOWED_FIELDS
     assert write_log(
-        load_settings_for_log(), {"event": "speech_recognize", "cloudTraceId": "t-1"}
+        load_settings_for_log(tmp_path), {"event": "speech_recognize", "cloudTraceId": "t-1"}
     )["cloudTraceId"] == "t-1"
 
 
-def test_cloud_error_code_requires_whitelist_registration() -> None:
+def test_cloud_error_code_requires_whitelist_registration(tmp_path) -> None:
     assert "cloudErrorCode" in ALLOWED_FIELDS
     payload = write_log(
-        load_settings_for_log(), {"event": "speech_recognize", "cloudErrorCode": "SIS.0411"}
+        load_settings_for_log(tmp_path), {"event": "speech_recognize", "cloudErrorCode": "SIS.0411"}
     )
     assert payload["cloudErrorCode"] == "SIS.0411"
     assert "error_msg" not in payload
 
 
-def load_settings_for_log():
+def load_settings_for_log(tmp_path=None):
+    """每次调用一个独立日志目录；有 tmp_path 时用 pytest 的，跑完自动清理。"""
     from backend.infra.config import load_settings
 
     import tempfile
 
-    return load_settings({"CMK_LOG_DIR": tempfile.mkdtemp()})
+    directory = str(tmp_path) if tmp_path is not None else tempfile.mkdtemp(prefix="cmk-log-")
+    return load_settings({"CMK_LOG_DIR": directory})

@@ -7,6 +7,7 @@
 > 起始版本：CodeMateKids 0.1.0；记录开始于 2026-11-14
 > 环境：Windows 11 Home China，Python 3.12.9，Node 24.21.0（仅用于前端内核断言）
 > 原则：只记录实际执行结果；未执行项明确标注“未验证”，不并入通过计数。
+> 命名说明：下文节标题里的「（0.1.x）」是当轮内容迭代序号，不是应用版本号；`APP_VERSION` 从首版起一直是 `0.1.0`，内容版本见 `contentVersion`（当前 1.9.0）。
 
 ## 1. 结论摘要（0.1.0）
 
@@ -850,7 +851,7 @@ MaaS 上的 `deepseek-v4.1-flash-1017` 带思维链，思考过程计入输出�
 | 调用点 | 入站命中→中性回复且零证据；出站命中→安全转回；出站降级→本地回复且 `mode=mock`；本地回复不送审；日志只含结论 | `tests/test_moderation_call_sites.py` |
 | 前端检查 | 20 个 `js_*_check.mjs` 全过 | 新增两条 `fallbackReason` 文案分支 |
 
-> 更正（2026-12-04）：上表的脚本数应为 18 个（`tests/js_*_check.mjs` 实际数量）；通过项随后续改动继续增长，当前数字统一以[运行说明的当前基线](run.md#当前基线)为准，本节保留当次记录。
+> 更正（2026-12-04，2026-12-05 再更正）：上表的脚本数当次应为 18 个，现已回到 **20 个**（`tests/js_*_check.mjs` 实际数量，见[运行说明的当前基线](run.md#当前基线)）；通过项随后续改动继续增长，当前数字统一以当前基线为准，本节保留当次记录。
 
 ### 33.4 实机联调（假凭证，验证降级链路）
 
@@ -995,5 +996,26 @@ MaaS 上的 `deepseek-v4.1-flash-1017` 带思维链，思考过程计入输出�
 | 前端自动化 | 20 个 `tests/js_*_check.mjs` 全部通过 |
 
 已知取舍：环境变量在进程启动时读取，改动需重启；生效时网页配置只读，现场改模型要先停进程。出题审核放在编译之后、验题之前，命中时不再为不可用的题跑 Worker。
+
+## 40. 标签页隔离、赋值拦截与台账对齐（2026-12-05）
+
+本轮处理四件互不相关但都会影响"能不能放心用"的事：标签页互相踩、AST 二次白名单漏掉赋值、过长程序的提示看不懂、仓库台账与实测数字对不上。
+
+| 范围 | 本轮结果 |
+| --- | --- |
+| 标签页隔离 | 新增 `X-CMK-Tab-Id` 请求头（事件流用 `?tab=` 查询参数，前端 `js/util/tabId.js` 生成 `tab-<32 位十六进制>` 存 `sessionStorage`）。会话拆成两轴：档案决定 SQLite 写谁，标签页决定运行槽、教学状态与会话证据归谁；同一标签页第二个运行仍 `RUN_IN_PROGRESS`，不同标签页可各跑一个 |
+| 并发上限 | 新增 `MAX_CONCURRENT_RUNS = 2`：整机同时最多两个 Worker，超出的运行返回 `RUN_IN_PROGRESS`。多标签页也因此不会把老旧机房终端拖垮 |
+| 归属校验 | `GET /runs/{id}`、`/events`、`/cancel`、`/step` 增加会话槽比对：别的标签页拿到 `RUN_NOT_FOUND`；不带标签页的旧路径行为不变（共享会话单槽） |
+| 赋值拦截 | `REJECTED_NODE_TYPES` 增 `Assign` / `AugAssign` / `AnnAssign` / `NamedExpr`。编译器从不产出赋值，这层本来就是二次防线，堵的是"伪造编译产物直接写 `stage.x`/`stage.moves` 伪造终态" |
+| 报错优先级 | 赋值是外层节点，先报会盖掉里面的 `lambda`/推导式，因此放到违规列表末尾再报：具体原因仍然优先，纯赋值仍只有一条 |
+| 提示文案 | 顺序链超过 JSON 层级上限的提示由「文件层级太深啦」改为「积木接得太长啦」；32 层 JSON 层级上限（约 33 块直排）本身不变，另见 `known_limitations` |
+| 后端回归 | `python -m pytest tests -q`：收集 **677** 项，677 通过、0 跳过（本机 `.venv` 3.12.9 已装齐 `huaweicloudsdksis` 与 `huaweicloudsdkmoderation`） |
+| 前端自动化 | 20 个 `tests/js_*_check.mjs` 全部通过（`js_static_check` 覆盖新增的 `js/util/tabId.js`） |
+| 一并跑 | 新增 `scripts/ci_check.cmd`：先 pytest 再逐个 Node 脚本，退出码 0 即全绿 |
+| 台账对齐 | `README` 目录表补上实际存在的 `offline/`、`.security/` 与归档后的效果图，并把 `mockups/` 整体移进 `docs/archive/mockups`；`architecture` 与 `known_limitations` 的"三道任务"改为四道；新增 `docs/offline-bundle.md` 说明离线包来源与重建方式；删掉 `schemas/course.v1.json` 里实现不读的 `demoSolution` 键（`stageView` 保留，它是旧课包兼容位） |
+
+新增与改写回归：`tests/test_tab_isolation.py`（6 项：档案共用而教学状态隔离、非法 id 退化为共享会话、`?tab=` 与请求头等价、每标签页一个运行槽且受整机上限约束、跨标签页读不到运行、事件流 `?tab=` 能订阅到自己的运行）；`tests/test_policy.py` 增赋值节点正反例与"课包初始画布仍全部通过白名单"；`tests/test_program.py` 增长直排链的文案断言。
+
+已知取舍：标签页 id 只用于区分内存态，**不承担鉴权**（同源随机值，不带任何身份信息）；同一标签页刷新会保留 id（存在 `sessionStorage`），隐私模式下刷新换新 id，但不会串到别的标签页。不用 cookie 是因为 cookie 全站共享，后开的标签页会把先开的覆盖掉。进程内会话槽上限 32 个标签页，超出按最久未用淘汰。
 
 [运行说明](run.md) · [能力矩阵](matrix.md)

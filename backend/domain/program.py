@@ -260,7 +260,7 @@ def validate_program(
     if size_bytes > MAX_BYTES:
         raise ProgramError("PROGRAM_TOO_LARGE", "项目太大啦，先试试更小的作品。")
     if json_depth(program) > program_json_depth_limit(program):
-        raise ProgramError("PROGRAM_TOO_LARGE", "文件层级太深啦。")
+        raise ProgramError("PROGRAM_TOO_LARGE", "积木接得太长啦。")
 
     return ProgramStats(
         node_count=counter["nodes"],

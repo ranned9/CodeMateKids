@@ -45,6 +45,8 @@ from backend.tutor.enums import Support
 RUN_RETENTION_S = 300
 DEBUG_CONNECT_TIMEOUT_S = 10
 STREAM_KEEP_ALIVE_S = 1
+# 每个标签页一个运行槽，但整机同时最多跑两个 Worker：老旧机房终端撑不住更多。
+MAX_CONCURRENT_RUNS = 2
 OUTCOME_BY_STATUS = {
     "completed": "succeeded",
     "failed": "failed",
@@ -74,6 +76,7 @@ class RunContext:
     task_id: str
     session: SessionStore
     student_id: str | None = None
+    session_key: str = ""
     task_snapshot: dict[str, Any] = field(default_factory=dict)
     content_version: str | None = None
     learning_key: str | None = None
@@ -120,7 +123,8 @@ class RunManager:
         self.session = session
         self._lock = threading.Lock()
         self._runs: dict[str, RunContext] = {}
-        self._active_id: str | None = None
+        # 会话槽 → 正在占用它的 requestId。默认会话是 ""，标签页是 "tab:xxx"。
+        self._active: dict[str, str] = {}
 
     def _cleanup(self) -> None:
         now = time.time()
@@ -132,6 +136,9 @@ class RunManager:
             ]
             for run_id in stale:
                 self._runs.pop(run_id, None)
+            for slot, run_id in list(self._active.items()):
+                if run_id not in self._runs:
+                    self._active.pop(slot, None)
 
     def submit(self, payload: dict[str, Any], *, student_id: str | None = None,
                session: SessionStore | None = None) -> dict[str, Any]:
@@ -188,16 +195,19 @@ class RunManager:
         with self._lock:
             if request_id in self._runs:
                 raise ApiError("RUN_ID_CONFLICT")
-            if self._active_id is not None:
-                active = self._runs.get(self._active_id)
-                if active is not None and not active.finished:
-                    raise ApiError("RUN_IN_PROGRESS")
+            slot = session.session_key
+            active = self._runs.get(self._active.get(slot, ""))
+            if active is not None and not active.finished:
+                raise ApiError("RUN_IN_PROGRESS")
+            if sum(1 for item in self._runs.values() if not item.finished) >= MAX_CONCURRENT_RUNS:
+                raise ApiError("RUN_IN_PROGRESS")
             context = RunContext(
                 request_id=request_id,
                 cancel_token=cancel_token,
                 task_id=task_id,
                 session=session,
                 student_id=student_id,
+                session_key=slot,
                 task_snapshot=deepcopy(task),
                 content_version=bundle.content_version,
                 learning_key=key,
@@ -207,7 +217,7 @@ class RunManager:
                 debug=bool(payload.get("debug")),
             )
             self._runs[request_id] = context
-            self._active_id = request_id
+            self._active[slot] = request_id
 
         thread = Thread(target=self._execute, args=(context, program, limits), daemon=True)
         try:
@@ -215,8 +225,8 @@ class RunManager:
         except Exception as exc:  # noqa: BLE001 - 线程启动失败必须回滚
             with self._lock:
                 self._runs.pop(request_id, None)
-                if self._active_id == request_id:
-                    self._active_id = None
+                if self._active.get(slot) == request_id:
+                    self._active.pop(slot, None)
             context.finish()
             self._diagnose(context, "run_start_failed", type(exc).__name__)
             raise ApiError("RUN_START_FAILED") from exc
@@ -376,8 +386,8 @@ class RunManager:
             if context.result is not None:
                 return False
             context.result = result
-            if self._active_id == context.request_id:
-                self._active_id = None
+            if self._active.get(context.session_key) == context.request_id:
+                self._active.pop(context.session_key, None)
             context.frames.append(
                 {"id": len(context.frames) + 1, "event": "result", "data": result}
             )
@@ -414,8 +424,8 @@ class RunManager:
         self._log_finished_safely(context, started)
         context.finish()
         with self._lock:
-            if self._active_id == context.request_id:
-                self._active_id = None
+            if self._active.get(context.session_key) == context.request_id:
+                self._active.pop(context.session_key, None)
 
     def _record_outcome_safely(self, context: RunContext, result: dict, course_id: str) -> None:
         try:
@@ -535,10 +545,18 @@ class RunManager:
         except Exception:
             pass
 
-    def snapshot(self, request_id: str, *, student_id: str | None = None) -> dict[str, Any] | None:
+    @staticmethod
+    def _owns(context: RunContext, student_id: str | None, session_key: str | None) -> bool:
+        """运行只对提交它的那个会话槽可见：既认档案，也认标签页。"""
+        if context.student_id != student_id:
+            return False
+        return session_key is None or context.session_key == session_key
+
+    def snapshot(self, request_id: str, *, student_id: str | None = None,
+                 session_key: str | None = None) -> dict[str, Any] | None:
         with self._lock:
             context = self._runs.get(request_id)
-            if context is None or context.student_id != student_id:
+            if context is None or not self._owns(context, student_id, session_key):
                 return None
             result = context.result or {}
             finished = context.finished or context.result is not None
@@ -553,10 +571,11 @@ class RunManager:
             "errorCategory": (result.get("error") or {}).get("category"),
         }
 
-    def stream(self, request_id: str, last_event_id: int = 0, *, student_id: str | None = None) -> Generator[str, None, None]:
+    def stream(self, request_id: str, last_event_id: int = 0, *, student_id: str | None = None,
+               session_key: str | None = None) -> Generator[str, None, None]:
         with self._lock:
             context = self._runs.get(request_id)
-        if context is None or context.student_id != student_id:
+        if context is None or not self._owns(context, student_id, session_key):
             raise ApiError("RUN_NOT_FOUND")
 
         def generator() -> Generator[str, None, None]:
@@ -592,18 +611,20 @@ class RunManager:
 
         return generator()
 
-    def _controlled_run(self, request_id: str, cancel_token: str, student_id: str | None) -> RunContext:
+    def _controlled_run(self, request_id: str, cancel_token: str, student_id: str | None,
+                        session_key: str | None = None) -> RunContext:
         validate_request_id(request_id)
         with self._lock:
             context = self._runs.get(request_id)
-        if context is None or context.student_id != student_id:
+        if context is None or not self._owns(context, student_id, session_key):
             raise ApiError("RUN_NOT_FOUND")
         if context.cancel_token != cancel_token:
             raise ApiError("CANCEL_TOKEN_MISMATCH")
         return context
 
-    def step(self, request_id: str, cancel_token: str, seq: int, *, student_id: str | None = None) -> dict[str, Any]:
-        context = self._controlled_run(request_id, cancel_token, student_id)
+    def step(self, request_id: str, cancel_token: str, seq: int, *, student_id: str | None = None,
+             session_key: str | None = None) -> dict[str, Any]:
+        context = self._controlled_run(request_id, cancel_token, student_id, session_key)
         with context.condition:
             if context.result is not None or context.cancel_event.is_set() or context.waiting_step != seq:
                 return {"accepted": False}
@@ -611,8 +632,9 @@ class RunManager:
             context.pending_step = seq
             return {"accepted": True}
 
-    def cancel(self, request_id: str, cancel_token: str, *, student_id: str | None = None) -> dict[str, Any]:
-        context = self._controlled_run(request_id, cancel_token, student_id)
+    def cancel(self, request_id: str, cancel_token: str, *, student_id: str | None = None,
+               session_key: str | None = None) -> dict[str, Any]:
+        context = self._controlled_run(request_id, cancel_token, student_id, session_key)
         if context.finished or context.result is not None:
             return {"requestId": request_id, "status": "already_finished"}
         context.cancel_event.set()

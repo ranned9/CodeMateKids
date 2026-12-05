@@ -16,7 +16,7 @@
 - **可配置课包**。课包声明任务链接、舞台目标、结构条件、执行条件、命名判据（正方形/长方形）和分层提示，结构条件与执行条件共用积木与容器词表。设置 `CMK_COURSE_DIR` 后重启服务即可载入指定课包。[课包扩展说明](docs/architecture.md#如何扩展)
 - **相似题**。做完当前题后「出一道相似题」才能按：模型（或本地生成器）给出题面、目标和一份参考解，后端用真实运行器跑参考解反推判题条件，并派生错误写法确认这道题判得出对错，通过的题才进入课堂。走步题可到 20 步，正方形来源还会出**长方形**。出题只看两件事——这道题做完了、新题跟这一串题都不一样；画布另走草稿保留，切题时恢复，所以出新题不会清空积木。新题直接顶替当前题目位、不新增标签；切到别的题时它留在原位，只有「返回原题」或直接打开原题才丢弃。成绩不进学习档案。[接口契约](docs/api-contract.md#12-临时练习生成题)
 - **学习记录**。课堂总结使用本次会话的证据，学习观察写进本机默认档案（`本机学生`）的 SQLite；改动随时存成浏览器草稿，切题或重新打开都能接着搭；工作台只服务一个学生，不做档案切换。
-- **代码对照**。只读 Python 代码窗与真正执行的源码逐字一致；对照快照由真实编译器生成，改编译输出时要同步重跑生成脚本。
+- **代码对照**。只读 Python 代码窗与真正执行的源码逐字一致；对照快照由真实编译器生成。改动 `backend/runner/compiler.py` 的编译输出时，必须同步改 `frontend/js/views/codePreview.js`（两边各有一套等价实现），再重跑 `scripts/gen_preview_fixture.py` 刷新 `tests/fixtures/preview_parity.json`。
 - **刷新接回**。刚跑完的一次结果留在当前标签页，刷新后结果卡、舞台和回放还在；快照不写学习档案，改过积木就不再恢复。
 - **本机运行**。启动脚本监听回环地址，脱敏日志只保留白名单字段。模型在网页里配置，也可用 `CMK_MODEL_*` 环境变量整体覆盖；测试通过后会把配置和凭据保存在本机。模型不可用时回退到演示回复。[数据位置与模型配置](docs/run.md)
 
@@ -26,13 +26,15 @@
 |---|---|
 | `backend/` | FastAPI 服务：`api/` 路由、`domain/` 程序模型与题目规格、`runner/` 受限运行器、`service/` 课程、校验与出题验题、`infra/` 配置与日志 |
 | `frontend/` | 原生 JS 与 Canvas。`js/main.js` 装配页面，`js/workflows/` 管理工作区切换和作品读写，`js/editor/` 实现积木结构与拖放，`js/ux/` 和 `js/views/` 管理界面 |
-| `content/demo-loop/` | 默认课包（任务、判题和展示配置、积木清单） |
+| `content/demo-loop/` | 默认课包（任务、判题和展示配置、积木清单）；`content/admission-baseline.json` 是课包准入基线 |
 | `schemas/` | 积木、课程、程序、运行协议与能力矩阵 JSON Schema |
-| `tests/` | pytest 后端测试与 Node 前端纯逻辑检查 |
-| `scripts/` | 环境检查与初始化脚本，以及离线自检（`check_offline.py`）与长时浸泡（`soak.py`） |
-| `docs/` | 当前架构、运行说明、验收记录、能力矩阵和已知限制 |
+| `tests/` | pytest 后端测试、Node 前端纯逻辑检查（`js_*_check.mjs`）与课包反例夹具 |
+| `scripts/` | 环境与离线安装、课包准入、云服务探针、文档生成、回归与浸泡自检、出题基准、Demo 启动 |
+| `docs/` | 当前架构、接口契约、运行说明、验收记录、能力矩阵、已知限制与离线包说明 |
 | `harmony/` | HarmonyOS / ArkTS 示例，用 DevEco Studio 单独验证，不是 Demo 运行依赖 |
-| `docs/archive/` | 开发基线、项目计划、UI/UX 方案与历史设计稿（归档，非当前口径） |
+| `offline/` | Windows 离线依赖包（wheels + manifest，约 16 MB，不入库），由 `scripts/offline_env.py` 生成，见 [离线包说明](docs/offline-bundle.md) |
+| `.security/` | 仓库级扫描配置 |
+| `docs/archive/` | 开发基线、项目计划、UI/UX 方案、界面效果图与历史设计稿（归档，非当前口径） |
 
 ## 快速开始
 
@@ -48,6 +50,14 @@ python -m pip install -r requirements.lock.txt
 虚拟环境、手动换端口、模型配置和排错见 [运行说明](docs/run.md)。
 
 ## 测试
+
+两条命令覆盖全部回归；`scripts\ci_check.cmd` 就是把它们串起来，接 CI 或做提交前自检都跑这一条：
+
+```powershell
+.\scripts\ci_check.cmd
+```
+
+等价的手工写法：
 
 ```powershell
 python -m pytest tests -q
@@ -69,4 +79,4 @@ foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs' | S
 
 ## 范围与限制
 
-当前交付面向本机单人练习，工作台固定使用一份共享的课堂会话。课堂总结的范围是本次会话。Python 支持范围以演示积木和能力矩阵为准。[已知限制](docs/known_limitations.md)
+当前交付面向本机单人练习：学习档案固定是一份（`本机学生`），工作台不做档案切换；同一个浏览器里的两个标签页各有自己的运行槽与教学状态（靠随机 `X-CMK-Tab-Id` 区分，`运行槽` 整机同时最多 2 个），但写的是同一份学习观察。课堂总结的范围是本次会话。Python 支持范围以演示积木和能力矩阵为准。[已知限制](docs/known_limitations.md)

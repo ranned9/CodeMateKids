@@ -1,4 +1,4 @@
-"""二次白名单校验：拒绝函数/类定义、导入、推导式、危险内置与危险属性调用。"""
+"""二次白名单校验：拒绝函数/类定义、导入、推导式、赋值、危险内置与危险属性调用。"""
 
 from __future__ import annotations
 
@@ -27,6 +27,12 @@ REJECTED_NODE_TYPES = {
     "Global": "全局声明",
     "Nonlocal": "非局部声明",
     "MatchClass": "类模式",
+    # 编译器只产出调用与容器语句，从不产出赋值；放行赋值等于允许直接改写
+    # stage.x / stage.moves 这类判题读的字段，第二道防线就漏了。
+    "Assign": "赋值语句",
+    "AugAssign": "赋值语句",
+    "AnnAssign": "赋值语句",
+    "NamedExpr": "海象赋值",
 }
 
 BANNED_NAMES = {
@@ -89,16 +95,23 @@ class PolicyViolation:
     line: int | None = None
 
 
+# 赋值是外层节点，先报它会把里面的 lambda / 推导式盖掉；
+# 放到最后再报，具体原因仍然优先，纯赋值仍然只有这一条。
+DEFERRED_NODE_TYPES = frozenset({"Assign", "AugAssign", "AnnAssign", "NamedExpr"})
+
+
 def check_module(module: ast.Module, line_map: dict[int, str] | None = None) -> list[PolicyViolation]:
     line_map = line_map or {}
     violations: list[PolicyViolation] = []
+    deferred: list[PolicyViolation] = []
     for node in ast.walk(module):
         node_type = type(node).__name__
         line = getattr(node, "lineno", None)
         block_id = line_map.get(line) if isinstance(line, int) else None
 
         if node_type in REJECTED_NODE_TYPES:
-            violations.append(
+            target = deferred if node_type in DEFERRED_NODE_TYPES else violations
+            target.append(
                 PolicyViolation(node_type, REJECTED_NODE_TYPES[node_type], block_id, line)
             )
             continue
@@ -136,7 +149,7 @@ def check_module(module: ast.Module, line_map: dict[int, str] | None = None) -> 
                 violations.append(PolicyViolation("Call", "未批准调用", block_id, line))
             continue
 
-    return violations
+    return violations + deferred
 
 
 def check_source(source: str) -> list[PolicyViolation]:

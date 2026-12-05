@@ -34,7 +34,7 @@ def test_run_program_exception_still_publishes_one_crash(client, app) -> None:
     assert again.status_code == 200
     _, result_again = drain(client, "run-recover-2")
     assert result_again["status"] == "completed"
-    assert app.state.runs._active_id is None
+    assert app.state.runs._active == {}
 
 
 def test_evaluate_exception_is_crash(client, app) -> None:
@@ -53,7 +53,7 @@ def test_evaluate_exception_is_crash(client, app) -> None:
         assert len([name for name, _ in frames if name == "result"]) == 1
     finally:
         run_mod.evaluate_criteria = original
-    assert app.state.runs._active_id is None
+    assert app.state.runs._active == {}
 
 
 def test_evidence_exception_keeps_published_result(client, app, monkeypatch) -> None:
@@ -69,7 +69,7 @@ def test_evidence_exception_keeps_published_result(client, app, monkeypatch) -> 
     assert len([name for name, _ in frames if name == "result"]) == 1
     snapshot = client.get("/api/v1/runs/run-evidence-1").json()["data"]
     assert snapshot["finished"] is True
-    assert app.state.runs._active_id is None
+    assert app.state.runs._active == {}
 
 
 def test_log_exception_does_not_block_slot(client, app, monkeypatch) -> None:
@@ -82,7 +82,7 @@ def test_log_exception_does_not_block_slot(client, app, monkeypatch) -> None:
     assert accepted.status_code == 200
     _, result = drain(client, "run-log-1")
     assert result["status"] == "completed"
-    assert app.state.runs._active_id is None
+    assert app.state.runs._active == {}
 
 
 def test_thread_start_failure_rolls_back(client, app, monkeypatch) -> None:
@@ -100,7 +100,7 @@ def test_thread_start_failure_rolls_back(client, app, monkeypatch) -> None:
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "RUN_START_FAILED"
     assert manager._runs == {}
-    assert manager._active_id is None
+    assert manager._active == {}
 
 
 def test_rejects_when_run_program_raises_api_error_shape(client, app) -> None:
@@ -108,4 +108,4 @@ def test_rejects_when_run_program_raises_api_error_shape(client, app) -> None:
     with pytest.raises(ApiError):
         manager.submit({"requestId": "bad id", "cancelToken": "token", "taskId": "main"})
     assert manager._runs == {}
-    assert manager._active_id is None
+    assert manager._active == {}

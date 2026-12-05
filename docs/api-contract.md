@@ -166,6 +166,7 @@
 - 聊天回复只给建议，不改画布：返回的 `action` 与 `targetRef` 必须落在本轮 `actions` 清单内，越界时退化为讲解或闲聊。积木的增删改一律由孩子在编辑器里自己完成。
 - `GET /api/v1/students` 读取档案，`POST /api/v1/students` 用昵称创建档案。 `GET /api/v1/students/{studentId}/progress` 返回该档案的学习观察。无效档案返回 `STUDENT_NOT_FOUND`，存储不可用返回 `LEARNING_STORE_UNAVAILABLE`。
 - 带档案的请求使用 `X-CMK-Student-Id`，SSE URL 使用 `studentId`。旧请求可以省略此标识。学生档案和观察使用 `CMK_LEARNING_DB_PATH`，默认 `data/learning.sqlite3`。返回 `memorySaved=false` 表示本轮课堂可以继续，学习观察暂不可保存；界面不再展示这条提示，只写开发日志 `memory_save_failed`。
+- **标签页归属（`X-CMK-Tab-Id` 头；事件流用 `?tab=` 查询参数，可选）**：只影响进程内状态，不影响档案。带上后每个标签页有自己的运行槽、教学状态与会话证据；同一标签页第二个运行仍返回 `RUN_IN_PROGRESS`，不同标签页可以各跑一个（整机上限 `MAX_CONCURRENT_RUNS = 2`，超出同样返回 `RUN_IN_PROGRESS`）。`GET /runs/{id}`、`/runs/{id}/events`、`/cancel`、`/step` 只对提交它的那个标签页可见，其他标签页拿到 `RUN_NOT_FOUND`。普通请求用请求头，事件流用查询参数，因为 `EventSource` 带不了自定义头（也不该用 cookie：cookie 全站共享，后开的标签页会把先开的覆盖掉）。id 只认 `tab-<32 位十六进制>`，格式不合法时按没带处理（退回共享会话）。
 
 [首版开发和验收文档](archive/CodeMateKids_AI老师对话与学习记忆开发文档.md)
 

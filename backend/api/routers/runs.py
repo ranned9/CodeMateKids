@@ -43,8 +43,8 @@ def create_run(body: RunSubmitRequest, request: Request) -> dict:
 def get_run(request_id: str, request: Request) -> dict:
     validate_request_id(request_id)
     manager = request.app.state.runs
-    student_id, _ = classroom_session(request)
-    snapshot = manager.snapshot(request_id, student_id=student_id)
+    student_id, session = classroom_session(request)
+    snapshot = manager.snapshot(request_id, student_id=student_id, session_key=session.session_key)
     if snapshot is None:
         raise ApiError("RUN_NOT_FOUND")
     return ok(snapshot)
@@ -59,20 +59,24 @@ def stream_run_events(request_id: str, request: Request, studentId: str | None =
         last_event_id = int(raw_last)
     except (TypeError, ValueError):
         last_event_id = 0
-    student_id, _ = classroom_session(request, stream_id=studentId)
-    return RunEventResponse(manager.stream(request_id, last_event_id, student_id=student_id))
+    student_id, session = classroom_session(request, stream_id=studentId)
+    return RunEventResponse(
+        manager.stream(request_id, last_event_id, student_id=student_id, session_key=session.session_key)
+    )
 
 
 @router.post("/runs/{request_id}/cancel")
 def cancel_run(request_id: str, body: CancelRequest, request: Request) -> dict:
     validate_request_id(request_id)
     manager = request.app.state.runs
-    student_id, _ = classroom_session(request)
-    return ok(manager.cancel(request_id, body.cancelToken, student_id=student_id))
+    student_id, session = classroom_session(request)
+    return ok(manager.cancel(request_id, body.cancelToken, student_id=student_id,
+                             session_key=session.session_key))
 
 
 @router.post("/runs/{request_id}/step")
 def step_run(request_id: str, body: RunStepRequest, request: Request) -> dict:
     manager = request.app.state.runs
-    student_id, _ = classroom_session(request)
-    return ok(manager.step(request_id, body.cancelToken, body.seq, student_id=student_id))
+    student_id, session = classroom_session(request)
+    return ok(manager.step(request_id, body.cancelToken, body.seq, student_id=student_id,
+                           session_key=session.session_key))

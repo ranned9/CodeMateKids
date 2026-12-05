@@ -34,7 +34,10 @@ import { createProjectWorkflow } from "./workflows/projects.js";
 import { createPracticeWorkflow } from "./workflows/practice.js";
 import { prepareWorkspaceChange } from "./workflows/workspace-change.js";
 import { DOM_IDS } from "./composition/domIds.js";
+import { ensureTabId } from "./util/tabId.js";
 
+// 先认标签页再发第一个请求：两个标签页各有自己的运行槽与教学状态，档案仍然共用。
+ensureTabId();
 window.__cmkApi = API;
 window.__cmkState = state;
 

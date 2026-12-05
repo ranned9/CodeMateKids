@@ -18,6 +18,8 @@ flowchart LR
 
 默认启动命令将服务绑定到回环地址 `127.0.0.1:8000`。浏览器从同一服务获取静态资源，并通过 `/api/v1` 提交结构化积木程序。主进程负责课程门禁、运行会话和 SSE。Worker 负责生成 Python、应用 AST 白名单、受限执行并回传事件。
 
+**会话分两层**：档案（`X-CMK-Student-Id`，默认是本机唯一档案）决定 SQLite 学习观察写谁；标签页（`X-CMK-Tab-Id` 头，事件流用 `?tab=`；前端在 `js/util/tabId.js` 生成）决定运行槽、教学状态与会话证据归谁。没有标签页时退化为原来的共享会话。因此同一个人开两个标签页不会互相顶掉提示层级与回放，而跨题记忆仍然只有一份。
+
 ## 代码地图
 
 | 模块 | 职责 |
@@ -36,7 +38,7 @@ flowchart LR
 | [backend/domain/](../backend/domain/) 与 [runner/](../backend/runner/) | 领域层维护积木定义、程序校验和迁移，运行层负责代码生成、执行策略、资源限制和进程通信 |
 | [backend/tutor/](../backend/tutor/)、[session/](../backend/session/) 与 [infra/](../backend/infra/) | 辅导策略、当前会话证据、本机学生档案与学习观察、环境配置与脱敏日志 |
 | [backend/service/moderation.py](../backend/service/moderation.py) | 华为云内容审核封装：可用性三态、单次调用超时降级。命中片段在服务层丢弃，不出模块 |
-| [content/demo-loop/](../content/demo-loop/) 与 [schemas/](../schemas/) | 默认课包包含循环、正方形和条件分支练习。Schema 定义课包、作品和协议 |
+| [content/demo-loop/](../content/demo-loop/) 与 [schemas/](../schemas/) | 默认课包包含走四步、画正方形、路口转弯与绕过石头四道任务。Schema 定义课包、作品和协议 |
 | [harmony/](../harmony/) | 独立的 ArkTS / ArkUI 示例工程，Windows Demo 的启动与执行链路无需鸿蒙工具链 |
 
 ## 关键流程

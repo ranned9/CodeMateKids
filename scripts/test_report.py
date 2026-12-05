@@ -118,6 +118,7 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "test_learning_memory.py",
             "test_session.py",
+            "test_tab_isolation.py",
             "test_project_roundtrip.py",
             "test_run_snapshot.py",
             "test_smoke.py",

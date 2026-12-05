@@ -62,13 +62,55 @@ def test_compiled_loop_is_clean() -> None:
     assert check_module(compiled.module, compiled.line_map) == []
 
 
+@pytest.mark.parametrize(
+    ("source", "node_type"),
+    [
+        ("stage.x = 99\n", "Assign"),
+        ("stage.moves = 5\n", "Assign"),
+        ("x = 1\n", "Assign"),
+        ("x = 1\nx += 1\n", "AugAssign"),
+        ("x: int = 1\n", "AnnAssign"),
+        ("(y := 3)\n", "NamedExpr"),
+    ],
+)
+def test_assignment_nodes_rejected(source: str, node_type: str) -> None:
+    """编译器不产出赋值；放行赋值等于允许伪造 stage.x/stage.moves 这类判题字段。"""
+    violations = check_source(source)
+    assert any(item.node_type == node_type for item in violations), [item.node_type for item in violations]
+
+
+def test_direct_stage_attribute_write_is_blocked_before_execution() -> None:
+    """即便伪造编译产物，写 stage.x 也进不到 Worker。"""
+    module = ast.parse("stage.x = 99\n", filename=TARGET_FILENAME)
+    violations = check_module(module, {1: "b-forge"})
+    assert [item.node_type for item in violations] == ["Assign"]
+    assert violations[0].block_id == "b-forge"
+
+
+def test_all_course_initial_programs_stay_policy_clean(settings) -> None:
+    """课包里的四道初始画布都必须过白名单；新增赋值拦截后不能误伤正常作品。"""
+    from backend.service.course import load_course
+
+    bundle = load_course(settings)
+    assert bundle.tasks
+    for task_id, task in bundle.tasks.items():
+        program = task.get("initialProgram")
+        if not program:
+            continue
+        compiled = compile_program(program)
+        assert check_module(compiled.module, compiled.line_map) == [], task_id
+
+
 def test_violation_carries_block_id() -> None:
     module = ast.parse("class Sneaky:\n    pass\n", filename=TARGET_FILENAME)
     violations = check_module(module, {1: "b-evil"})
     assert violations[0].block_id == "b-evil"
 
 
-@pytest.mark.parametrize("source", ["class Sneaky:\n    pass\n", "def f():\n    pass\n", "f = lambda x: x\n"])
+@pytest.mark.parametrize(
+    "source",
+    ["class Sneaky:\n    pass\n", "def f():\n    pass\n", "f = lambda x: x\n", "stage.x = 99\n"],
+)
 def test_worker_blocks_fake_compiled_source(monkeypatch, source: str) -> None:
     fake = CompiledProgram(
         source=source,

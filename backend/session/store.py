@@ -33,6 +33,7 @@ class SessionStore:
         memory: LearningStore | None = None,
         *,
         local_profile: bool = False,
+        session_key: str = "",
     ) -> None:
         self._lock = threading.Lock()
         self.session_started_at = _now()
@@ -47,6 +48,9 @@ class SessionStore:
         # 只有"本机默认档案"可以在数据库被重建后自动补一条；带档案头的学生不这么做。
         self.local_profile = local_profile
         self.memory_available = True
+        # 会话槽（运行槽 + 教学状态）的归属键：默认会话为 ""，
+        # 同一个人开的另一个标签页用 tab:xxx，学习档案仍然共用。
+        self.session_key = session_key
 
     def bind_memory(
         self, student_id: str | None, memory: LearningStore | None, *, local: bool = False

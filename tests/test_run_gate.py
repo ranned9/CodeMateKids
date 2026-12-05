@@ -30,7 +30,7 @@ def test_worker_unavailable_rejected_before_slot(client, app, monkeypatch) -> No
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "RUNNER_UNAVAILABLE"
     assert app.state.runs._runs == {}
-    assert app.state.runs._active_id is None
+    assert app.state.runs._active == {}
 
 
 def test_blocked_task_rejected_but_other_task_allowed(client, app, monkeypatch, settings) -> None:

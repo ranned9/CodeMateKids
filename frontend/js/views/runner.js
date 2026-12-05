@@ -1,5 +1,6 @@
 /** 运行控制：门禁、重入保护、SSE 归属、停止与离开运行上下文。 */
 import { API } from "../api.js";
+import { ensureTabId } from "../util/tabId.js";
 import { buildProgram, cloneTree, detachedStacks, findBlock, programWorkspace } from "../editor/model.js";
 import { evaluateRunGate } from "../core/runGate.js";
 import {
@@ -393,8 +394,16 @@ export function createRunner({
 
   function openStream(ctx, task, requestId, cancelToken, runContext, root) {
     closeStream();
-    const owner = ctx.studentId ? `?studentId=${encodeURIComponent(ctx.studentId)}` : "";
-    const eventSource = new EventSource(`/api/v1/runs/${requestId}/events${owner}`);
+    // EventSource 带不了自定义头，标签页归属只能拼在查询串上。
+    const params = new URLSearchParams();
+    if (ctx.studentId) {
+      params.set("studentId", ctx.studentId);
+    }
+    const tabId = ensureTabId();
+    if (tabId) {
+      params.set("tab", tabId);
+    }
+    const eventSource = new EventSource(`/api/v1/runs/${requestId}/events?${params}`);
     source = eventSource;
 
     const active = () => {

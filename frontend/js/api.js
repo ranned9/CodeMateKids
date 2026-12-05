@@ -2,6 +2,7 @@
  * 统一 API 解包入口：全站只通过这里访问后端。
  * @typedef {{code:string, category:string, messageForChild:string, blockId:(string|null), recoverable:boolean}} ApiErrorShape
  */
+import { TAB_HEADER, ensureTabId } from "./util/tabId.js";
 
 export class ApiClientError extends Error {
   /**
@@ -57,11 +58,24 @@ async function unwrap(response) {
   });
 }
 
-/** 工作台只服务一个学生：请求不再带档案头，服务端按共享课堂会话处理。 */
+/**
+ * 工作台只服务一个学生：请求不带档案头，服务端用共享课堂会话。
+ * 标签页归属走 `X-CMK-Tab-Id`（见 `util/tabId.js`）：运行槽与教学状态按标签页隔离，
+ * 学习档案仍然共用。事件流走 EventSource，带不了头，那里改拼 `?tab=`。
+ */
+
+/** @param {Record<string,string>} headers */
+function withTab(headers) {
+  const tabId = ensureTabId();
+  if (tabId) {
+    headers[TAB_HEADER] = tabId;
+  }
+  return headers;
+}
 
 /** @param {string} path */
 export async function getJson(path, studentId = null) {
-  const headers = { Accept: "application/json" };
+  const headers = withTab({ Accept: "application/json" });
   if (studentId) headers["X-CMK-Student-Id"] = studentId;
   const response = await fetch(path, { headers });
   return unwrap(response);
@@ -69,7 +83,7 @@ export async function getJson(path, studentId = null) {
 
 /** @param {string} path @param {any} body */
 export async function postJson(path, body, studentId = null, signal = null) {
-  const headers = { "Content-Type": "application/json", Accept: "application/json" };
+  const headers = withTab({ "Content-Type": "application/json", Accept: "application/json" });
   if (studentId) headers["X-CMK-Student-Id"] = studentId;
   const response = await fetch(path, {
     method: "POST",
@@ -102,7 +116,7 @@ export async function fetchSpeechSynthesize(turnId, scope, studentId = null, sig
 }
 
 async function fetchSpeechAudio(path, body, studentId, signal) {
-  const headers = { "Content-Type": "application/json", Accept: "audio/mpeg, application/json" };
+  const headers = withTab({ "Content-Type": "application/json", Accept: "audio/mpeg, application/json" });
   if (studentId) headers["X-CMK-Student-Id"] = studentId;
   const response = await fetch(path, {
     method: "POST",

@@ -17,6 +17,10 @@ logs/
 /data/learning.sqlite3*
 /data/probe.sqlite3*
 *.log
+# 测试与工具在仓库根留下的临时目录。本机环境的 %TEMP% 探针不可写时，
+# Python 的 tempfile 会退到仓库根，pytest 的 basetemp 也随之落在这里。
+/pytest-of-*/
+/tmp*/
 
 # 离线安装包（wheel 体积大，按需本地生成，不入库）
 /offline/

@@ -131,6 +131,18 @@ def test_json_depth_limit() -> None:
     assert exc.value.code == "PROGRAM_TOO_LARGE"
 
 
+def test_long_straight_chain_uses_child_readable_message() -> None:
+    """一长串直排积木撞的是 JSON 层级上限；提示要说孩子听得懂的话，不能提"文件"。"""
+    chain = node("b-long-39", "motion.move", {"steps": 1})
+    for index in range(38, 0, -1):
+        chain = node(f"b-long-{index}", "motion.move", {"steps": 1}, nxt=chain)
+    with pytest.raises(ProgramError) as exc:
+        validate_program(program(chain))
+    assert exc.value.code == "PROGRAM_TOO_LARGE"
+    assert exc.value.message == "积木接得太长啦。"
+    assert "文件" not in exc.value.message
+
+
 def test_duplicate_block_id_rejected() -> None:
     root = node("b-same", "event.start", {}, nxt=node("b-same", "motion.move", {"steps": 1}))
     with pytest.raises(ProgramError) as exc:

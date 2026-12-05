@@ -202,10 +202,11 @@ python scripts/soak.py --minutes 60  # 长时浸泡：真实 HTTP + SSE 循环�
 
 | 项 | 命令 | 当前结果 |
 |---|---|---|
-| 后端回归 | `python -m pytest tests -q` | 收集 635 项；装齐依赖时 631 项通过、4 项跳过；本机缺 `huaweicloudsdksis` 时 625 项通过、4 项跳过、6 项失败（2026-12-05） |
+| 后端回归 | `python -m pytest tests -q` | 收集 677 项；本机 `.venv`（3.12.9，装齐 `requirements.lock.txt`）677 项全部通过、0 跳过（2026-12-05，含标签页隔离 6 项） |
 | 前端断言 | `foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs') { node $check.FullName }` | 20 个脚本全部通过 |
+| 一并跑 | `scripts\ci_check.cmd` | 上面两条串起来执行，退出码 0 表示全部通过 |
 
-- 测试要用 `run_demo.cmd` 的同一个 Python 执行（PATH 上的 3.12，已按 `requirements.lock.txt` 装齐依赖）。换用编辑器或 IDE 自带的解释器时，若它没装 `huaweicloudsdksis`，`tests/test_speech_config.py`、`tests/test_speech_recognize.py` 里会有 6 项因 `ModuleNotFoundError` 失败——那是解释器选错，不是代码缺陷。
+- 测试要用 `run_demo.cmd` 的同一个 Python 执行（PATH 上的 3.12，已按 `requirements.lock.txt` 装齐依赖）。换用编辑器或 IDE 自带的解释器时，若它没装 `huaweicloudsdksis`，`tests/test_speech_config.py`、`tests/test_speech_recognize.py` 里会有 6 项因 `ModuleNotFoundError` 失败；若没装 `huaweicloudsdkmoderation`，`tests/test_moderation_config.py` 的 4 项会按 `importorskip` 跳过。两种情况都是解释器选错，不是代码缺陷。
 - 数字随代码失效。引用时写明“截至某次提交”，不要沿用旧的通过项与耗时。
 - 只读代码窗的对照快照由 `scripts/gen_preview_fixture.py` 从真实编译器生成（`tests/fixtures/preview_parity.json`，19 例覆盖 17 种可运行积木）。有意改编译输出后先重跑该脚本，否则 `tests/test_preview_parity.py` 会失败；只改 `views/codePreview.js` 而不改编译器时，`tests/js_preview_parity_check.mjs` 会失败。
 
