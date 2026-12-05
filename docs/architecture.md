@@ -25,7 +25,9 @@ flowchart LR
 | [frontend/js/main.js](../frontend/js/main.js) 与 [state.js](../frontend/js/state.js) | 装配视图并绑定页面入口，维护当前任务、程序状态、编辑修订号与课程版本 |
 | [frontend/js/workflows/](../frontend/js/workflows/) | 作品保存与打开、课程刷新。工作区替换共用 `prepareWorkspaceChange()` |
 | [frontend/js/views/](../frontend/js/views/) | 展示课程、积木箱、画布、结果与辅导，`artifact.js` 统一应用作品和任务的编辑区状态，`runner.js` 管理运行、停止、SSE 与断线恢复 |
+| [frontend/js/views/codePreview.js](../frontend/js/views/codePreview.js) | 只读 Python 代码窗的唯一生成器：与后端编译器逐字一致，由 `scripts/gen_preview_fixture.py` 生成快照、Node 与 pytest 两侧守护 |
 | [frontend/js/editor/](../frontend/js/editor/) 与 [core/](../frontend/js/core/) | 编辑器负责程序树、连接、几何、拖放和撤销，`core/` 提供运行门禁、会话和异步响应归属规则 |
+| [frontend/js/core/lastRun.js](../frontend/js/core/lastRun.js) | 最近一次真实运行的标签页快照（`sessionStorage`）：刷新后恢复结果卡、舞台与回放，不写学习档案 |
 | [frontend/js/ux/](../frontend/js/ux/) | `workbenchPanels.js` 连接面板、断点和焦点；同目录模块从现有状态派生主操作、运行结果、舞台和总结 |
 | [backend/app.py](../backend/app.py) 与 [api/](../backend/api/) | 应用工厂、静态文件托管、路由、入参模型与错误包封 |
 | [backend/service/](../backend/service/) | 课程加载与缓存、启动检查、作品保存与迁移入口、运行编排、对话回合编排与课堂总结 |
@@ -45,6 +47,8 @@ flowchart LR
 4. **工作区切换。** 任务切换、打开作品、刷新课程和重置，都先确认当前修改，再确认旧运行结束。等待期间如程序又被编辑或操作失效，保留当前工作区。打开作品时以最近选中的文件为准。 [切换条件](../frontend/js/workflows/workspace-change.js)
 5. **教学反馈。** 运行受理固定工作区、程序摘要和已展示提示。编排层在发出 SSE 终态前生成教学观察，依次比较舞台终态、静态程序结构与执行时机，再由辅导规则确定提示：舞台终态与执行**位置**决定「做到没有」（`success`），程序写法（结构条件、命名判据、动作放没放进要求的容器）只记成**教学目标**（`teachingNotes`），不挡完成。结构条件可用可选 `pattern` 直接指定错因，执行条件的失败原因按「写法 / 时机」两个维度分流。局部回放只消费已与舞台终态核对的动作，回放上限按目标步数放宽，长题也能看全。对话回合另有两道内容审核：孩子的输入过一道，只放行或按空消息处理；模型回复再过一道，只拦模型来源。两道方向相反——入站审不了就放行，出站审不了就换预置回复——因为输入是自己打的且不落库，输出是模型生成且不可信。 [教学设计](archive/CodeMateKids_AI教学增强开发文档.md) · [内容审核](api-contract.md#13-内容审核可选能力)
 6. **相似题。** 当前题最近一次运行成功后，「出一道相似题」才可点。出题只做两件事：确认这道题做完了，确认新题与这一串题里的每一道都不同（服务端按「学生 + 来源题」记住整条链）。出题不读、也不修改孩子当前的积木；画布由前端在切题时存成新题的草稿，装载时恢复。出题层先请模型提案（题面、声明路线、参考解），模型不可用时用本地生成器；每条提案都要编译成任务结构、用真实 Worker 跑参考解、核对参考解走出的拐点与声明路线一致，并派生错误程序确认这道题能把错误判出来。通过后才进入内存题库，题卡 15 分钟内可打开。新题顶替来源题的标签位（不新增标签），切换课题时继续保留，刷新页面会自动接回（前端记住练习 id，服务端按当前学生重开），只有「返回原题」或直接打开原题才丢弃；打开后是一道独立工作区：运行、回放、朗读都经统一任务解析入口，判题结果不进课堂总结与学习档案，返回原题复用既有切题与草稿恢复。 [接口契约](api-contract.md#12-临时练习生成题)
+7. **代码窗对照。** 只读代码窗由前端 `codePreview.js` 同步生成，规则与 `runner/compiler.py` 一致：`event.start` 输出 `pass  # 当开始`；`repeat_until` 在条件自带「不」时折回肯定式；整数浮点去掉 `.0`。`tests/fixtures/preview_parity.json` 由真实编译器生成 19 例（覆盖 17 种可运行积木），`tests/js_preview_parity_check.mjs` 逐字比对，`tests/test_preview_parity.py` 保证快照不过期。
+8. **刷新接回本次运行。** 每次真实运行结束，`runner.js` 把结果写入当前标签页的 `sessionStorage`（`cmk.lastRun.v1`）。刷新启动时 `restoreLastRun()` 校验题、内容版本与积木指纹，三项都对上才恢复结果卡、舞台、运行归属与 `workspaceId`，结果卡和海龟老师都能回放（服务重启后只剩结果卡的本地回放）；停止/崩溃不写，重新运行覆盖。快照只用于显示，不写 SQLite，判题仍以服务端这次会话为准。
 
 ## 状态归属
 
@@ -54,10 +58,12 @@ flowchart LR
 | 运行状态与取消凭据 | `views/runner.js`、`core/runSession.js` | 凭据留在运行控制器内。停止、断线与切换共享终态确认，同一运行的并发确认复用请求 |
 | 前端积木定义与校验 | `state.blocksByKind`、`editor/model.js` | 校验函数显式接收定义，运行门禁和画布以同一份定义判断可运行性 |
 | 服务端学习证据 | `backend/session/store.py`、`backend/session/teaching_store.py`、`backend/session/learning_store.py` | 教学快照按课程版本、任务和工作区归属。运行观察写进本机默认档案（`本机学生`）的 SQLite；进程内教学会话随服务关闭清空 |
+| 最近一次运行快照 | `views/runner.js`、`core/lastRun.js` | 只写当前标签页的 `sessionStorage`；题、内容版本、积木指纹都对上才恢复；停止/崩溃不写，关标签页失效 |
 
 ## 如何扩展
 
-- **新增积木或参数。** 先在[积木清单](../schemas/blocks.v1.json)定义端口、默认值与数值范围。涉及新运行语义时同步[后端校验](../backend/domain/program.py)、[Python 生成](../backend/runner/compiler.py)和[编辑器预览](../frontend/js/views/canvas.js)，补充回归。参数接受数字积木时，前端的连接判断、直接输入和嵌入后编辑遵循同一字段约束。
+- **新增积木或参数。** 先在[积木清单](../schemas/blocks.v1.json)定义端口、默认值与数值范围。涉及新运行语义时同步[后端校验](../backend/domain/program.py)、[Python 生成](../backend/runner/compiler.py)、[编辑器预览](../frontend/js/views/canvas.js)和[只读代码窗](../frontend/js/views/codePreview.js)，补充回归与对照案例。参数接受数字积木时，前端的连接判断、直接输入和嵌入后编辑遵循同一字段约束。
+- **改编译输出。** 改 `runner/compiler.py` 的生成文本后，先跑 `python scripts/gen_preview_fixture.py` 更新 `tests/fixtures/preview_parity.json`，再跑 `node tests/js_preview_parity_check.mjs`；代码窗侧同步改 `views/codePreview.js`。新增可运行积木时，Node 与 pytest 都会因缺少对照案例而失败。
 - **新增判断积木或舞台元素。** 判断积木在积木表里用 `outputType: "boolean"`；「如果」只留一个 `acceptsBooleanBlock` 的判断槽，前端按判断槽渲染、放置和校验。新谓词加在 [`Stage`](../backend/runner/runtime_api.py) 上，同时加进[策略白名单](../backend/runner/policy.py)，否则运行会被二次校验拦下。舞台元素改 [`valid_stage_goal`](../backend/domain/program.py)，并同步课程 Schema、Worker 帧里的 `stage.elements`、[舞台绘制](../frontend/js/views/stagePath.js)和内容校验（起点占用、压路线、同格冲突）。
 - **新增课包。** 复制 `course.json`、`blocks.used.json`，填写唯一的 `courseId` 和各任务的 `taskId`。每个起始程序的 `courseRef` 与所属课包和任务对应。指定 `CMK_COURSE_DIR` 后重启服务，工作台从 `GET /api/v1/course` 读取活动课包。修改已发布课包内容时递增 `contentVersion`。[默认课包](../content/demo-loop/) · [课包 Schema](../schemas/course.v1.json)
 - **声明任务顺序。** 一个 `main` 任务作为入口。数组顺序用于任务列表，`nextTaskId` 用于运行结果与总结的后续练习，末题可填 `null`。变式的 `variantOf` 指向主任务。可用 `transferTaskId` 指定总结重点观察的变式，旧包的主任务 `variantTaskId` 和正方形迁移题仍可识别。
@@ -70,5 +76,7 @@ flowchart LR
 
 - `appVersion` 是应用标识，`courseRef.version` 用于作品匹配课程，`contentVersion` 用于内容刷新。`schemaVersion`、作品格式版本及运行协议版本分别约束对应接口。 [运行与接口说明](api-contract.md)
 - [能力矩阵](matrix.md) 由 `scripts/gen_matrix_doc.py` 从[数据源](../schemas/feature_matrix.v1.json)生成，改条目后重新运行脚本即可；`tests/test_matrix_doc.py` 会在两者不一致时报错，不要手工编辑该页。
+- 只读代码窗的对照快照 `tests/fixtures/preview_parity.json` 由真实编译器生成，19 例覆盖 17 种可运行积木；`tests/js_preview_parity_check.mjs` 逐字比对，`tests/test_preview_parity.py` 保证快照不过期。
+- 最近一次运行的展示快照只存在当前标签页的 `sessionStorage`（`cmk.lastRun.v1`），不写 SQLite；刷新恢复要求题、内容版本与积木指纹一致，停止/崩溃不写，关标签页即失效。
 - Windows Demo 采用单人单浏览器的进程内会话，默认使用本地模拟回复。系统级隔离、真实模型和鸿蒙构建的验证范围见 [已知限制](known_limitations.md)。
 - Python 回归覆盖路由、程序契约和实际 Worker，Node 回归覆盖编辑器、运行控制与作品和课程流程。操作入口和检查记录见 [运行说明](run.md)、[验收记录](acceptance.md) 和 [浏览器检查表](manual-checklist.md)。

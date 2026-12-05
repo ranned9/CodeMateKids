@@ -57,6 +57,10 @@ class Settings:
     moderation_glossary: tuple[str, ...] = ()
     moderation_white_glossary: tuple[str, ...] = ()
     moderation_wordlib_version: str = ""
+    # 部署期模型覆盖：三项齐全才生效，优先于网页配置；网页只读展示。
+    model_base_url: str = ""
+    model_name: str = ""
+    model_api_key: str = ""
 
 
 def _int_env(env: Mapping[str, str], name: str, default: int, minimum: int = 1) -> int:
@@ -127,6 +131,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         moderation_glossary=_list_env(source, "CMK_MODERATION_GLOSSARY"),
         moderation_white_glossary=_list_env(source, "CMK_MODERATION_WHITE_GLOSSARY"),
         moderation_wordlib_version=(source.get("CMK_MODERATION_WORDLIB_VERSION") or "").strip(),
+        model_base_url=(source.get("CMK_MODEL_BASE_URL") or "").strip(),
+        model_name=(source.get("CMK_MODEL_NAME") or "").strip(),
+        model_api_key=(source.get("CMK_MODEL_API_KEY") or "").strip(),
     )
 
 

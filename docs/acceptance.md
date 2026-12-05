@@ -963,4 +963,37 @@ MaaS 上的 `deepseek-v4.1-flash-1017` 带思维链，思考过程计入输出�
 
 已知取舍：`unknown` 仍保留给“路线证据缺失或其它未归因情形”；`route_mismatch` 只表示路线判据明确未通过、且没有更具体原因。
 
+## 38. 代码窗对照快照与刷新接回本次运行（2026-12-05）
+
+起因是第七章与实现对齐时暴露的两个缺口：只读代码窗是前端另写的一套生成逻辑，和真正执行的源码会各自漂移；运行结果只活在进程内存和页面状态里，刷新后结果卡与回放一起消失。本轮用“对照快照”和“标签页快照”分别补齐，学习档案口径不变（仍只有匿名档案与跨题观察落 SQLite）。
+
+| 范围 | 本轮结果 |
+| --- | --- |
+| 代码窗 | 抽出 `frontend/js/views/codePreview.js` 作为唯一显示实现；规则与编译器一致（`event.start` 带 `pass  # 当开始`、`repeat_until` 折叠双重否定、整数浮点去掉 `.0`、重复计数跨积木组连续） |
+| 对照快照 | `scripts/gen_preview_fixture.py` 用真实 `compile_program` 生成 `tests/fixtures/preview_parity.json`：19 例，覆盖全部 17 种可运行积木（含多积木组、空容器、重复执行直到的两种判断、浮点写法） |
+| 两侧守护 | `tests/js_preview_parity_check.mjs` 逐字比对并检查积木覆盖；`tests/test_preview_parity.py` 保证快照不过期、覆盖不缺口、无 `not not` |
+| 刷新接回 | 每次真实运行结束写 `sessionStorage`（`cmk.lastRun.v1`）；启动时按题 + 内容版本 + 积木指纹恢复结果卡、舞台、运行归属与 `workspaceId`，结果卡与海龟老师都能回放（服务端仍持有这轮运行时）；停止/崩溃不写，重新运行覆盖 |
+| 结果卡回放 | `renderResult` 在 `learning.replay` 可用时直接渲染“看看怎么走的”，复用 `createReplayPlayer` 与 `renderReplay`；`main.js` 把 `showReplayFrame` 传给结果卡 |
+| 后端 | 编译器输出对齐代码窗（注释、条件折叠、数字字面量），运行语义不变；未改 SQLite 表结构 |
+| 前端自动化 | 20 个 `tests/js_*_check.mjs` 全部通过（新增 `js_preview_parity_check.mjs`、`js_last_run_check.mjs`；`js_project_course_check.mjs` 增加整页重开与指纹不符两个场景） |
+| 后端回归 | `python -m pytest tests -q`：收集 626 项；本机缺 `huaweicloudsdksis`，616 通过、4 跳过、6 项 SIS 用例失败；装齐依赖时 622 通过、4 跳过 |
+| 文档 | 详细方案 v8 第 7 章按实现重写；`architecture`、`run`、`known_limitations`、`README`、`manual-checklist` 同步 |
+
+新增与改写回归：`tests/js_preview_parity_check.mjs`（19 例逐字比对 + 17 种积木覆盖）；`tests/test_preview_parity.py`（快照新鲜度、覆盖、无双重否定）；`tests/js_last_run_check.mjs`（快照存取与畸形拒绝、结果卡回放入口与分步）；`tests/js_project_course_check.mjs` 增加“刷新接回”“积木改了不接回”两条整页场景，并把“否则”的代码窗断言改为含 `pass` 的真实源码。
+
+已知取舍：代码窗仍是两套实现（浏览器要同步刷新，不能每次按键等一次网络请求），靠对照快照守住一致性；新增可运行积木必须补案例，否则 Node 与 pytest 都会失败。刷新接回只在同一标签页内有效，不跨标签页、不跨服务重启；服务重启后海龟老师不再引用旧运行，但结果卡上的本地回放仍可用。
+
+## 39. 环境变量模型覆盖与出题文本审核（2026-12-05）
+
+| 范围 | 本轮结果 |
+| --- | --- |
+| 模型来源 | 新增 `source=env`：`CMK_MODEL_BASE_URL` / `CMK_MODEL_NAME` / `CMK_MODEL_API_KEY` 三项齐全且合法时接管，优先于网页配置；网页表单只读，测试 / 启用 / 停用接口返回 403 `FORBIDDEN` |
+| 配置校验 | 复用网页保存的地址、模型与密钥校验；半套或非法值整组忽略，回落网页配置或演示模式，启动日志记 `model_env_ignored`（`incomplete` / `invalid`） |
+| 出题审核 | 模型提案的题面、目标、提示、反馈与舞台元素名合成一段送审；命中或 `degraded` 时整题丢弃、本地生成器接手，写 `practice_moderation`（`blocked` / `unavailable`）；未配置审核时行为不变 |
+| 前端 | `frontend/js/ux/modelConfigState.js` 增 `env` 来源与文案；`modelConfig.js` 在环境变量接管时禁用表单，并显示「由环境变量提供，网页不可修改」 |
+| 后端回归 | `python -m pytest tests -q`：625 通过、4 跳过；本机缺 `huaweicloudsdksis`，6 项 SIS 用例沿用既有失败 |
+| 前端自动化 | 20 个 `tests/js_*_check.mjs` 全部通过 |
+
+已知取舍：环境变量在进程启动时读取，改动需重启；生效时网页配置只读，现场改模型要先停进程。出题审核放在编译之后、验题之前，命中时不再为不可用的题跑 Worker。
+
 [运行说明](run.md) · [能力矩阵](matrix.md)

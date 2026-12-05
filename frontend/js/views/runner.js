@@ -12,6 +12,7 @@ import {
   tryBegin,
 } from "../core/runSession.js";
 import { captureContext, isContextActive, isCurrentContext, nextPageVersion } from "../core/viewContext.js";
+import { createLastRunSnapshot, matchesLastRun, readLastRun, saveLastRun, clearLastRun } from "../core/lastRun.js";
 import { classifyResult, createRunViewContext, programFingerprint } from "../ux/runContext.js";
 import { renderResult, resetObjectView, updateObjectView } from "./result.js";
 import { readClassroomDraft } from "../workflows/classroom-drafts.js";
@@ -317,6 +318,79 @@ export function createRunner({
     renderResult(elements.result, state, task, data, getResultActions());
   }
 
+  function noteLesson(task, data) {
+    const stage = data.objects?.find((item) => item.id === "stage");
+    if (data.loopBlockId) {
+      state.lessonObservation = `${task.title} · ${LOOP_OBSERVATION}`;
+    } else if (data.status === "completed" && Number.isFinite(stage?.moves)) {
+      state.lessonObservation = `${task.title} · 这次角色动了 ${stage.moves} 次。`;
+    }
+  }
+
+  function rememberRun(task, data, runContext) {
+    // 停止与崩溃不是教学结果：别让它们覆盖上一次真正跑完的那轮。
+    if (!["completed", "failed", "timeout", "resource_exceeded"].includes(String(data.status))) {
+      return;
+    }
+    saveLastRun(createLastRunSnapshot({
+      taskId: task.taskId,
+      contentVersion: state.contentVersion,
+      workspaceId: state.workspaceId,
+      requestId: runContext.requestId,
+      fingerprint: runContext.fingerprint,
+      result: data,
+    }));
+  }
+
+  /**
+   * 刷新页面后把这次运行接回来：题、内容版本、积木指纹都对得上才恢复。
+   * 快照只在当前标签页里，判题仍以服务端这次会话的结果为准；重新运行会覆盖它。
+   */
+  function restoreLastRun() {
+    const task = state.tasks.get(state.activeTaskId);
+    if (!task || !task.enterable || state.readonly) {
+      return false;
+    }
+    const fingerprint = programFingerprint(state.root);
+    const snapshot = readLastRun();
+    if (!matchesLastRun(snapshot, {
+      taskId: state.activeTaskId,
+      contentVersion: state.contentVersion,
+      fingerprint,
+    })) {
+      return false;
+    }
+    const result = snapshot.result;
+    try {
+      const context = createRunViewContext({
+        requestId: snapshot.requestId,
+        taskId: state.activeTaskId,
+        pageVersion: state.pageVersion || 0,
+        programRevision: state.programRevision,
+        fingerprint,
+      });
+      // 续用同一个学习工作区：服务端这次会话还留着这轮运行，海龟老师仍能引用它。
+      if (snapshot.workspaceId) {
+        state.workspaceId = snapshot.workspaceId;
+      }
+      state.learningRunRequestId = snapshot.requestId;
+      state.errorBlockId = result.error?.blockId || null;
+      editor.state.errorBlockId = state.errorBlockId;
+      state.runningBlockId = null;
+      state.runRecovery = null;
+      noteLesson(task, result);
+      showResult(task, result, context);
+      setPhase(result.status === "completed" ? "result" : "error");
+      updateControls();
+      refresh();
+      return true;
+    } catch {
+      // 坏快照不能拦住课堂：丢掉它，按“这次还没跑过”继续。
+      clearLastRun();
+      return false;
+    }
+  }
+
   function openStream(ctx, task, requestId, cancelToken, runContext, root) {
     closeStream();
     const owner = ctx.studentId ? `?studentId=${encodeURIComponent(ctx.studentId)}` : "";
@@ -383,13 +457,10 @@ export function createRunner({
       state.errorBlockId = data.error?.blockId || null;
       state.runRecovery = null;
       const loopBlockId = repeatedMoveInLoop(root, data);
-      const stage = data.objects?.find((item) => item.id === "stage");
-      if (loopBlockId) {
-        state.lessonObservation = `${task.title} · ${LOOP_OBSERVATION}`;
-      } else if (data.status === "completed" && Number.isFinite(stage?.moves)) {
-        state.lessonObservation = `${task.title} · 这次角色动了 ${stage.moves} 次。`;
-      }
-      showResult(task, { ...data, loopBlockId }, runContext, currentRun?.debug);
+      const enriched = { ...data, loopBlockId };
+      noteLesson(task, enriched);
+      showResult(task, enriched, runContext, currentRun?.debug);
+      rememberRun(task, enriched, runContext);
       editor.state.errorBlockId = state.errorBlockId;
       setPhase(data.status !== "completed" ? "error" : "result");
       if (data.success) {
@@ -632,6 +703,7 @@ export function createRunner({
     run,
     stop,
     reset,
+    restoreLastRun,
     updateControls,
     leaveRunContext,
     closeStream,

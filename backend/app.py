@@ -53,7 +53,22 @@ async def _lifespan(app: FastAPI):
     _bind_local_profile(app, app.state.settings)
     _log_speech_state(app)
     _log_moderation_state(app)
+    _log_model_env_state(app)
     yield
+
+
+def _log_model_env_state(app: FastAPI) -> None:
+    """环境变量模型配置半套/非法时记一条，避免“配了没生效”无从排查。"""
+    store = getattr(app.state, "model_config", None)
+    reason = getattr(store, "env_error", "")
+    if not reason:
+        return
+    write_log(app.state.settings, {
+        "event": "model_env_ignored",
+        "category": reason,
+        "level": "warn",
+        "appVersion": app.state.settings.app_version,
+    })
 
 
 def _log_moderation_state(app: FastAPI) -> None:

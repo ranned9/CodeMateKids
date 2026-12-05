@@ -1,5 +1,5 @@
 import { API } from "../api.js";
-import { failureText, sourceLabel, toActivatePayload, toDisablePayload, toTestPayload, validateForm } from "../ux/modelConfigState.js";
+import { failureText, sourceLabel, SOURCE_TEXT, toActivatePayload, toDisablePayload, toTestPayload, validateForm } from "../ux/modelConfigState.js";
 
 export function bindModelConfig(doc, onConfig, api = API) {
   const find = (id) => doc.getElementById(id);
@@ -39,13 +39,25 @@ export function bindModelConfig(doc, onConfig, api = API) {
       && snapshot.baseUrl === formBaseUrl() && snapshot.model === model.value.trim() && !key.value.trim();
   }
 
+  function envLocked() {
+    return snapshot?.source === "env";
+  }
+
   function render() {
-    test.disabled = busy || !snapshot;
-    activate.disabled = busy || (!testedForForm() && !canResume());
-    disable.disabled = busy || snapshot?.effectiveMode !== "model";
-    key.required = !usesSavedKey();
-    key.placeholder = usesSavedKey() ? "密钥已保存，可留空" : "";
+    const locked = envLocked();
+    base.disabled = locked;
+    model.disabled = locked;
+    key.disabled = locked;
+    test.disabled = busy || !snapshot || locked;
+    activate.disabled = busy || locked || (!testedForForm() && !canResume());
+    disable.disabled = busy || locked || snapshot?.effectiveMode !== "model";
+    key.required = !locked && !usesSavedKey();
+    key.placeholder = locked ? "由环境变量提供" : (usesSavedKey() ? "密钥已保存，可留空" : "");
     if (snapshot) {
+      if (locked) {
+        active.textContent = `真实模型已启用 · ${snapshot.model || SOURCE_TEXT.env} · 由环境变量提供，网页不可修改`;
+        return;
+      }
       const status = snapshot.effectiveMode === "model"
         ? `真实模型已启用 · ${snapshot.model || sourceLabel(snapshot.source)}` : "演示模式";
       const saved = snapshot.testedConfig || (snapshot.source === "web" && snapshot.apiKeyConfigured);
@@ -99,7 +111,7 @@ export function bindModelConfig(doc, onConfig, api = API) {
   }));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!snapshot || busy) return;
+    if (!snapshot || busy || envLocked()) return;
     const fields = { baseUrl: base.value, model: model.value, apiKey: key.value };
     if (!validateForm(fields, usesSavedKey()).ok) {
       feedback.textContent = failureText("invalid");
@@ -127,7 +139,7 @@ export function bindModelConfig(doc, onConfig, api = API) {
   });
   activate.addEventListener("click", () => {
     const testId = testedForForm()?.testId;
-    if (!testId && !canResume()) return;
+    if (envLocked() || (!testId && !canResume())) return;
     perform(async () => {
       const next = await api.activateModel(toActivatePayload(testId, snapshot.revision));
       applySnapshot(next);
@@ -135,7 +147,7 @@ export function bindModelConfig(doc, onConfig, api = API) {
     }, "正在启用模型…");
   });
   disable.addEventListener("click", () => {
-    if (!snapshot) return;
+    if (!snapshot || envLocked()) return;
     perform(async () => {
       applySnapshot(await api.disableModel(toDisablePayload(snapshot.revision)));
       key.value = "";

@@ -1,4 +1,4 @@
-"""二次白名单校验：拒绝类定义、导入、危险内置与危险属性调用。"""
+"""二次白名单校验：拒绝函数/类定义、导入、推导式、危险内置与危险属性调用。"""
 
 from __future__ import annotations
 
@@ -9,8 +9,17 @@ from backend.runner.compiler import TARGET_FILENAME
 
 REJECTED_NODE_TYPES = {
     "ClassDef": "类定义",
+    "FunctionDef": "函数定义",
+    "Lambda": "匿名函数",
     "Import": "导入模块",
     "ImportFrom": "导入模块",
+    "ListComp": "列表推导式",
+    "SetComp": "集合推导式",
+    "DictComp": "字典推导式",
+    "GeneratorExp": "生成器表达式",
+    "With": "上下文管理",
+    "Try": "异常处理",
+    "TryStar": "异常处理",
     "AsyncFunctionDef": "异步函数",
     "AsyncFor": "异步循环",
     "AsyncWith": "异步上下文",

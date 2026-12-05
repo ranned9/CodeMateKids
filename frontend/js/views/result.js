@@ -2,6 +2,8 @@
 import { buildResultSummary, deriveTargetMoves, resultTone } from "../ux/resultSummary.js";
 import { completeStraightTail } from "../ux/stageRoute.js";
 import { LOOP_OBSERVATION } from "../ux/loopEvidence.js";
+import { createReplayPlayer } from "../ux/replayPlayer.js";
+import { renderReplay } from "../ux/tutorShared.js";
 import { appendDiv, appendList, appendParagraph, clearNode } from "../util/dom.js";
 import { drawStagePath } from "./stagePath.js";
 
@@ -179,6 +181,17 @@ export function renderResult(container, state, task, data, callbacks = {}) {
     } else {
       addAction("看小结", callbacks.onSummary);
     }
+  }
+  // 真实运行的可信轨迹：结果卡上直接给回放入口，刷新后也不用先问一句海龟老师。
+  if (ownership === "current" && data.learning?.replay?.actions?.length && callbacks.onReplayFrame) {
+    const player = createReplayPlayer(data.learning.replay);
+    const { control } = renderReplay(
+      actions,
+      player,
+      () => state.lastResult === data && state.lastResultOwnership === "current",
+      callbacks.onReplayFrame,
+    );
+    control.dataset.replay = "result";
   }
   if (actions.childElementCount) container.appendChild(actions);
   if (detailActions.childElementCount) (callbacks.details || container).appendChild(detailActions);

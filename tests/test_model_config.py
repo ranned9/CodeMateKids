@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from backend.app import create_app
 from backend.infra.config import load_settings
 from backend.infra.errors import ERROR_SPECS
+from backend.infra.logging import tail_logs
 from backend.tutor.chat_adapter import ParsedContent
 from backend.tutor.model_config import (
     ADAPTER_CHAT,
@@ -38,6 +39,16 @@ def _settings(**env):
     return load_settings(base)
 
 
+def _env_settings(tmp_path, **env):
+    base = {
+        "CMK_LOG_DIR": str(tmp_path / "logs"),
+        "CMK_LEARNING_DB_PATH": str(tmp_path / "data" / "learning.sqlite3"),
+        "CMK_COURSE_DIR": str(ROOT / "content" / "demo-loop"),
+    }
+    base.update(env)
+    return load_settings(base)
+
+
 def test_constants_match_fixture() -> None:
     fixture = _fixture()
     assert list(SOURCES) == fixture["SOURCES"]
@@ -45,6 +56,83 @@ def test_constants_match_fixture() -> None:
     assert list(FAILURE_CATEGORIES) == fixture["FAILURE_CATEGORIES"]
     assert list(ALLOWED_ACTIONS) == fixture["ALLOWED_ACTIONS"]
     assert list(TARGET_REFS) == fixture["TARGET_REFS"]
+
+
+def test_env_override_wins_over_saved_web_config(tmp_path) -> None:
+    path = tmp_path / "model-config.local.json"
+    path.write_text(json.dumps({
+        "baseUrl": "https://web.example/v1", "model": "web-model", "apiKey": "web-key", "enabled": True,
+    }), encoding="utf-8")
+    settings = _env_settings(
+        tmp_path,
+        CMK_MODEL_BASE_URL="https://api.modelarts-maas.com/v2",
+        CMK_MODEL_NAME="openpangu-2.1-pro",
+        CMK_MODEL_API_KEY="fixture-env-key",
+    )
+    store = ModelConfigStore(settings, persist_path=path)
+
+    snapshot = store.snapshot()
+    assert snapshot.source == "env"
+    assert snapshot.effectiveMode == "model"
+    assert snapshot.baseUrl == "https://api.modelarts-maas.com/v2"
+    assert snapshot.model == "openpangu-2.1-pro"
+    assert snapshot.apiKeyConfigured is True
+    assert snapshot.testedConfig is None
+    assert "fixture-env-key" not in json.dumps(snapshot.public_view())
+    assert store.active().adapter == ADAPTER_CHAT
+    assert store.active().model == "openpangu-2.1-pro"
+    assert store.active().api_key == "fixture-env-key"
+
+    for mutate in (lambda: store.begin_test(0), lambda: store.activate(0, None), lambda: store.disable(0)):
+        with pytest.raises(ModelConfigError) as raised:
+            mutate()
+        assert raised.value.category == "forbidden"
+    assert store.snapshot().source == "env"
+
+
+def test_incomplete_or_invalid_env_is_ignored(tmp_path) -> None:
+    partial = ModelConfigStore(_env_settings(tmp_path, CMK_MODEL_BASE_URL="https://api.modelarts-maas.com/v2"))
+    assert partial.snapshot().source == "default"
+    assert partial.env_error == "incomplete"
+
+    invalid = ModelConfigStore(_env_settings(
+        tmp_path,
+        CMK_MODEL_BASE_URL="http://api.modelarts-maas.com/v2",
+        CMK_MODEL_NAME="m",
+        CMK_MODEL_API_KEY="k",
+    ))
+    assert invalid.snapshot().source == "default"
+    assert invalid.env_error == "invalid"
+
+
+def test_env_override_endpoint_reports_and_locks(tmp_path) -> None:
+    settings = _env_settings(
+        tmp_path,
+        CMK_MODEL_BASE_URL="https://api.modelarts-maas.com/v2",
+        CMK_MODEL_NAME="openpangu-2.1-pro",
+        CMK_MODEL_API_KEY="fixture-env-key",
+    )
+    client = TestClient(create_app(settings))
+
+    response = client.get("/api/v1/tutor/model-config", headers=_headers(settings))
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert set(data) == {"effectiveMode", "source", "revision", "baseUrl", "model", "apiKeyConfigured"}
+    assert data["source"] == "env"
+    assert data["effectiveMode"] == "model"
+    assert data["baseUrl"] == "https://api.modelarts-maas.com/v2"
+    assert "fixture-env-key" not in response.text
+
+    locked = client.post("/api/v1/tutor/model-config/disable", headers=_headers(settings), json={"expectedRevision": 0})
+    assert locked.status_code == 403
+    assert locked.json()["error"]["code"] == "FORBIDDEN"
+
+
+def test_incomplete_env_is_logged_on_startup(tmp_path) -> None:
+    settings = _env_settings(tmp_path, CMK_MODEL_BASE_URL="https://api.modelarts-maas.com/v2")
+    with TestClient(create_app(settings)):
+        records = tail_logs(settings, 20)
+    assert any(item["event"] == "model_env_ignored" and item["category"] == "incomplete" for item in records)
 
 
 def test_default_snapshot_and_no_secret_leak() -> None:

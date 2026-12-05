@@ -70,6 +70,7 @@ def create_practice(body: PracticeCreateRequest, request: Request) -> dict:
             difficulty=difficulty,
             practice_id=practice_id,
             model_deps=_model_deps(request),
+            moderation=getattr(request.app.state, "moderation", None),
             avoid_routes={item["signature"] for item in chain},
             previous_route=chain[-1]["route"] if chain else source_route,
         )
@@ -88,6 +89,14 @@ def create_practice(body: PracticeCreateRequest, request: Request) -> dict:
 
     task = built["task"]
     report = built["report"]
+    moderation_rejects = [item for item in built["rejects"] if item.get("stage") == "moderation"]
+    if moderation_rejects:
+        # 模型题被审核拦下、改由本地生成器出题；只记结论，不记题面原文。
+        write_log(settings, {
+            "event": "practice_moderation", "requestId": practice_id,
+            "category": str(moderation_rejects[-1].get("code") or "unknown"),
+            "level": "warn", "appVersion": settings.app_version,
+        })
     PRACTICE_STORE.put(
         practice_id,
         task=task,

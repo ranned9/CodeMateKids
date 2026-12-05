@@ -1,7 +1,7 @@
 /** 自研 Canvas 工作区视图：布局、渲染、拖放、字段编辑、撤销与可访问性。 */
 import { computeLayout } from "../editor/layout.js";
 import { drawScene } from "../editor/render.js";
-import { STACK_START, cloneTree, detachedStacks, findBlock, numberInputValue, removeBlock, runnableRoots, validateTree, walkNodes, workspaceStacks } from "../editor/model.js";
+import { STACK_START, cloneTree, detachedStacks, findBlock, removeBlock, validateTree, walkNodes, workspaceStacks } from "../editor/model.js";
 import { planWorkspaceDrop } from "../editor/workspace.js";
 import { DndController } from "../editor/dnd.js";
 import { emptyLayoutModel } from "../editor/targets.js";
@@ -9,6 +9,7 @@ import { canConnectToTarget, numericFieldError } from "../editor/connector.js";
 import { attachKeyboard } from "../editor/keyboard.js";
 import { FieldControls } from "../editor/number-controls.js";
 import { syncMirror } from "../util/a11y.js";
+import { previewSource } from "./codePreview.js";
 
 function markerKindsOf(state) {
   const task = state.tasks?.get?.(state.activeTaskId);
@@ -32,88 +33,6 @@ function applyChoiceScope(layout, state) {
       }
     }
   }
-}
-
-function previewCode(root, definitions) {
-  if (!workspaceStacks(root).length) {
-    return "# 画布是空的\n";
-  }
-  const roots = runnableRoots(root);
-  if (!roots.length) {
-    return "# 把动作接在「当开始」下面就能运行\n";
-  }
-  const lines = [];
-  function expression(node) {
-    if (!node) {
-      return "?";
-    }
-    if (node.kind === "value.number") {
-      return String(node.inputs?.value ?? 0);
-    }
-    if (node.kind === "value.calc") {
-      const left = expression(node.inputs?.left);
-      const right = expression(node.inputs?.right);
-      return `(${left} ${node.inputs?.op ?? "+"} ${right})`;
-    }
-    return "?";
-  }
-  function condition(node) {
-    if (!node) {
-      return "True  # 还没有放条件";
-    }
-    if (node.kind === "sense.front_obstacle") {
-      return "stage.front_obstacle()";
-    }
-    if (node.kind === "sense.at_label") {
-      return `stage.at_label(${JSON.stringify(node.inputs?.label ?? "")})`;
-    }
-    return "?";
-  }
-  function chain(node, indent) {
-    let current = node;
-    let guard = 0;
-    while (current && guard < 100) {
-      guard += 1;
-      const pad = "    ".repeat(indent);
-      if (current.kind === "event.start") {
-        lines.push(`${pad}pass  # 当开始`);
-      } else if (["control.repeat", "control.if", "control.else"].includes(current.kind)) {
-        if (current.kind === "control.repeat") {
-          lines.push(`${pad}for _repeat_${guard} in range(${numberInputValue(current.inputs?.times) ?? 0}):`);
-        } else if (current.kind === "control.if") {
-          lines.push(`${pad}if ${condition(current.inputs?.condition)}:`);
-        } else {
-          lines.push(`${pad}else:`);
-        }
-        if (current.body?.length) {
-          for (const child of current.body) {
-            chain(child, indent + 1);
-          }
-        } else {
-          lines.push(`${pad}    pass`);
-        }
-      } else if (current.kind === "motion.move") {
-        lines.push(`${pad}stage.move(${numberInputValue(current.inputs?.steps) ?? 1})`);
-      } else if (current.kind === "motion.turn_left") {
-        lines.push(`${pad}stage.turn_left(${numberInputValue(current.inputs?.degrees) ?? 90})`);
-      } else if (current.kind === "motion.turn_right") {
-        lines.push(`${pad}stage.turn_right(${numberInputValue(current.inputs?.degrees) ?? 90})`);
-      } else if (current.kind === "motion.face") {
-        lines.push(`${pad}stage.face(${numberInputValue(current.inputs?.degrees) ?? 0})`);
-      } else if (current.kind === "look.say") {
-        lines.push(`${pad}stage.say(${JSON.stringify(current.inputs?.text ?? "")})`);
-      } else if (current.kind === "text.print") {
-        lines.push(`${pad}print(${expression(current.inputs?.value)})`);
-      } else {
-        lines.push(`${pad}# ${definitions.get(current.kind)?.displayName || "未知积木"}`);
-      }
-      current = current.next;
-    }
-  }
-  for (const script of roots) {
-    chain(script, 0);
-  }
-  return `${lines.join("\n")}\n`;
 }
 
 export class EditorView {
@@ -213,7 +132,7 @@ export class EditorView {
       syncMirror(this.mirror, this.layout.nodes || [], this.state, (blockId, options) => this.selectBlock(blockId, options));
     }
     if (this.code) {
-      this.code.textContent = previewCode(this.state.root, definitions);
+      this.code.textContent = previewSource(this.state.root, definitions);
     }
   }
 

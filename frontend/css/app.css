@@ -754,6 +754,8 @@ nav.task-tabs[data-primary="true"]:focus-visible { outline-offset: 4px; }
 .summary-section p { margin: 0; font-size: var(--font-body); line-height: 1.6; }
 .result-next-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .result-next-actions button { font-size: var(--font-small); }
+/* 结果卡上的回放入口：和旁边的“回到积木”排在同一行，展开后分步按钮跟在后面。 */
+.result-next-actions > .tutor-replay { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .result-line { font-size: var(--font-body); line-height: 1.5; }
 .result-error-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 #result-content > .muted { margin: 0; }

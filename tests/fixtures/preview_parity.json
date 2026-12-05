@@ -1,0 +1,728 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "start-only",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": null
+      },
+      "source": "pass  # 当开始\n"
+    },
+    {
+      "name": "repeat-moves",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-repeat",
+          "kind": "control.repeat",
+          "inputs": {
+            "times": 3
+          },
+          "body": [
+            {
+              "blockId": "b-move",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nfor _repeat_1 in range(3):\n    stage.move(1)\n"
+    },
+    {
+      "name": "sequential-repeats",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-repeat-1",
+          "kind": "control.repeat",
+          "inputs": {
+            "times": 2
+          },
+          "body": [
+            {
+              "blockId": "b-move-1",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": {
+            "blockId": "b-repeat-2",
+            "kind": "control.repeat",
+            "inputs": {
+              "times": 3
+            },
+            "body": [
+              {
+                "blockId": "b-move-2",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              }
+            ],
+            "next": null
+          }
+        }
+      },
+      "source": "pass  # 当开始\nfor _repeat_1 in range(2):\n    stage.move(1)\nfor _repeat_2 in range(3):\n    stage.move(1)\n"
+    },
+    {
+      "name": "nested-repeat",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-outer",
+          "kind": "control.repeat",
+          "inputs": {
+            "times": 2
+          },
+          "body": [
+            {
+              "blockId": "b-inner",
+              "kind": "control.repeat",
+              "inputs": {
+                "times": 3
+              },
+              "body": [
+                {
+                  "blockId": "b-move",
+                  "kind": "motion.move",
+                  "inputs": {},
+                  "body": [],
+                  "next": null
+                }
+              ],
+              "next": null
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nfor _repeat_1 in range(2):\n    for _repeat_2 in range(3):\n        stage.move(1)\n"
+    },
+    {
+      "name": "if-else-at-label",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-if",
+          "kind": "control.if",
+          "inputs": {
+            "condition": {
+              "blockId": "b-at",
+              "kind": "sense.at_label",
+              "inputs": {
+                "label": "路口"
+              },
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-turn",
+              "kind": "motion.turn_left",
+              "inputs": {
+                "degrees": 90
+              },
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": {
+            "blockId": "b-else",
+            "kind": "control.else",
+            "inputs": {},
+            "body": [
+              {
+                "blockId": "b-move",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              }
+            ],
+            "next": null
+          }
+        }
+      },
+      "source": "pass  # 当开始\nif stage.at_label(\"路口\"):\n    stage.turn_left(90)\nelse:\n    pass\n    stage.move(1)\n"
+    },
+    {
+      "name": "if-without-else",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-if",
+          "kind": "control.if",
+          "inputs": {
+            "condition": {
+              "blockId": "b-front",
+              "kind": "sense.front_obstacle",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-move",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": {
+            "blockId": "b-after",
+            "kind": "motion.move",
+            "inputs": {},
+            "body": [],
+            "next": null
+          }
+        }
+      },
+      "source": "pass  # 当开始\nif stage.front_obstacle():\n    stage.move(1)\nstage.move(1)\n"
+    },
+    {
+      "name": "else-empty",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-if",
+          "kind": "control.if",
+          "inputs": {
+            "condition": {
+              "blockId": "b-at",
+              "kind": "sense.at_label",
+              "inputs": {
+                "label": "终点"
+              },
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-turn",
+              "kind": "motion.turn_left",
+              "inputs": {
+                "degrees": 45
+              },
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": {
+            "blockId": "b-else",
+            "kind": "control.else",
+            "inputs": {},
+            "body": [],
+            "next": null
+          }
+        }
+      },
+      "source": "pass  # 当开始\nif stage.at_label(\"终点\"):\n    stage.turn_left(45)\nelse:\n    pass\n"
+    },
+    {
+      "name": "until-front-obstacle",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-until",
+          "kind": "control.repeat_until",
+          "inputs": {
+            "condition": {
+              "blockId": "b-front",
+              "kind": "sense.front_obstacle",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-move",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nwhile not stage.front_obstacle():\n    stage.move(1)\n"
+    },
+    {
+      "name": "until-front-clear-folds-double-not",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-until",
+          "kind": "control.repeat_until",
+          "inputs": {
+            "condition": {
+              "blockId": "b-clear",
+              "kind": "sense.front_clear",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-move",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nwhile stage.front_obstacle():\n    stage.move(1)\n"
+    },
+    {
+      "name": "until-not-at-label-folds-double-not",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-until",
+          "kind": "control.repeat_until",
+          "inputs": {
+            "condition": {
+              "blockId": "b-not-at",
+              "kind": "sense.not_at_label",
+              "inputs": {
+                "label": "终点"
+              },
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-move",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nwhile stage.at_label(\"终点\"):\n    stage.move(1)\n"
+    },
+    {
+      "name": "until-body-chain",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-until",
+          "kind": "control.repeat_until",
+          "inputs": {
+            "condition": {
+              "blockId": "b-front",
+              "kind": "sense.front_obstacle",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-move",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": {
+                "blockId": "b-turn",
+                "kind": "motion.turn_left",
+                "inputs": {
+                  "degrees": 90
+                },
+                "body": [],
+                "next": null
+              }
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nwhile not stage.front_obstacle():\n    stage.move(1)\n    stage.turn_left(90)\n"
+    },
+    {
+      "name": "say-print-calc",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-say",
+          "kind": "look.say",
+          "inputs": {
+            "text": "你好，海龟！"
+          },
+          "body": [],
+          "next": {
+            "blockId": "b-print",
+            "kind": "text.print",
+            "inputs": {
+              "value": {
+                "blockId": "b-calc-outer",
+                "kind": "value.calc",
+                "inputs": {
+                  "left": {
+                    "blockId": "b-two",
+                    "kind": "value.number",
+                    "inputs": {
+                      "value": 2
+                    },
+                    "body": [],
+                    "next": null
+                  },
+                  "op": "*",
+                  "right": {
+                    "blockId": "b-calc-inner",
+                    "kind": "value.calc",
+                    "inputs": {
+                      "left": {
+                        "blockId": "b-three",
+                        "kind": "value.number",
+                        "inputs": {
+                          "value": 3
+                        },
+                        "body": [],
+                        "next": null
+                      },
+                      "op": "+",
+                      "right": {
+                        "blockId": "b-four",
+                        "kind": "value.number",
+                        "inputs": {
+                          "value": 4
+                        },
+                        "body": [],
+                        "next": null
+                      }
+                    },
+                    "body": [],
+                    "next": null
+                  }
+                },
+                "body": [],
+                "next": null
+              }
+            },
+            "body": [],
+            "next": null
+          }
+        }
+      },
+      "source": "pass  # 当开始\nstage.say(\"你好，海龟！\")\nprint((2 * (3 + 4)))\n"
+    },
+    {
+      "name": "empty-repeat-body",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-repeat",
+          "kind": "control.repeat",
+          "inputs": {
+            "times": 2
+          },
+          "body": [],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nfor _repeat_1 in range(2):\n    pass\n"
+    },
+    {
+      "name": "turns-and-face",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-turn-left",
+          "kind": "motion.turn_left",
+          "inputs": {
+            "degrees": 91.5
+          },
+          "body": [],
+          "next": {
+            "blockId": "b-turn-right",
+            "kind": "motion.turn_right",
+            "inputs": {
+              "degrees": 45
+            },
+            "body": [],
+            "next": {
+              "blockId": "b-face",
+              "kind": "motion.face",
+              "inputs": {
+                "degrees": 180
+              },
+              "body": [],
+              "next": {
+                "blockId": "b-move",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              }
+            }
+          }
+        }
+      },
+      "source": "pass  # 当开始\nstage.turn_left(91.5)\nstage.turn_right(45)\nstage.face(180)\nstage.move(1)\n"
+    },
+    {
+      "name": "repeat-times-from-number-block",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-repeat",
+          "kind": "control.repeat",
+          "inputs": {
+            "times": {
+              "blockId": "b-four",
+              "kind": "value.number",
+              "inputs": {
+                "value": 4
+              },
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [
+            {
+              "blockId": "b-move",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nfor _repeat_1 in range(4):\n    stage.move(1)\n"
+    },
+    {
+      "name": "repeat-face-number-block",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-repeat",
+          "kind": "control.repeat",
+          "inputs": {
+            "times": 2
+          },
+          "body": [
+            {
+              "blockId": "b-face",
+              "kind": "motion.face",
+              "inputs": {
+                "degrees": {
+                  "blockId": "b-deg",
+                  "kind": "value.number",
+                  "inputs": {
+                    "value": 90
+                  },
+                  "body": [],
+                  "next": null
+                }
+              },
+              "body": [],
+              "next": null
+            }
+          ],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nfor _repeat_1 in range(2):\n    stage.face(90)\n"
+    },
+    {
+      "name": "number-written-as-float",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-print",
+          "kind": "text.print",
+          "inputs": {
+            "value": {
+              "blockId": "b-two-float",
+              "kind": "value.number",
+              "inputs": {
+                "value": 2.0
+              },
+              "body": [],
+              "next": null
+            }
+          },
+          "body": [],
+          "next": null
+        }
+      },
+      "source": "pass  # 当开始\nprint(2)\n"
+    },
+    {
+      "name": "degrees-written-as-float",
+      "workspace": {
+        "blockId": "b-start",
+        "kind": "event.start",
+        "inputs": {},
+        "body": [],
+        "next": {
+          "blockId": "b-turn",
+          "kind": "motion.turn_left",
+          "inputs": {
+            "degrees": 90.0
+          },
+          "body": [],
+          "next": {
+            "blockId": "b-face",
+            "kind": "motion.face",
+            "inputs": {
+              "degrees": 180.0
+            },
+            "body": [],
+            "next": null
+          }
+        }
+      },
+      "source": "pass  # 当开始\nstage.turn_left(90)\nstage.face(180)\n"
+    },
+    {
+      "name": "multi-stack-v2",
+      "workspace": [
+        {
+          "x": 40,
+          "y": 40,
+          "root": {
+            "blockId": "s1-start",
+            "kind": "event.start",
+            "inputs": {},
+            "body": [],
+            "next": {
+              "blockId": "s1-repeat",
+              "kind": "control.repeat",
+              "inputs": {
+                "times": 2
+              },
+              "body": [
+                {
+                  "blockId": "s1-move",
+                  "kind": "motion.move",
+                  "inputs": {},
+                  "body": [],
+                  "next": null
+                }
+              ],
+              "next": null
+            }
+          }
+        },
+        {
+          "x": 40,
+          "y": 220,
+          "root": {
+            "blockId": "s2-start",
+            "kind": "event.start",
+            "inputs": {},
+            "body": [],
+            "next": {
+              "blockId": "s2-repeat",
+              "kind": "control.repeat",
+              "inputs": {
+                "times": 3
+              },
+              "body": [
+                {
+                  "blockId": "s2-turn",
+                  "kind": "motion.turn_left",
+                  "inputs": {
+                    "degrees": 90
+                  },
+                  "body": [],
+                  "next": null
+                }
+              ],
+              "next": null
+            }
+          }
+        },
+        {
+          "x": 320,
+          "y": 40,
+          "root": {
+            "blockId": "draft-move",
+            "kind": "motion.move",
+            "inputs": {},
+            "body": [],
+            "next": null
+          }
+        }
+      ],
+      "source": "pass  # 当开始\nfor _repeat_1 in range(2):\n    stage.move(1)\npass  # 当开始\nfor _repeat_2 in range(3):\n    stage.turn_left(90)\n"
+    }
+  ]
+}

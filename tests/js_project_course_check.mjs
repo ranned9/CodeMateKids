@@ -5,6 +5,8 @@ import { setImmediate } from "node:timers/promises";
 import { API } from "../frontend/js/api.js";
 import { createBlock } from "../frontend/js/editor/model.js";
 import { readClassroomDraft } from "../frontend/js/workflows/classroom-drafts.js";
+import { createLastRunSnapshot, saveLastRun } from "../frontend/js/core/lastRun.js";
+import { programFingerprint } from "../frontend/js/ux/runContext.js";
 
 const noOp = () => {};
 const canvasContext = new Proxy({ measureText: (text) => ({ width: text.length * 10 }) }, {
@@ -29,6 +31,9 @@ class ElementStub {
   }
   get firstChild() {
     return this.children[0];
+  }
+  get childElementCount() {
+    return this.children.length;
   }
   set innerHTML(value) {
     if (value === "") this.children.length = 0;
@@ -475,6 +480,24 @@ assert.equal(editor.deleteBlock(labelCondition), true);
 assert.match(element("code-preview-text").textContent, /if True/);
 await element("reset-button").click();
 
+// 「重复执行直到」是「绕过石头」的核心写法，只读预览必须把它翻成 while，不能当注释吞掉。
+assert.equal(editor.insertFromToolbox("event.start"), true);
+assert.equal(editor.insertFromToolbox("control.repeat_until"), true);
+assert.equal(editor.insertFromToolbox("sense.front_obstacle"), true);
+assert.equal(editor.insertFromToolbox("motion.move"), true);
+assert.match(element("code-preview-text").textContent,
+  /while not stage\.front_obstacle\(\):\n    stage\.move\(1\)/);
+assert.equal(element("code-preview-text").textContent.includes("# 重复执行直到"), false);
+await element("reset-button").click();
+// 条件自带「不」时，预览折回肯定式，不出 while not not ...
+assert.equal(editor.insertFromToolbox("event.start"), true);
+assert.equal(editor.insertFromToolbox("control.repeat_until"), true);
+assert.equal(editor.insertFromToolbox("sense.front_clear"), true);
+assert.equal(editor.insertFromToolbox("motion.move"), true);
+assert.match(element("code-preview-text").textContent, /while stage\.front_obstacle\(\):/);
+assert.equal(element("code-preview-text").textContent.includes("not not"), false);
+await element("reset-button").click();
+
 function memoryStorage() {
   const items = new Map();
   return {
@@ -508,6 +531,35 @@ assert.equal(currentEditor.insertFromToolbox("motion.move"), true);
 const squareDraft = structuredClone(state.root);
 
 globalThis.sessionStorage = memoryStorage();
+window.sessionStorage = globalThis.sessionStorage;
+const restoredRun = {
+  requestId: "run-restored",
+  status: "completed",
+  success: true,
+  stdout: "",
+  stderr: "",
+  truncated: false,
+  durationMs: 120,
+  events: [],
+  objects: [{ id: "stage", x: 4, y: 0, heading: 0, steps: 4, moves: 4, said: "", blocked: 0 }],
+  failures: [],
+  teachingNotes: [],
+  learning: {
+    replay: {
+      actions: [{ blockId: "move", kind: "motion.move", steps: 1, x: 1, y: 0, moves: 1, round: 1 }],
+      hasMore: false,
+      rounds: 1,
+    },
+  },
+};
+assert.equal(saveLastRun(createLastRunSnapshot({
+  taskId: "transfer-square",
+  contentVersion: state.contentVersion,
+  workspaceId: "ws-restored",
+  requestId: "run-restored",
+  fingerprint: programFingerprint(squareDraft),
+  result: restoredRun,
+}), window.sessionStorage), true);
 state.activeTaskId = "main";
 state.root = null;
 await import("../frontend/js/main.js?classroom-reopened");
@@ -515,6 +567,38 @@ await setImmediate();
 assert.equal(state.activeTaskId, "transfer-square", "重新打开时回到上次的题目");
 assert.deepEqual(state.root, squareDraft, "草稿在重新打开后仍然在");
 assert.equal(state.dirty, false);
+assert.equal(state.lastResult?.requestId, "run-restored", "刷新后接回上次运行的结果卡");
+assert.equal(state.lastResultOwnership, "current");
+assert.equal(state.phase, "result");
+assert.equal(state.workspaceId, "ws-restored", "续用同一个学习工作区，海龟老师才接得上");
+assert.equal(state.learningRunRequestId, "run-restored");
+assert.ok(
+  [...(function* walk(node) {
+    yield node;
+    for (const child of node.children || []) yield* walk(child);
+  })(element("result-content"))].some((node) => node.textContent === "看看怎么走的"),
+  "结果卡上要能直接回放这次运行",
+);
+currentEditor = window.__cmkEditor;
+
+// 积木改过就不接回：快照的指纹必须与当前画布一致。
+window.sessionStorage = memoryStorage();
+globalThis.sessionStorage = window.sessionStorage;
+saveLastRun(createLastRunSnapshot({
+  taskId: "transfer-square",
+  contentVersion: state.contentVersion,
+  workspaceId: "ws-restored",
+  requestId: "run-restored",
+  fingerprint: "[[9,9]]",
+  result: restoredRun,
+}), window.sessionStorage);
+state.activeTaskId = "main";
+state.root = null;
+await import("../frontend/js/main.js?classroom-run-mismatch");
+await setImmediate();
+assert.equal(state.lastResult, null, "积木变了就不接回上次结果");
+assert.equal(state.lastResultOwnership, null);
+assert.equal(state.phase, "editing");
 currentEditor = window.__cmkEditor;
 
 acceptReset = false;
@@ -551,8 +635,9 @@ assert.equal(condition.inputs.condition.inputs.label, "路口");
 assert.equal(condition.body[0].kind, "motion.move");
 assert.equal(condition.next.kind, "control.else");
 assert.equal(condition.next.body[0].kind, "motion.turn_right");
+// 「否则」的 pass 是单步入口，编译器会真的生成它，代码窗必须照抄，不能只显示好看的那一版。
 assert.match(element("code-preview-text").textContent,
-  /if stage\.at_label\("路口"\):\n    stage\.move\(1\)\nelse:\n    stage\.turn_right\(90\)/);
+  /if stage\.at_label\("路口"\):\n    stage\.move\(1\)\nelse:\n    pass\n    stage\.turn_right\(90\)/);
 currentEditor.selectBlock(conditionId);
 assert.equal(currentEditor.insertFromToolbox("control.else"), false);
 

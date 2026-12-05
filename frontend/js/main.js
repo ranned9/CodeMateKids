@@ -113,6 +113,7 @@ function resultCallbacks() {
     onSummary: openSummary,
     onPractice: task?.practice ? () => practice?.create() : null,
     onReturnToSource: task?.practice ? () => practice?.close(task.taskId) : null,
+    onReplayFrame: showReplayFrame,
   };
 }
 
@@ -586,6 +587,8 @@ async function boot() {
     // 刷新前留着的那道相似题要接回来：只要你没按「返回原题」，它就一直占着那个题目位。
     const restoredPractice = await practice.restore();
     if (restoredPractice && recent === restoredPractice) applyTask(restoredPractice);
+    // 这次标签页里刚跑完的那一次：积木没改就接回来，结果卡、舞台和回放都还在。
+    runner.restoreLastRun();
     updateClassroom();
   } catch (error) {
     toast(error.messageForChild || "课堂没有加载成功，请刷新页面再试。", true);

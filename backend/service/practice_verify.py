@@ -1,7 +1,8 @@
-"""临时练习验题流水线：结构校验、真跑参考解、反推判题、意图一致性、变异体。
+"""临时练习验题流水线：结构校验、真跑参考解、反推判题、意图一致性、变异体、错因终审。
 
 模型给出的“参考解”不是权威，只是待验证的候选：
 判题条件从它的真实终态反推，再用自动派生的错误程序反向检验这道题能不能区分对错。
+派生错解不仅要被判不过，还要能被归因到唯一主错因与真实存在的锚点积木，海龟老师才接得上。
 任一步不通过，这道题就不进课堂。
 """
 
@@ -19,13 +20,18 @@ from backend.domain.practice import (
     trace_expectation,
 )
 from backend.domain.program import (
-    MARKER_KINDS, TURN_KINDS, ProgramError, evaluate_criteria, task_stage_elements, validate_program,
+    MARKER_KINDS, TURN_KINDS, ProgramError, evaluate_criteria, program_roots, task_stage_elements,
+    validate_program,
 )
 from backend.runner.supervisor import run_program
+from backend.service.teaching import build_learning, structure_facts, teaching_anchor
 
 VERIFY_LIMITS = {"wallTimeMs": 1200, "memoryMb": 64, "maxOutputBytes": 8192, "maxRecursionDepth": 60}
 DEFAULT_BUDGET_S = 12.0
 MAX_MUTANTS = 5
+# 判不过却被判成“达到了”：与反向证伪自相矛盾，一定是题目或判题口径错了。
+CONTRADICTORY_PATTERN = "goal_met"
+UNATTRIBUTED_PATTERN = "unknown"
 
 
 class VerifyBudgetExceeded(RuntimeError):
@@ -63,6 +69,57 @@ def _nodes(root: dict[str, Any] | None) -> list[dict[str, Any]]:
 
     walk(root)
     return found
+
+
+def _program_block_ids(program: dict[str, Any]) -> set[str]:
+    """程序里真实存在的积木 ID：锚点必须落在这些 ID 上，前端才定位得到。"""
+    ids: set[str] = set()
+    for root in program_roots(program, runnable_only=True):
+        ids.update(str(node.get("blockId")) for node in _nodes(root) if node.get("blockId"))
+    return ids
+
+
+def _mutant_diagnosis(
+    task: dict[str, Any], program: dict[str, Any], result: dict[str, Any]
+) -> tuple[str | None, str | None, bool]:
+    """变异体被判不过时实际得到的错因、锚点，以及轨迹是否可核对。"""
+    roots = program_roots(program, runnable_only=True)
+    structure = structure_facts(roots, task)
+    learning = build_learning(program=program, task=task, run_result=result, structure=structure)
+    if not isinstance(learning, dict):
+        return None, None, False
+    pattern = learning.get("pattern")
+    anchor = teaching_anchor(str(pattern), structure) if pattern else None
+    if not anchor:
+        anchor = (result.get("error") or {}).get("blockId")
+    return pattern, anchor, learning.get("traceQuality") == "verified"
+
+
+def _attribution(
+    task: dict[str, Any],
+    program: dict[str, Any],
+    result: dict[str, Any],
+    *,
+    structure_only: bool = False,
+) -> tuple[str | None, str]:
+    """错因终审：(失败原因, 说明)；原因为 None 表示通过。
+
+    判不过的错解必须能归因到唯一主错因，且锚点是程序里真实存在的积木，海龟老师才接得上。
+    只有写法不达标的错解在错因词表里没有独立项，这一条不据此否掉整道题；
+    但轨迹本身不可核对时仍算归因失败——那时连事实都拿不到。
+    """
+    pattern, anchor, verified = _mutant_diagnosis(task, program, result)
+    if not pattern:
+        return "diagnosis_unavailable", "学习结论为空"
+    if str(pattern) == CONTRADICTORY_PATTERN:
+        return "diagnosis_goal_met", "判不过却归因到 goal_met"
+    if str(pattern) == UNATTRIBUTED_PATTERN and not (structure_only and verified):
+        return "diagnosis_unknown", "有证据但归不到具体错因"
+    if anchor and anchor not in _program_block_ids(program):
+        return "anchor_not_in_program", str(anchor)
+    if str(pattern) == UNATTRIBUTED_PATTERN:
+        return None, "写法独有缺陷，错因词表无对应项"
+    return None, "主错因与锚点一致"
 
 
 def _verdict(
@@ -213,6 +270,9 @@ def verify(
     if not candidates:
         steps.append({"name": "变异体", "ok": False, "detail": "没有可派生的错误写法"})
         return fail("no_mutants")
+    # 判题条件要等验题通过才写进 task，这里先给归因用一份带条件的视图。
+    judge_task = {**task, "successCriteria": criteria}
+    checked = 0
     for name, mutated in candidates:
         try:
             validate_program(mutated, registry, expected_task_id=task["taskId"])
@@ -233,6 +293,16 @@ def verify(
         if not rejected:
             return fail("mutant_passed", name)
 
+        # 反向证伪只证明“判不过”；这一步确认海龟老师接得住：能归因、锚点真实存在。
+        reason, detail = _attribution(
+            judge_task, mutated, mutated_run,
+            structure_only=bool(verdict["routeMet"] and not verdict["structureMet"]),
+        )
+        checked += 1
+        steps.append({"name": f"错因终审/{name}", "ok": reason is None, "detail": detail})
+        if reason is not None:
+            return fail(reason, f"{name}:{detail}")
+
     return {
         "ok": True, "reason": "",
         "steps": steps,
@@ -240,5 +310,6 @@ def verify(
         "trace": expected,
         "elapsedMs": int((clock() - started) * 1000),
         "runs": runs["count"],
+        "attributedMutants": checked,
         "detail": "",
     }

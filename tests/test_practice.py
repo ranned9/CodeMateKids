@@ -11,7 +11,7 @@ from backend.domain.practice import PracticeError, compile_task, public_task, st
 from backend.infra.logging import tail_logs
 from backend.service.course import load_course
 from backend.service.practice_agent import _crossroad_spec, build_practice, local_spec, practice_theme
-from backend.service.practice_verify import verify
+from backend.service.practice_verify import _attribution, verify
 from backend.session.practice_store import PRACTICE_STORE
 from tests.helpers import drain, node, program, submit
 from tests.test_classroom_chat import _post
@@ -215,6 +215,41 @@ def test_compile_rejects_unknown_block(settings) -> None:
 def test_structure_failures_returns_none_without_evidence() -> None:
     task = {"practiceJudge": {"trace": {"rounds": 1, "actions": []}}}
     assert structure_failures(task, {}, {"status": "failed"}) is None
+
+
+def test_verify_attributes_every_rejected_mutant(settings) -> None:
+    """反向证伪之后还要过「错因终审」：判不过的错解必须能归因到主错因与真实锚点。"""
+    bundle = load_course(settings)
+    built = build_practice(
+        bundle=bundle, source_task=bundle.tasks["branch-crossroad"], difficulty=2,
+        practice_id="practice-attr01", model_deps=None, seed=3,
+    )
+    report = built["report"]
+    assert report["ok"] is True
+    assert report["attributedMutants"] >= 1
+    attribution = [step for step in report["steps"] if step["name"].startswith("错因终审/")]
+    assert attribution, "派生错解必须过一遍错因终审"
+    assert all(step["ok"] for step in attribution)
+
+
+def test_attribution_fails_without_evidence() -> None:
+    """没有事件与舞台终态时归不了因：不能把「判不过」当成「会解释」。"""
+    task = {
+        "taskId": "practice-noev",
+        "practice": {"family": "loop_move"},
+        "teaching": {"stageGoal": {"route": [[0, 0], [2, 0]]}, "pathCriteria": True},
+        "successCriteria": [],
+    }
+    program = {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {"language": "python", "version": "3.12"},
+        "courseRef": {"courseId": "demo-loop", "version": 1, "taskId": "practice-noev"},
+        "root": None,
+        "metadata": {"createdAt": "2026-12-02T00:00:00Z", "updatedAt": "2026-12-02T00:00:00Z"},
+    }
+    reason, _detail = _attribution(task, program, {"status": "completed", "events": [], "objects": []})
+    assert reason == "diagnosis_unknown"
 
 
 def test_compile_keeps_a_blank_canvas(settings) -> None:

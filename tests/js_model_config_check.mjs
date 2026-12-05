@@ -25,6 +25,7 @@ for (const category of expected.FAILURE_CATEGORIES) {
 }
 assert.equal(mirror.failureText("future"), "这次没有成功，稍后再试。");
 assert.equal(mirror.sourceLabel("web"), "网页配置");
+assert.equal(mirror.sourceLabel("env"), "环境变量配置");
 
 const empty = mirror.validateForm({ baseUrl: "", model: "", apiKey: "" });
 assert.equal(empty.ok, false);
@@ -126,5 +127,34 @@ assert.equal(element("model-activate").disabled, false);
 element("model-activate").handlers.click();
 await update();
 assert.deepEqual(activated, { expectedRevision: 0, testId: "fresh" });
+
+elements.clear();
+const envSnapshot = {
+  effectiveMode: "model",
+  revision: 0,
+  source: "env",
+  baseUrl: "https://api.modelarts-maas.com/v2",
+  model: "openpangu-2.1-pro",
+  apiKeyConfigured: true,
+};
+let envWrites = 0;
+bindModelConfig(doc, () => {}, {
+  modelConfig: async () => envSnapshot,
+  testModel: async () => { envWrites += 1; throw new Error("env 锁定后不应测试连接"); },
+  activateModel: async () => { envWrites += 1; throw new Error("env 锁定后不应启用"); },
+  disableModel: async () => { envWrites += 1; throw new Error("env 锁定后不应停用"); },
+});
+element("system-info-trigger").handlers.click();
+await update();
+assert.equal(element("model-base-url").disabled, true);
+assert.equal(element("model-name").disabled, true);
+assert.equal(element("model-api-key").disabled, true);
+assert.equal(element("model-test").disabled, true);
+assert.equal(element("model-activate").disabled, true);
+assert.equal(element("model-disable").disabled, true);
+assert.match(element("model-config-active").textContent, /环境变量/);
+element("model-config").handlers.submit(event);
+assert.equal(element("model-api-key").value, "");
+assert.equal(envWrites, 0, "环境变量接管时网页配置不得发起写请求");
 
 console.log("JS-MODEL-CONFIG-CHECK PASSED");

@@ -115,7 +115,8 @@
 ### 9.2 `GET /api/v1/tutor/model-config`
 
 - 请求：无查询参数。
-- 响应 `data` 包含 `effectiveMode(mock|model)`、`source(default|environment|web)`、`revision(int≥0)`、`baseUrl(string|null)`、`model(string|null)`、`apiKeyConfigured(bool)`。存在已保存的待启用配置时，另返回 `testedConfig`，包含 `baseUrl`、`model` 和 `testId`。
+- 响应 `data` 包含 `effectiveMode(mock|model)`、`source(default|env|web)`、`revision(int≥0)`、`baseUrl(string|null)`、`model(string|null)`、`apiKeyConfigured(bool)`。存在已保存的待启用配置时，另返回 `testedConfig`，包含 `baseUrl`、`model` 和 `testId`。
+- `source=env` 表示部署方用 `CMK_MODEL_BASE_URL`、`CMK_MODEL_NAME`、`CMK_MODEL_API_KEY` 接管：`effectiveMode=model`，响应不返回密钥，也不返回 `testedConfig`；网页配置只读，`POST /test`、`/activate`、`/disable` 一律 403 `FORBIDDEN`。三项不齐或地址/密钥非法时该来源不生效，启动日志记 `model_env_ignored`（`category` 为 `incomplete` / `invalid`）。
 - 只校验回环对端与 `Host`，不要求 `Origin`；不写状态、不触网。
 - 所有响应带 `Cache-Control: no-store`。
 
@@ -155,7 +156,7 @@
 
 ### 9.8 日志事件（白名单）
 
-模型日志使用 `modelSource`、`modelRevision`、`modelCategory` 等已有白名单字段，记录候选测试、配置冲突和课堂回退。密钥、上游正文与问答内容仅用于请求和本机课堂流程。
+模型日志使用 `modelSource`、`modelRevision`、`modelCategory` 等已有白名单字段，记录候选测试、配置冲突和课堂回退。密钥、上游正文与问答内容仅用于请求和本机课堂流程。环境变量配置被忽略时记 `model_env_ignored`（`category` 为 `incomplete` / `invalid`）；环境变量接管时 `source=env`，配置接口返回 403 `FORBIDDEN`，不新增错误码。
 
 ## 10. AI 老师对话与会话身份
 
@@ -222,6 +223,7 @@
 | 停用或失败 | 503 `PRACTICE_UNAVAILABLE`「这道练习还没准备好，先接着原来的题试试。」 |
 
 - 提案顺序：已启用网页模型时先请模型出题，再依次尝试本地生成器的两组参数。每条提案都要通过结构校验、参考解运行、意图一致性、参考解自检与变异体检验。
+- 模型提案另有一道出站审核：题面、提示与反馈合成一段送审。命中（`review`/`block`）或审核不可达（`degraded`）时整题丢弃，换下一组候选（通常是本地生成器），响应 `mode=local`，并写 `practice_moderation` 日志（`category=blocked|unavailable`；不记题面原文）。审核未配置时按「这层没开」放行，与课堂出站策略一致。
 - 查重按「学生 + 来源题」记一整条链：服务端记住这道来源题已经出过的每一道题，新题的舞台路线必须与链上每一道都不同；模型提案重复时退回本地生成器换参数。
 - 出题不看孩子当前的积木。画布由前端在切换题目时存成新题的草稿，装载时恢复，因此出新题不会清空积木。
 - 成功写开发日志 `practice_created`：`durationMs` 是端到端耗时（含查重、编译与候选重试），`verifyElapsedMs` 与 `verifyRuns` 单独记录验题耗时和真实 Worker 运行次数，`practiceAttempts` 记录第几次候选提案通过；三项只记数字，不含题目正文、参考解与派生错解。对外响应的 `elapsedMs` 仍是端到端耗时。
@@ -259,16 +261,18 @@
 
 响应新增可选布尔 `tutorModerationEnabled`（缺省 `false`），取值只看 Moderation 客户端是否可用——只反映本地配置与初始化状态，启动时无需访问华为云。既有字段语义与缓存行为不变。
 
-### 13.2 两个调用点与相反的降级方向
+### 13.2 三个调用点与相反的降级方向
 
 | 方向 | 位置 | 命中 `review`/`block` | 审核不可达（`degraded`） |
 | --- | --- | --- | --- |
 | 入站（孩子输入） | `POST /tutor/chat` 入口，紧接本地输入过滤之后 | 按空消息处理，走既有中性澄清回复；不写学习证据 | **放行**：本地规则已过滤、原文不落库，拦住会破坏离线可用 |
 | 出站（模型回复） | 模型回复校验之后，仅 `mode=model` 时 | 换成安全转回文案，转回当前任务 | **换成预置回复**：不采用未审内容 |
+| 出题文本（模型生成的相似题） | `POST /practices` 接受模型提案前 | 整题丢弃，换本地生成器；不发布命中题 | **整题丢弃**：不采用未审内容，本地生成器兜底 |
 
 - 未配置凭据返回 `suggestion="unavailable"`，与「配了但这次失败」（`degraded`）分开：前者调用方无动作，后者才收紧。两者混为一谈会让「没配审核」变成「回复被替换」。
 - `review` 对儿童产品按拦截处理，不放到界面。
 - 课包生成的本机回复不送审，只有模型来源的文本付审核费用。
+- 出题文本按「整题审、整题弃」处理：命中或不可达都换本地生成器，不发布未过审的题；未配置审核时与没有这一层一致。日志 `practice_moderation` 只记 `category` 与 `appVersion`，不含题面、提示与反馈原文。
 
 ### 13.3 不新增错误码
 

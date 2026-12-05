@@ -36,6 +36,7 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8011
 | `CMK_RUN_OUTPUT_BYTES` | `16384` | 可见输出字节上限 |
 | `CMK_RUN_RECURSION_DEPTH` | `200` | 执行递归深度上限 |
 | `CMK_TUTOR_TIMEOUT_MS` | `8000` | 辅导模型单次调用超时 |
+| `CMK_MODEL_BASE_URL`、`CMK_MODEL_NAME`、`CMK_MODEL_API_KEY` | 空 | 部署期模型覆盖；三项齐全才生效，优先于网页配置，网页随即只读。地址写到 `/v1` 或 `/v2`，不要带 `/chat/completions` |
 | `CMK_COURSE_DIR`、`CMK_LOG_DIR` | `content/demo-loop`、`logs` | 课程包和脱敏日志目录 |
 | `CMK_LEARNING_DB_PATH` | `data/learning.sqlite3` | 本机学生档案和结构化学习观察 |
 | `CMK_PRACTICE_ENABLED` | `1` | 设为 `0` 关闭临时练习出题，接口返回 `PRACTICE_UNAVAILABLE` |
@@ -84,7 +85,7 @@ python scripts\check_sis.py --probe
 
 ### 网页接入真实模型
 
-在回环地址打开 Demo，进入「系统信息 → 模型接入」。输入服务商给出的 HTTPS API 基础地址、模型名和 API 密钥。后端会拼接 `/chat/completions`。通用适配器使用 JSON 模式和 `max_completion_tokens`。 [Chat Completions 接口文档](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+在回环地址打开 Demo，进入「系统信息 → 模型接入」。输入服务商给出的 HTTPS API 基础地址、模型名和 API 密钥。后端会拼接 `/chat/completions`：课堂回复不发送 `response_format`，按模型主机选择 `max_tokens` 或 `max_completion_tokens`。 [Chat Completions 接口文档](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 
 使用 DeepSeek 官方服务时，基础地址填 `https://api.deepseek.com`，模型名可填 `deepseek-flash`。适配器为官方域名使用 `max_tokens` 并关闭思考模式。当本地 DNS 只返回代理虚拟地址时，项目通过 Cloudflare 公共 DNS 查找 IPv4 公网地址，再按原域名验证 TLS 证书。 [DeepSeek 官方接入](https://api-docs.deepseek.com/) · [DeepSeek 请求参数](https://api-docs.deepseek.com/api/create-chat-completion/)
 
@@ -120,12 +121,15 @@ python scripts\model_probe_report.py --log-dir logs\probe\deepseek-maas
 
 「测试连接」通过后，地址、模型名和密钥自动保存到 `logs/model-config.local.json`，网页提示「密钥已保存」。即使还没点「启用模型」，重启后也能直接启用。已启用的模型会在重启后继续使用，切回「使用演示回复」也会保留配置。同一 API 地址重新测试时，密钥栏可留空以复用已保存的密钥。该文件存的是明文，Git 已忽略。使用 `CMK_LOG_DIR` 时，文件位于指定目录中。
 
+不想在网页里配置模型时，也可以在启动前设置 `CMK_MODEL_BASE_URL`、`CMK_MODEL_NAME`、`CMK_MODEL_API_KEY`。三项齐全且地址、密钥合法时才生效：它优先于网页配置，网页表单转为只读，系统信息显示「由环境变量提供」；三项缺一或地址非法时整组忽略，回落网页配置或演示模式，启动日志记一条 `model_env_ignored`（`category` 为 `incomplete` / `invalid`）。环境变量在进程启动时读取，改动后需重启。
+
 ## 内容审核
 
 华为云 Moderation 的文本审核是课堂的**第二道闸**，不是教学红线。羞辱、能力诊断、直接给答案由 `backend/tutor/guard.py` 与课堂规则负责；谐音脏话、广告链接、违禁与涉政由云端补。两层独立，任一层不可用都能降级。 [接口契约](api-contract.md#13-内容审核可选能力)
 
 - **入站**：孩子打字或语音转写后的文本，紧接本地输入过滤之后送审。命中（`review`/`block`）按空消息处理，走既有的中性澄清回复，不写学习证据。
 - **出站**：只审模型来源的回复。命中换成安全转回文案，转回当前任务；课包生成的本机回复不送审。
+- **出题文本**：模型生成的相似题题面、提示与反馈先审后发；命中或审核不可信时整题丢弃，改由本地生成器出题，并记一条 `practice_moderation`（`category` 为 `blocked` / `unavailable`）。未配置审核时行为与没有这一层一致。
 - **降级方向相反**：审核连不上时，入站**放行**（本地规则已过滤、原文不落库，拦住会破坏离线可用），出站**换成预置回复**（不采用未审内容）。
 - **不新增错误码**：命中不是错误，接口照常 200，只换文案并记一条 `tutor_safety`。前端「回复详情」按 `fallbackReason` 显示原因，同时 `mode` 为 `mock` 表示这条不是模型说的。
 - **词库建议**：黑名单放「你太笨」「已掌握」「直接给你答案」这类课堂红线词；白名单放「海龟」「路口」「石头」「转弯」，避免通用审核把课程术语误判。词库在控制台配置，`CMK_MODERATION_WORDLIB_VERSION` 只负责把版本记进日志。
@@ -158,6 +162,7 @@ python scripts\check_moderation.py --probe --text "你写的句子"   # 只审�
 |---|---|
 | 导出的作品 | 浏览器下载的 JSON，可通过「打开作品」载入 |
 | 课堂草稿 | 同一浏览器和站点地址的本地存储。回到同一任务时可恢复 |
+| 最近一次运行快照 | 当前标签页的 `sessionStorage`（键 `cmk.lastRun.v1`）。刷新后题、内容版本与积木指纹都对得上时，恢复结果卡、舞台和回放；关标签页即失效，不写 SQLite，判题仍以服务端这次会话为准 |
 | 会话小结和当前运行 | 后端进程内存。重启后从新会话开始 |
 | 本机学生档案与学习观察 | `CMK_LEARNING_DB_PATH` 指定的 SQLite 文件。启动时自动建立并复用一条本机默认档案（`本机学生`），运行观察写进这条档案；删掉文件即清空记忆：运行中删掉也会在下一次写入时自动重建表结构，退出后删更稳妥 |
 | 跨题教学取向 | 由上面的观察推导（先核对次数 / 先自己试 / 先给机会独立完成）。存储不可用时启动检查 `tutorMemoryEnabled=false`，课堂照常 |
@@ -197,11 +202,12 @@ python scripts/soak.py --minutes 60  # 长时浸泡：真实 HTTP + SSE 循环�
 
 | 项 | 命令 | 当前结果 |
 |---|---|---|
-| 后端回归 | `python -m pytest tests -q` | 收集 582 项，全部通过（2026-12-04 实测，约 50 秒） |
-| 前端断言 | `foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs') { node $check.FullName }` | 18 个脚本全部通过 |
+| 后端回归 | `python -m pytest tests -q` | 收集 635 项；装齐依赖时 631 项通过、4 项跳过；本机缺 `huaweicloudsdksis` 时 625 项通过、4 项跳过、6 项失败（2026-12-05） |
+| 前端断言 | `foreach ($check in Get-ChildItem -LiteralPath tests -Filter 'js_*_check.mjs') { node $check.FullName }` | 20 个脚本全部通过 |
 
 - 测试要用 `run_demo.cmd` 的同一个 Python 执行（PATH 上的 3.12，已按 `requirements.lock.txt` 装齐依赖）。换用编辑器或 IDE 自带的解释器时，若它没装 `huaweicloudsdksis`，`tests/test_speech_config.py`、`tests/test_speech_recognize.py` 里会有 6 项因 `ModuleNotFoundError` 失败——那是解释器选错，不是代码缺陷。
 - 数字随代码失效。引用时写明“截至某次提交”，不要沿用旧的通过项与耗时。
+- 只读代码窗的对照快照由 `scripts/gen_preview_fixture.py` 从真实编译器生成（`tests/fixtures/preview_parity.json`，19 例覆盖 17 种可运行积木）。有意改编译输出后先重跑该脚本，否则 `tests/test_preview_parity.py` 会失败；只改 `views/codePreview.js` 而不改编译器时，`tests/js_preview_parity_check.mjs` 会失败。
 
 ## 排错
 

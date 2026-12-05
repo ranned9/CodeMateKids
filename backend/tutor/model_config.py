@@ -20,7 +20,8 @@ from backend.infra.net_policy import ModelTargetError, validate_target
 
 SOURCE_DEFAULT = "default"
 SOURCE_WEB = "web"
-SOURCES = (SOURCE_DEFAULT, SOURCE_WEB)
+SOURCE_ENV = "env"
+SOURCES = (SOURCE_DEFAULT, SOURCE_WEB, SOURCE_ENV)
 
 EFFECTIVE_MODE_MOCK = "mock"
 EFFECTIVE_MODE_MODEL = "model"
@@ -146,22 +147,30 @@ class SavedModel:
     testId: str | None = None
 
     @classmethod
-    def from_disk(cls, data: Any) -> SavedModel | None:
-        if not isinstance(data, dict):
+    def validated(cls, base_url: Any, model: Any, api_key: Any,
+                  test_id: str | None = None) -> SavedModel | None:
+        """地址/模型/密钥的同一套校验；网页保存与环境变量覆盖共用。"""
+        if not all(isinstance(value, str) and value.strip() for value in (base_url, model, api_key)):
             return None
-        base_url, model, key = (data.get(name) for name in ("baseUrl", "model", "apiKey"))
-        if not all(isinstance(value, str) and value for value in (base_url, model, key)):
-            return None
-        if len(model) > 160 or len(key) > 2048 or any(not 33 <= ord(char) <= 126 for char in key):
-            return None
-        test_id = data.get("testId")
-        if test_id is not None and (not isinstance(test_id, str) or not 1 <= len(test_id) <= 128):
+        base_url = base_url.strip()
+        model = model.strip()
+        api_key = api_key.strip()
+        if len(model) > 160 or len(api_key) > 2048 or any(not 33 <= ord(char) <= 126 for char in api_key):
             return None
         try:
             target = validate_target(base_url, resolve=False)
         except ModelTargetError:
             return None
-        return cls(target.baseUrl, model, key, test_id)
+        return cls(target.baseUrl, model, api_key, test_id)
+
+    @classmethod
+    def from_disk(cls, data: Any) -> SavedModel | None:
+        if not isinstance(data, dict):
+            return None
+        test_id = data.get("testId")
+        if test_id is not None and (not isinstance(test_id, str) or not 1 <= len(test_id) <= 128):
+            return None
+        return cls.validated(data.get("baseUrl"), data.get("model"), data.get("apiKey"), test_id)
 
 
 class ModelConfigStore:
@@ -184,11 +193,36 @@ class ModelConfigStore:
         self._adapter = ADAPTER_NONE
         self._web: SavedModel | None = None
         self._tested: SavedModel | None = None
+        self._env: SavedModel | None = None
+        self._env_error = ""
         self._pending: PendingTest | None = None
         self._expiry: threading.Timer | None = None
         self._latest_sequence = 0
         self._sequence = 0
         self._restore()
+        self._apply_env()
+
+    @property
+    def env_error(self) -> str:
+        """环境变量覆盖没成的原因；空串表示没配或已生效。"""
+        return self._env_error
+
+    def _apply_env(self) -> None:
+        """三项齐全且合法才接管；半套或非法值一律忽略，绝不半启用。"""
+        values = (self._settings.model_base_url, self._settings.model_name, self._settings.model_api_key)
+        if not any(values):
+            return
+        if not all(values):
+            self._env_error = "incomplete"
+            return
+        saved = SavedModel.validated(*values)
+        if saved is None:
+            self._env_error = "invalid"
+            return
+        self._env = saved
+        self._source = SOURCE_ENV
+        self._mode = EFFECTIVE_MODE_MODEL
+        self._adapter = ADAPTER_CHAT
 
     def _restore(self) -> None:
         if self._persist_path is None:
@@ -240,23 +274,36 @@ class ModelConfigStore:
             return self._snapshot_locked()
 
     def _snapshot_locked(self) -> ConfigSnapshot:
-        tested = self._tested
+        env = self._env
+        effective = env or self._web
+        tested = None if env is not None else self._tested
         return ConfigSnapshot(
-            effectiveMode=self._mode,
-            source=self._source,
+            effectiveMode=EFFECTIVE_MODE_MODEL if env is not None else self._mode,
+            source=SOURCE_ENV if env is not None else self._source,
             revision=self._revision,
-            baseUrl=self._web.baseUrl if self._web else None,
-            model=self._web.model if self._web else None,
-            apiKeyConfigured=bool(self._web or tested),
+            baseUrl=effective.baseUrl if effective else None,
+            model=effective.model if effective else None,
+            apiKeyConfigured=bool(effective or tested),
             testedConfig={"baseUrl": tested.baseUrl, "model": tested.model, "testId": tested.testId}
             if tested and tested.testId else None,
         )
 
     def active(self) -> ActiveModel:
         with self._lock:
-            web = self._web
-            return ActiveModel(self._revision, self._adapter, web.baseUrl if web else None,
-                               web.model if web else None, web.apiKey if web else None)
+            env = self._env
+            effective = env or self._web
+            return ActiveModel(
+                self._revision,
+                ADAPTER_CHAT if env is not None else self._adapter,
+                effective.baseUrl if effective else None,
+                effective.model if effective else None,
+                effective.apiKey if effective else None,
+            )
+
+    def _reject_web_mutation(self) -> None:
+        """环境变量接管时网页配置只读；直接调接口也不允许改回去。"""
+        if self._env is not None:
+            raise ModelConfigError("forbidden")
 
     def current_revision(self) -> int:
         with self._lock:
@@ -272,6 +319,7 @@ class ModelConfigStore:
 
     def begin_test(self, expected_revision: int) -> int:
         with self._lock:
+            self._reject_web_mutation()
             if expected_revision != self._revision:
                 raise ModelConfigError("conflict")
             self._sequence += 1
@@ -289,6 +337,7 @@ class ModelConfigStore:
         failed: bool = False,
     ) -> PendingTest | None:
         with self._lock:
+            self._reject_web_mutation()
             if sequence != self._latest_sequence:
                 return None
             if failed:
@@ -319,6 +368,7 @@ class ModelConfigStore:
 
     def activate(self, expected_revision: int, test_id: str | None) -> ConfigSnapshot:
         with self._lock:
+            self._reject_web_mutation()
             if expected_revision != self._revision:
                 raise ModelConfigError("conflict")
             tested = self._tested
@@ -349,6 +399,7 @@ class ModelConfigStore:
 
     def disable(self, expected_revision: int) -> ConfigSnapshot:
         with self._lock:
+            self._reject_web_mutation()
             if expected_revision != self._revision:
                 raise ModelConfigError("conflict")
             if self._mode == EFFECTIVE_MODE_MOCK and self._latest_sequence == 0:

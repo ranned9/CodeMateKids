@@ -13,6 +13,21 @@ from backend.domain.program import ProgramError, move_step_count, number_input_v
 TARGET_FILENAME = "<cmk-program>"
 
 
+def _until_condition(condition: str) -> str:
+    """「重复执行直到」的条件：语义等价地把 while not (not X) 折回 while X。
+
+    前端只读代码窗按同一条规则显示，孩子看到的就是真正执行的那一行。
+    """
+    return condition[len("not "):] if condition.startswith("not ") else f"not {condition}"
+
+
+def _number_literal(value: Any) -> str:
+    """数字的字面量写法：2.0 与 2 是同一个数，统一成前端代码窗也能原样显示的写法。"""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value)
+
+
 class CompilationError(ValueError):
     def __init__(self, message: str, block_id: str | None = None) -> None:
         self.message = message
@@ -63,7 +78,7 @@ class _Emitter:
         start_line = len(self.lines) + 1
 
         if kind == "event.start":
-            self.emit_line(f"{pad}pass", block_id)
+            self.emit_line(f"{pad}pass  # 当开始", block_id)
         elif kind in ("control.repeat", "control.repeat_until", "control.if", "control.else"):
             if kind == "control.repeat":
                 times = int(number_input_value(inputs["times"]))
@@ -74,7 +89,7 @@ class _Emitter:
                 if not (node.get("body") or []):
                     # 没有动作的「重复执行直到」必然一直重复，直接拒绝比等超时更好。
                     raise CompilationError("「重复执行直到」里要放动作，不然会一直转", block_id)
-                self.emit_line(f"{pad}while not {condition}:", block_id)
+                self.emit_line(f"{pad}while {_until_condition(condition)}:", block_id)
             elif kind == "control.if":
                 condition = self.emit_condition(inputs.get("condition"), block_id)
                 self.emit_line(f"{pad}if {condition}:", block_id)
@@ -88,16 +103,16 @@ class _Emitter:
             if not body and kind != "control.else":
                 self.emit_line(f"{pad}    pass", block_id)
         elif kind == "motion.move":
-            self.emit_line(f"{pad}stage.move({move_step_count(node)})", block_id)
+            self.emit_line(f"{pad}stage.move({_number_literal(move_step_count(node))})", block_id)
         elif kind == "motion.turn_left":
             degrees = number_input_value(inputs["degrees"])
-            self.emit_line(f"{pad}stage.turn_left({degrees!r})", block_id)
+            self.emit_line(f"{pad}stage.turn_left({_number_literal(degrees)})", block_id)
         elif kind == "motion.turn_right":
             degrees = number_input_value(inputs["degrees"])
-            self.emit_line(f"{pad}stage.turn_right({degrees!r})", block_id)
+            self.emit_line(f"{pad}stage.turn_right({_number_literal(degrees)})", block_id)
         elif kind == "motion.face":
             degrees = number_input_value(inputs["degrees"])
-            self.emit_line(f"{pad}stage.face({degrees!r})", block_id)
+            self.emit_line(f"{pad}stage.face({_number_literal(degrees)})", block_id)
         elif kind == "look.say":
             text = inputs.get("text", "")
             if not isinstance(text, str):
@@ -154,7 +169,7 @@ class _Emitter:
                 raise CompilationError("这里需要一个数字", block_id)
             if not 0 <= value <= 1000:
                 raise CompilationError("这个数字超出范围", block_id)
-            return str(value)
+            return _number_literal(value)
         if kind == "value.calc":
             left = self.emit_expression(inputs.get("left"), block_id)
             right = self.emit_expression(inputs.get("right"), block_id)

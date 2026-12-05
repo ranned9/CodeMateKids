@@ -3,6 +3,7 @@
   "kinds": [
     "event.start",
     "control.repeat",
+    "control.repeat_until",
     "control.if",
     "control.else",
     "motion.move",
@@ -10,6 +11,8 @@
     "motion.turn_right",
     "motion.face",
     "sense.front_obstacle",
-    "sense.at_label"
+    "sense.front_clear",
+    "sense.at_label",
+    "sense.not_at_label"
   ]
 }

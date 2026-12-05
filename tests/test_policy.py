@@ -25,6 +25,31 @@ def test_import_and_from_import_rejected() -> None:
     assert check_source("from os import path\n")[0].node_type == "ImportFrom"
 
 
+@pytest.mark.parametrize(
+    ("source", "node_type"),
+    [
+        ("def f():\n    pass\n", "FunctionDef"),
+        ("f = lambda x: x\n", "Lambda"),
+        ("items = [i for i in range(3)]\n", "ListComp"),
+        ("items = {i for i in range(3)}\n", "SetComp"),
+        ("items = {i: i for i in range(3)}\n", "DictComp"),
+        ("items = (i for i in range(3))\n", "GeneratorExp"),
+        ("with print(1):\n    pass\n", "With"),
+        ("try:\n    print(1)\nexcept Exception:\n    pass\n", "Try"),
+    ],
+)
+def test_function_comprehension_and_handler_nodes_rejected(source: str, node_type: str) -> None:
+    """函数、推导式、上下文管理与异常处理都不是积木课需要的语法，进沙箱前就拦掉。"""
+    violations = check_source(source)
+    assert violations
+    assert violations[0].node_type == node_type
+
+
+def test_while_loop_for_repeat_until_is_still_allowed() -> None:
+    """「重复执行直到」编译成 while，白名单不能把它一起拒了。"""
+    assert check_source("while not stage.front_obstacle():\n    stage.move(1)\n") == []
+
+
 def test_dangerous_builtin_rejected() -> None:
     violations = check_source("exec('print(1)')\n")
     assert violations
@@ -43,8 +68,8 @@ def test_violation_carries_block_id() -> None:
     assert violations[0].block_id == "b-evil"
 
 
-def test_worker_blocks_fake_class_model(monkeypatch) -> None:
-    source = "class Sneaky:\n    pass\n"
+@pytest.mark.parametrize("source", ["class Sneaky:\n    pass\n", "def f():\n    pass\n", "f = lambda x: x\n"])
+def test_worker_blocks_fake_compiled_source(monkeypatch, source: str) -> None:
     fake = CompiledProgram(
         source=source,
         module=ast.parse(source, filename=TARGET_FILENAME),

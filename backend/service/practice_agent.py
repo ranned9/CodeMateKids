@@ -446,6 +446,47 @@ def model_spec(deps, bundle, source_task: dict[str, Any], difficulty: int) -> di
     return chat_adapter.within_deadline(budget, fetch)
 
 
+def child_visible_text(task: dict[str, Any]) -> str:
+    """模型提案里真正会给孩子看的文字，合成一段送审。
+
+    只收模型产出的字段：题面、目标、提示、反馈与舞台元素名。完成标准由验题
+    从真实运行反推，是后端生成的固定句式，不参与审核。
+    """
+    parts: list[str] = [str(task.get("title") or ""), str(task.get("objective") or "")]
+    for hint in task.get("hintLadder") or []:
+        if isinstance(hint, dict):
+            parts.append(str(hint.get("promptText") or ""))
+            parts.append(str(hint.get("executableNextStep") or ""))
+    for value in (task.get("feedback") or {}).values():
+        parts.append(str(value or ""))
+    stage = (task.get("teaching") or {}).get("stageGoal") or {}
+    for element in stage.get("elements") or []:
+        if isinstance(element, dict):
+            parts.append(str(element.get("name") or ""))
+    return "\n".join(part for part in parts if part)
+
+
+def _moderation_rejection(moderation, task: dict[str, Any]) -> str:
+    """出站收紧：模型题的可见文字命中或审核不可信，就整题丢弃。
+
+    返回空串表示放行；`blocked` 是云端判定违规，`unavailable` 是审核这次
+    没答上来（降级）。两者都不允许模型文本直接给孩子看；未配置审核时
+    `check()` 返回 `unavailable` 建议值但 `degraded=False`，按“这层没开”放行，
+    与课堂出站策略保持一致。
+    """
+    if moderation is None:
+        return ""
+    try:
+        verdict = moderation.check(child_visible_text(task))
+    except Exception:  # noqa: BLE001 - 审核异常按不可信处理，不能放行模型文本
+        return "unavailable"
+    if getattr(verdict, "blocking", False):
+        return "blocked"
+    if getattr(verdict, "degraded", False):
+        return "unavailable"
+    return ""
+
+
 def build_practice(
     *,
     bundle,
@@ -453,6 +494,7 @@ def build_practice(
     difficulty: int,
     practice_id: str,
     model_deps=None,
+    moderation=None,
     seed: int | None = None,
     avoid_routes: set[str] | None = None,
     previous_route: list[list[int]] | None = None,
@@ -462,6 +504,8 @@ def build_practice(
 
     avoid_routes 是这一串题已经用过的路线，新题必须与每一道都不同；
     previous_route 让路口题保持总步数不变，只换路口位置或方向。
+    moderation 给出时，模型提案的可见文字必须先过出站审核；命中或降级都弃题，
+    由后面的本地生成器接手。
     """
     rejects: list[dict[str, Any]] = []
     avoid = avoid_routes or set()
@@ -499,6 +543,12 @@ def build_practice(
         if signature in avoid:
             rejects.append({"stage": "duplicate", "origin": origin, "code": "same_route"})
             continue
+        if origin == "model":
+            # 先审再验题：命中或降级直接弃题，不必为不可用的题再跑一次 Worker。
+            rejection = _moderation_rejection(moderation, task)
+            if rejection:
+                rejects.append({"stage": "moderation", "origin": origin, "code": rejection})
+                continue
         report = verify_fn(task, reference, registry=bundle.registry)
         if report.get("ok"):
             task["successCriteria"] = report["criteria"]

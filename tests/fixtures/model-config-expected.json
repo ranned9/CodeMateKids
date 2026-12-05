@@ -1,5 +1,5 @@
 {
-  "SOURCES": ["default", "web"],
+  "SOURCES": ["default", "web", "env"],
   "EFFECTIVE_MODES": ["mock", "model"],
   "FAILURE_CATEGORIES": [
     "invalid",
