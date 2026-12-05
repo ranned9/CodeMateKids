@@ -338,6 +338,7 @@ def teaching_anchor(pattern: str, structure: dict[str, Any]) -> str | None:
         Pattern.LOOP_COUNT_MISMATCH: "loop_id",
         Pattern.MOVE_STEPS_MISMATCH: "move_id",
         Pattern.SQUARE_LOOP_STRUCTURE: "loop_id",
+        Pattern.ROUTE_MISMATCH: "turn_id",
         Pattern.TURN_OFF_MARKER: "turn_id",
         Pattern.BRANCH_NOT_USED: "if_id",
     }.get(pattern)

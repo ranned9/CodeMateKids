@@ -99,7 +99,7 @@
 - 运行 SSE `result.learning` 包含 `outcome`、`pattern`、`facts`、`traceQuality` 和可空的 `replay`。`replay.actions` 包含积木 ID、动作种类、动作参数、轮次及执行后的舞台状态。正方形、配置了结构条件或执行条件的任务还返回 `routeMet`、`structureMet`。字段附在浏览器 SSE 结果，运行摘要和作品使用原有格式。
 - `result.success` 只表示「做到没有」：舞台终态与执行时机都满足才算完成。`result.failures` 因此只装挡住完成的原因；写法类结论（结构条件不满足、动作没放进要求的容器、多做了可以省掉的动作、临时练习的结构对不上）放在 `result.teachingNotes`，不影响 `success`。两条互不覆盖：完成但写法没达标的运行会同时出现 `success=true` 与 `teachingNotes` 非空。
 - 执行条件按两个维度判定：`inside`/`only` 属于写法（进 `teachingNotes`），`atElement`/`atKind` 属于行为（进 `failures`）。轨迹不可核对时按判不过处理，不猜原因。
-- `pattern` 词表 11 项：`program_invalid`、`run_incomplete`、`not_run`、`square_loop_structure`、`action_outside_loop`、`loop_count_mismatch`、`move_steps_mismatch`、`turn_off_marker`、`branch_not_used`、`goal_met`、`unknown`。后两类分支错因只在执行条件没满足且轨迹可核对时出现：「动作放错容器」给 `branch_not_used`，「时机或次数不对」给 `turn_off_marker`（前进类动作仍归 `action_outside_loop`）。
+- `pattern` 词表 12 项：`program_invalid`、`run_incomplete`、`not_run`、`square_loop_structure`、`action_outside_loop`、`loop_count_mismatch`、`move_steps_mismatch`、`turn_off_marker`、`branch_not_used`、`route_mismatch`、`goal_met`、`unknown`。分支类错因只在执行条件没满足且轨迹可核对时出现：「动作放错容器」给 `branch_not_used`，「时机或次数不对」给 `turn_off_marker`（前进类动作仍归 `action_outside_loop`）；`route_mismatch` 在路线判据未通过、且步数/容器/时机都排除了更具体原因时出现。
 - 辅导请求可带当前 `program`、`runRequestId` 和 `seenHintIds`。回复用 `controls` 给出本轮可用的后续动作：`locate_block` 带积木 ID，`replay` 带运行 ID；`hintId` 只在给出提示层级时出现。定位与回放只使用属于当前工作区的程序和结果。
 - 课程总结返回 `nextTaskId`。配置迁移题时还返回带任务标题的 `transfer`，有可引用的观察时补充 `observation`。已验证提示记为 `assisted`。任务工作区明确上报空列表时记为 `none`。缺少帮助证据时记为 `unknown`。
 - 模型回复只用于生成课堂文字。解析失败、超时或措辞不合规时回退到本地回复，`fallbackReason` 记录原因，`mode` 说明实际来源。

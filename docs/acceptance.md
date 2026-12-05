@@ -948,4 +948,19 @@ MaaS 上的 `deepseek-v4.1-flash-1017` 带思维链，思考过程计入输出�
 
 已知取舍：写法档不再对角度说话——循环里转角写错只会由舞台/路线档报「没回到起点」，卡片上不会再出现"转一个直角"那句；正方形与长方形的写法门槛仍不一致（正方形只要求"有循环"，长方形还要求"两条边次数不同"），这是刻意的，长方形是迁移题。
 
+## 37. 新增“路线不符”错因（route_mismatch，2026-12-05）
+
+起因：`square-clockwise`（顺时针画正方形）路线判据判不过，但错因一直落到 `unknown`。本轮把这个缺口收成一个独立错因码。
+
+| 范围 | 本轮结果 |
+| --- | --- |
+| 错因词表 | `Pattern` 由 11 项增至 12 项，新增 `route_mismatch`；`diagnosis.classify` 在步数、容器、时机都排除了更具体原因后，路线未达标即归因 `route_mismatch`（优先级第 10 级，排在 `goal_met` 之前） |
+| 教学动作 | `classroom` 新增 `route_mismatch` 话术：有转弯积木时定位到转弯块，否则用文字提示对照目标路线核对方向与每边步数；`teaching_anchor` 把锚点挂到 `turn_id` |
+| 反例集 | `square-clockwise` 由 `strictPattern: false` 收紧为 `expectPattern: route_mismatch`、`strictPattern: true` |
+| 后端回归 | `python -m pytest tests/test_diagnosis.py -q`：12 项通过；9 例固化反例逐例实跑全部符合预期（3 例判完成 + 6 例判不过） |
+| 前端 | 不变（`pattern` 由后端透传，前端不按 pattern 分支） |
+| 文档 | `api-contract` 词表 11 → 12；`known_limitations` 验证边界补 `route_mismatch`；详细方案第 4 章 M3 的“顺时针画正方形待定”改为已锁定 `route_mismatch`。方案全篇“11 项 / 9 类错因”的概念口径未动：第 6 章决策树是 P1–P11 的概念模型，与代码枚举本来就不同名，若要统一改成 12 项需连表 6-4 一起重排 |
+
+已知取舍：`unknown` 仍保留给“路线证据缺失或其它未归因情形”；`route_mismatch` 只表示路线判据明确未通过、且没有更具体原因。
+
 [运行说明](run.md) · [能力矩阵](matrix.md)

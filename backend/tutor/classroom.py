@@ -298,6 +298,12 @@ def _teaching_reply(message: str, context: dict) -> Reply:
         return _ask("上次你试出了结果。这次先看看哪组动作会反复执行，再点运行看看实际结果。")
     if pattern == "square_loop_structure":
         return Reply("海龟的路线已经走对了。再看看哪些动作可以放进同一个重复积木，一起反复做。", "explain")
+    if pattern == "route_mismatch":
+        if "turnBlock" in context["block_targets"]:
+            return Reply("海龟的路线和题目画的不一样。对照目标路线，看看转弯方向或每条边走几格哪里不对。",
+                         "point_to_block", "turnBlock")
+        return Reply("海龟的路线和题目画的不一样。对照目标路线，看看转弯方向、每条边走几格哪里多了或少了。",
+                     "explain")
     if pattern == "branch_not_used" and "ifBlock" in context["block_targets"]:
         return Reply("海龟到终点了。把转弯放进「如果」里，让它在路口那一格才执行。",
                      "point_to_block", "ifBlock")

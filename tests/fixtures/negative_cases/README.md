@@ -44,10 +44,10 @@
 不是先写答案再让系统通过：先构造反例、用真实运行器跑一遍、人工确认结论符合教学口径，
 再把实测值固化进 `expectPattern`。因此每个 `expectPattern` 都能追溯到一次真实运行。
 
-`square-clockwise`（顺时针画正方形）的错因码仍暂未锁定：路线判据判它不通过，
-教学结论已修正为 `routeMet=false`、`outcome=goal_missed`，不再回 `goal_met`
-（修复前 `success=false` 与错因码语义冲突）。目前错因落到 `unknown`，这一条留在
-`strictPattern: false`，等独立「路线不符」错因加入后再收紧——它本身就是这个用例集要暴露的问题之一。
+`square-clockwise`（顺时针画正方形）的错因码已锁定为 `route_mismatch`：路线判据判它不通过，
+教学结论为 `routeMet=false`、`outcome=goal_missed`，不再回 `goal_met`
+（修复前 `success=false` 与错因码语义冲突）。这一条现在 `strictPattern: true`，
+用例集原先暴露的问题已闭环。
 
 ## 增补规则
 

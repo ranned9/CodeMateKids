@@ -1,4 +1,4 @@
-"""DV-AI-04 / DV-AI-05：十一类 pattern 优先级、教学索引边界与错因词表基线。"""
+"""DV-AI-04 / DV-AI-05：十二类 pattern 优先级、教学索引边界与错因词表基线。"""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ TEACHING_PATTERN_BASELINE = (
     "move_steps_mismatch",
     "turn_off_marker",
     "branch_not_used",
+    "route_mismatch",
     "goal_met",
     "unknown",
 )
@@ -78,8 +79,13 @@ def test_square_structure_pattern() -> None:
 
 
 def test_unknown_when_evidence_is_ambiguous() -> None:
-    facts = _facts(actualSteps=2, moves=2, repeatTimes=None, stepsPerMove=None)
+    facts = _facts(actualSteps=2, moves=2, repeatTimes=None, stepsPerMove=None, routeMet=None)
     assert classify(facts) == Pattern.UNKNOWN.value
+
+
+def test_route_mismatch_when_other_causes_are_ruled_out() -> None:
+    facts = _facts(actualSteps=6, moves=6)
+    assert classify(facts) == Pattern.ROUTE_MISMATCH.value
 
 
 def test_build_facts_keeps_unknown_as_null() -> None:
@@ -114,4 +120,4 @@ def test_teaching_store_scopes_and_limits() -> None:
 
 def test_teaching_patterns_unchanged() -> None:
     assert [item.value for item in Pattern] == list(TEACHING_PATTERN_BASELINE)
-    assert len(Pattern) == 11, "预测环节移除后 9 条，分支与时机错因补到 11 条"
+    assert len(Pattern) == 12, "预测环节移除后 9 条，分支与时机错因补到 11 条，路线不符补到 12 条"

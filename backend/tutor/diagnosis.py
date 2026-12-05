@@ -12,10 +12,11 @@
 7. 课包声明的结构错因（`structurePattern`）
 8. `action_outside_loop`         走步题：动作全在循环外
 9. `loop_count_mismatch` / `move_steps_mismatch`
-10. `goal_met`                   路线与结构都成立
-11. `unknown`                    其余情形
+10. `route_mismatch`              路线没走到目标路线（步数/容器/时机都没给出更具体原因）
+11. `goal_met`                   路线与结构都成立
+12. `unknown`                    其余情形
 
-错因词表由 `tests/test_diagnosis.py` 的基线钉住（11 项）。
+错因词表由 `tests/test_diagnosis.py` 的基线钉住（12 项）。
 """
 
 from __future__ import annotations
@@ -153,6 +154,10 @@ def classify(facts: Facts) -> str:
             elif facts.stepsPerMove is not None and facts.stepsPerMove != suggested:
                 return Pattern.MOVE_STEPS_MISMATCH.value
 
+
+    # 路线没走到目标路线：步数、容器与时机都排除了更具体的原因后，按“路线不符”归因。
+    if facts.routeMet is False:
+        return Pattern.ROUTE_MISMATCH.value
 
     if facts.routeMet and facts.structureMet is not False:
         return Pattern.GOAL_MET.value

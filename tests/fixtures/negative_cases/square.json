@@ -95,10 +95,10 @@
     {
       "id": "square-clockwise",
       "kind": "wrong_route",
-      "note": "改用右转：四条边闭合、朝向还原，但方向与目标路线相反。路线判据判它不过；教学结论已修正为 routeMet=false、outcome=goal_missed，不再回 goal_met。错因码暂落地在 unknown，等独立「路线不符」错因再锁定。",
+      "note": "改用右转：四条边闭合、朝向还原，但方向与目标路线相反。路线判据判它不过，教学结论为 routeMet=false、outcome=goal_missed，错因锁定为 route_mismatch。",
       "expectSuccess": false,
-      "expectPattern": null,
-      "strictPattern": false,
+      "expectPattern": "route_mismatch",
+      "strictPattern": true,
       "program": {
         "format": "codematekids.program",
         "formatVersion": 1,
