@@ -1,0 +1,8 @@
+{
+  "format": "codematekids.admission-baseline",
+  "formatVersion": 1,
+  "note": "课包准入基线：contentVersion 只增不减。发布新版本时把该课登记的版本改成新版本；scripts/check_course_admission.py 会拦住回退，并在版本高于基线时提示登记。",
+  "courses": {
+    "demo-loop": "1.9.0"
+  }
+}

@@ -18,6 +18,9 @@ logs/
 /data/probe.sqlite3*
 *.log
 
+# 离线安装包（wheel 体积大，按需本地生成，不入库）
+/offline/
+
 # 前端依赖
 node_modules/
 

@@ -2,32 +2,29 @@
 setlocal
 cd /d "%~dp0.."
 
+rem Keep this file ASCII-only: cmd.exe misparses non-ASCII lines saved with LF.
+rem Chinese messages are printed by scripts\offline_env.py.
+rem
+rem This wrapper only locates Python 3.12. The actual work (create .venv, install
+rem locked requirements, prefer the offline wheel bundle) lives in Python.
+
+set "CMK_PY="
 where py >nul 2>nul
-if errorlevel 1 (
-  echo [CodeMateKids] 找不到 py 启动器，请先安装 Python 3.12。
-  exit /b 1
-)
+if errorlevel 1 goto try_python
+py -3.12 -c "import sys" >nul 2>nul
+if errorlevel 1 goto try_python
+set "CMK_PY=py -3.12"
+goto run
 
-if not exist ".venv\Scripts\python.exe" (
-  echo [CodeMateKids] 正在创建虚拟环境 .venv ...
-  py -3.12 -m venv .venv
-  if errorlevel 1 (
-    echo [CodeMateKids] 虚拟环境创建失败，请检查 Python 3.12 安装。
-    exit /b 1
-  )
-)
+:try_python
+where python >nul 2>nul
+if errorlevel 1 goto missing
+set "CMK_PY=python"
 
-echo [CodeMateKids] 正在安装锁定依赖 ...
-call ".venv\Scripts\activate.bat"
-python -m pip install --upgrade pip
-python -m pip install -r requirements.lock.txt
-if errorlevel 1 (
-  echo [CodeMateKids] 依赖安装失败，请检查网络或 pip 源。
-  exit /b 1
-)
+:run
+%CMK_PY% scripts\offline_env.py install %*
+exit /b %ERRORLEVEL%
 
-echo.
-echo [CodeMateKids] 环境准备完成。
-echo 激活命令：.venv\Scripts\activate.bat
-echo 启动 Demo：run_demo.cmd
-endlocal
+:missing
+echo [CodeMateKids] Python 3.12 is required. Install Python 3.12 and run again.
+exit /b 1
