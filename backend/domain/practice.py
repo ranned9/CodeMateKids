@@ -31,6 +31,8 @@ MAX_ACTIONS = 200
 SCENES = ("beach", "grid", "road")
 FEEDBACK_KEYS = ("success", "retry", "structureMissed")
 CONTAINER_KINDS = ("control.repeat", "control.if", "control.else")
+# 这两个题型不看最后朝向：路线判据已经固定方向，画完再原地转两下不该判红。
+HEADING_FREE_FAMILIES = ("square_turn", "rectangle_turn")
 DEFAULT_STRUCTURE_HINT = "路线走对了。再看看能不能用「重复」和「如果」把动作组织起来。"
 DEFAULT_RETRY_HINT = "沿路线看看，海龟有没有走到终点、朝向对不对。"
 DEFAULT_SUCCESS_HINT = "海龟走到了终点，动作也按要求组织好了。"
@@ -235,6 +237,9 @@ def compile_task(
     if family == "rectangle_turn":
         # 长方形有命名判据：两条边用两个不同次数的重复。
         task["programCriteria"] = ["rectangle_two_sides"]
+    elif family == "square_turn":
+        # 正方形同样走命名判据，和课包里的「让海龟画正方形」一套口径。
+        task["programCriteria"] = ["square_single_repeat"]
     return task, reference_program
 
 
@@ -280,11 +285,18 @@ def public_task(task: dict[str, Any]) -> dict[str, Any]:
     return view
 
 
-def derive_criteria(practice_id: str, stage: dict[str, Any], route: list[list[int]] | None = None) -> list[dict[str, Any]]:
+def derive_criteria(
+    practice_id: str,
+    stage: dict[str, Any],
+    route: list[list[int]] | None = None,
+    family: str | None = None,
+) -> list[dict[str, Any]]:
     """从参考解终态反推舞台条件。
 
     只取路线结果（位置、朝向、前进次数）；前进次数是「动了几次」，不是隐藏的累计步数。
     描述是给孩子看的：完成标准与失败原因都用这些句子，不出现字段名。
+
+    正方形与长方形不看最后朝向：路线判据已经固定了方向，画完再原地转两下不该判红。
     """
     criteria: list[dict[str, Any]] = []
     moves = stage.get("moves")
@@ -296,9 +308,12 @@ def derive_criteria(practice_id: str, stage: dict[str, Any], route: list[list[in
         criteria.append(_criterion(practice_id, "moves", moves, description))
     fixed_x = bool(route) and len({point[0] for point in route}) == 1
     fixed_y = bool(route) and len({point[1] for point in route}) == 1
+    skip_heading = family in HEADING_FREE_FAMILIES
     for field, describe, fixed in (
         ("x", _horizontal, fixed_x), ("y", _vertical, fixed_y), ("heading", _facing, False),
     ):
+        if field == "heading" and skip_heading:
+            continue
         value = stage.get(field)
         if type(value) in (int, float):
             criteria.append(_criterion(practice_id, field, value, describe(value, fixed)))
@@ -374,6 +389,11 @@ def trace_expectation(
 
 def structure_failures(task: dict[str, Any], program: dict[str, Any], result: dict[str, Any]) -> list[str] | None:
     """结构判定：None 表示证据不足无法判断，[] 表示通过，非空表示未通过。"""
+    if task.get("programCriteria"):
+        # 有命名判据的生成题（正方形/长方形）由命名判据负责这一档。这里的容器比对只认
+        # 参考解那一种写法，会把「两条边放进两个重复、整体再重复 2 次」这类等价写法
+        # 误判成没省力，而提示语又正好让孩子这么写（见 docs/acceptance.md 第 35 节）。
+        return []
     expected = (task.get("practiceJudge") or {}).get("trace")
     if not expected:
         return None

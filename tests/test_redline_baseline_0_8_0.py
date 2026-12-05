@@ -6,6 +6,8 @@
 不含错误正文、音频与转写原文。
 2026-12-04 内容审核再放行 5 个 safety 字段与 1 个词库版本字段（白名单 16+2+5），
 另放行 huaweicloudsdkmoderation 依赖；只记录结论与类别标签，不含命中片段与待检原文。
+2026-12-04 验题可观测性补丁再放行 3 个计时/计数键（白名单 16+2+5+3）：`verifyElapsedMs`、
+`verifyRuns`、`practiceAttempts`；只记录毫秒与次数，不含题目正文、参考解与变异体源码。
 """
 
 from __future__ import annotations
@@ -88,6 +90,14 @@ MODERATION_ALLOWED_FIELDS = {
     "wordLibVersion",
 }
 
+# 验题可观测性增量：验题耗时、真实 Worker 运行次数与候选提案次数；
+# 只记录数字，不含题目正文、参考解或派生错解。
+PRACTICE_ALLOWED_FIELDS = {
+    "verifyElapsedMs",
+    "verifyRuns",
+    "practiceAttempts",
+}
+
 
 def _requirement_names() -> set[str]:
     names: set[str] = set()
@@ -121,10 +131,12 @@ def test_speech_codes_never_used_outside_speech_module() -> None:
 
 def test_logging_whitelist_final_baseline() -> None:
     assert set(ALLOWED_FIELDS) == (
-        BASELINE_ALLOWED_FIELDS | {"cloudTraceId", "cloudErrorCode"} | MODERATION_ALLOWED_FIELDS
+        BASELINE_ALLOWED_FIELDS | {"cloudTraceId", "cloudErrorCode"}
+        | MODERATION_ALLOWED_FIELDS | PRACTICE_ALLOWED_FIELDS
     )
     assert len(BASELINE_ALLOWED_FIELDS) == 16
     assert len(MODERATION_ALLOWED_FIELDS) == 5
+    assert len(PRACTICE_ALLOWED_FIELDS) == 3
 
 
 def test_run_protocol_schema_unchanged() -> None:

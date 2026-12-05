@@ -233,6 +233,13 @@ def build_learning(
             task=task,
             structure=teaching_structure,
         )
+        # 路线判据属于第一档证据：路线对不上、或轨迹判不了，都不能算「做到」。
+        # 这步必须独立于 structureMet——否则「结构对、方向错」的镜像正方形会落成 goal_met，
+        # 与 run.py 写进 failures 的路线失败自相矛盾。
+        if status == "completed" and (task.get("teaching") or {}).get("pathCriteria"):
+            path_missed = path_failures(roots, task, result)
+            if path_missed is None or path_missed:
+                facts.routeMet = False
         if facts.goalKind == "square" and facts.routeMet and not facts.structureMet:
             facts.routeMet = _verify_square_path(replay)
         pattern = classify(facts)
@@ -279,6 +286,7 @@ def _single_block_id(roots: list[dict[str, Any]], kinds: tuple[str, ...]) -> str
 
 
 RECTANGLE_HINT = "两条边要分别放进两个重复积木，次数一个长一个短，四个角各转一个直角。"
+SQUARE_HINT = "把前进和转弯放进同一个重复积木，重复几次就画几条边。"
 
 
 def structure_facts(roots: list[dict[str, Any]], task: dict[str, Any]) -> dict[str, Any]:
@@ -295,6 +303,11 @@ def structure_facts(roots: list[dict[str, Any]], task: dict[str, Any]) -> dict[s
     ]
     if square_task:
         met_values.append(report.structure_met)
+        if not report.structure_met:
+            # 题目自己写了「写法没达标」的话术就用它，别再退到通用句。
+            structure_failures.append(
+                (teaching.get("feedback") or {}).get("structureMissed") or SQUARE_HINT
+            )
     if rectangle is not None:
         met_values.append(rectangle.structure_met)
         if not rectangle.structure_met:

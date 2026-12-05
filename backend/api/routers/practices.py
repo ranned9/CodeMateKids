@@ -87,6 +87,7 @@ def create_practice(body: PracticeCreateRequest, request: Request) -> dict:
         raise ApiError("PRACTICE_UNAVAILABLE")
 
     task = built["task"]
+    report = built["report"]
     PRACTICE_STORE.put(
         practice_id,
         task=task,
@@ -94,7 +95,7 @@ def create_practice(body: PracticeCreateRequest, request: Request) -> dict:
         source_task_id=str(source_task["taskId"]),
         difficulty=difficulty,
         family=str(task["practice"]["family"]),
-        report=built["report"],
+        report=report,
     )
     record = PRACTICE_STORE.get(practice_id, student_id=student_id, touch=False)
     route = ((task.get("teaching") or {}).get("stageGoal") or {}).get("route") or []
@@ -109,6 +110,10 @@ def create_practice(body: PracticeCreateRequest, request: Request) -> dict:
     write_log(settings, {
         "event": "practice_created", "requestId": practice_id,
         "durationMs": elapsed, "category": built["origin"],
+        # 端到端耗时含查重、编译与重试；验题单独计时，文档里的「单题验题 X 秒」按这两个字段复核。
+        "verifyElapsedMs": int(report.get("elapsedMs") or 0),
+        "verifyRuns": int(report.get("runs") or 0),
+        "practiceAttempts": int(built.get("attempts") or 1),
         "contentVersion": bundle.content_version,
         "appVersion": settings.app_version,
     })

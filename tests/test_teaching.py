@@ -136,8 +136,9 @@ def test_api_square_fractional_turn_does_not_claim_the_route_is_correct(client) 
     result = _run(client, scope, attempt, "run-square-approximate")
     assert result["success"] is False
     assert result["learning"]["routeMet"] is False
-    assert result["learning"]["structureMet"] is False
-    assert any("转一个直角" in message for message in result["teachingNotes"])
+    # 写法档只看「有没有在重复一条边」：转角不对不影响这一档，问题交给舞台/路线说。
+    assert result["learning"]["structureMet"] is True
+    assert any("回到起点" in message for message in result["failures"])
     assert all("路线走对了" not in message for message in result["failures"])
 
 

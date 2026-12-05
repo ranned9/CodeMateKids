@@ -1,0 +1,153 @@
+{
+  "suite": "same-endpoint-negative-cases",
+  "version": 1,
+  "courseId": "demo-loop",
+  "taskId": "transfer-square",
+  "cases": [
+    {
+      "id": "square-flat-sides",
+      "kind": "same_endpoint",
+      "note": "四条边与四次转弯全部直排：路线对，但前进与转弯没放进同一个循环",
+      "expectSuccess": true,
+      "expectPattern": "square_loop_structure",
+      "strictPattern": true,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "transfer-square"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "m1",
+            "kind": "motion.move",
+            "inputs": {},
+            "body": [],
+            "next": {
+              "blockId": "t1",
+              "kind": "motion.turn_left",
+              "inputs": {
+                "degrees": 90
+              },
+              "body": [],
+              "next": {
+                "blockId": "m2",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": {
+                  "blockId": "t2",
+                  "kind": "motion.turn_left",
+                  "inputs": {
+                    "degrees": 90
+                  },
+                  "body": [],
+                  "next": {
+                    "blockId": "m3",
+                    "kind": "motion.move",
+                    "inputs": {},
+                    "body": [],
+                    "next": {
+                      "blockId": "t3",
+                      "kind": "motion.turn_left",
+                      "inputs": {
+                        "degrees": 90
+                      },
+                      "body": [],
+                      "next": {
+                        "blockId": "m4",
+                        "kind": "motion.move",
+                        "inputs": {},
+                        "body": [],
+                        "next": {
+                          "blockId": "t4",
+                          "kind": "motion.turn_left",
+                          "inputs": {
+                            "degrees": 90
+                          },
+                          "body": [],
+                          "next": null
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "square-clockwise",
+      "kind": "wrong_route",
+      "note": "改用右转：四条边闭合、朝向还原，但方向与目标路线相反。路线判据判它不过；教学结论已修正为 routeMet=false、outcome=goal_missed，不再回 goal_met。错因码暂落地在 unknown，等独立「路线不符」错因再锁定。",
+      "expectSuccess": false,
+      "expectPattern": null,
+      "strictPattern": false,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "transfer-square"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "r",
+            "kind": "control.repeat",
+            "inputs": {
+              "times": 4
+            },
+            "body": [
+              {
+                "blockId": "m",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              },
+              {
+                "blockId": "t",
+                "kind": "motion.turn_right",
+                "inputs": {
+                  "degrees": 90
+                },
+                "body": [],
+                "next": null
+              }
+            ],
+            "next": null
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    }
+  ]
+}

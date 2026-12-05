@@ -1,4 +1,22 @@
-"""教学事实与错因判定：按固定优先级取首个匹配项，证据不足时返回 unknown。"""
+"""教学事实与错因判定：按固定优先级取首个匹配项，证据不足时返回 unknown。
+
+判定顺序就是 `classify()` 里从上到下的返回顺序（首个命中即返回；`unknown` 出现两处：
+一处是证据不足的早退，一处是兜底），别再在别处维护第二份清单：
+
+1. `program_invalid`             程序不合法
+2. `not_run`                     本轮没有运行结果
+3. `run_incomplete`              运行中断（崩溃、熔断、未完成）
+4. `unknown`                     运行完成但读不到动作步数，无法归因
+5. `square_loop_structure`       正方形路线达标但结构不成立
+6. 执行条件（`branch_not_used` / `turn_off_marker` / `action_outside_loop`）
+7. 课包声明的结构错因（`structurePattern`）
+8. `action_outside_loop`         走步题：动作全在循环外
+9. `loop_count_mismatch` / `move_steps_mismatch`
+10. `goal_met`                   路线与结构都成立
+11. `unknown`                    其余情形
+
+错因词表由 `tests/test_diagnosis.py` 的基线钉住（11 项）。
+"""
 
 from __future__ import annotations
 
@@ -7,20 +25,6 @@ from typing import Any
 
 from backend.domain.program import TURN_KINDS, evaluate_criteria
 from backend.tutor.enums import Pattern
-
-PRIORITY = (
-    Pattern.PROGRAM_INVALID,
-    Pattern.RUN_INCOMPLETE,
-    Pattern.NOT_RUN,
-    Pattern.SQUARE_LOOP_STRUCTURE,
-    Pattern.TURN_OFF_MARKER,
-    Pattern.BRANCH_NOT_USED,
-    Pattern.ACTION_OUTSIDE_LOOP,
-    Pattern.LOOP_COUNT_MISMATCH,
-    Pattern.MOVE_STEPS_MISMATCH,
-    Pattern.GOAL_MET,
-    Pattern.UNKNOWN,
-)
 
 
 @dataclass
@@ -99,6 +103,7 @@ def build_facts(
 
 
 def classify(facts: Facts) -> str:
+    """按模块 docstring 的顺序取第一个匹配的错因。"""
     if not facts.programValid:
         return Pattern.PROGRAM_INVALID.value
     if not facts.runStatus:

@@ -479,7 +479,8 @@ def build_practice(
     proposals.append(("local", local_spec(source_task, difficulty, base_seed, avoid, previous_route)))
     proposals.append(("local", local_spec(source_task, difficulty, base_seed + 7919, avoid, previous_route)))
 
-    for origin, spec in proposals:
+    # 第几次候选提案：用来把出题耗时拆成「生成/重试」与「验题」两段，别让端到端数字混着算。
+    for attempts, (origin, spec) in enumerate(proposals, start=1):
         try:
             task, reference = compile_task(
                 spec,
@@ -502,7 +503,10 @@ def build_practice(
         if report.get("ok"):
             task["successCriteria"] = report["criteria"]
             task["practiceJudge"] = {"trace": report["trace"], "signature": signature}
-            return {"task": task, "report": report, "origin": origin, "rejects": rejects}
+            return {
+                "task": task, "report": report, "origin": origin,
+                "rejects": rejects, "attempts": attempts,
+            }
         rejects.append({
             "stage": "verify", "origin": origin, "code": report.get("reason"),
             "detail": report.get("detail") or "",

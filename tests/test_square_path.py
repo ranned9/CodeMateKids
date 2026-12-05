@@ -57,6 +57,10 @@ def test_mirrored_square_is_rejected(client) -> None:
     assert result["status"] == "completed"
     assert result["success"] is False
     assert result["failures"] == [PATH_MISMATCH_HINT]
+    # 路线失败必须同时体现在教学结论里：不能再回 goal_met，否则会和 success=false 打架。
+    assert result["learning"]["routeMet"] is False
+    assert result["learning"]["outcome"] == "goal_missed"
+    assert result["learning"]["pattern"] != "goal_met"
 
 
 def test_bigger_square_is_rejected(client) -> None:
@@ -65,6 +69,8 @@ def test_bigger_square_is_rejected(client) -> None:
     assert result["status"] == "completed"
     assert result["success"] is False
     assert result["failures"] == [PATH_MISMATCH_HINT]
+    assert result["learning"]["routeMet"] is False
+    assert result["learning"]["pattern"] != "goal_met"
 
 
 def test_unrolled_square_completes_with_a_note(client) -> None:
@@ -85,6 +91,45 @@ def test_path_criteria_off_by_default(client) -> None:
     for task in body["tasks"]:
         if task["taskId"] != "transfer-square":
             assert "pathCriteria" not in task["teaching"] or not task["teaching"]["pathCriteria"]
+
+
+def test_spinning_after_the_square_still_passes(client) -> None:
+    """朝向不再是判据：画完再原地转一下，位置和路线都对，算做到。"""
+    root = _square()
+    root["next"]["next"] = node("spin", "motion.turn_left", {"degrees": 90})
+    result = _run(client, root, "run-square-spin")
+    assert result["status"] == "completed"
+    assert result["success"] is True, result["failures"]
+    assert result["failures"] == []
+    assert result["learning"]["structureMet"] is True
+
+
+def test_nested_square_is_green(client) -> None:
+    """嵌套写法也算用了循环：一圈拆成两个重复，只要循环体里前进和转弯都在。"""
+    inner = node("inner", "control.repeat", {"times": 2}, body=[
+        node("m", "motion.move", {}), node("t", "motion.turn_left", {"degrees": 90}),
+    ])
+    root = node("start", "event.start", {}, nxt=node("outer", "control.repeat", {"times": 2}, body=[inner]))
+    result = _run(client, root, "run-square-nested")
+    assert result["success"] is True, result["failures"]
+    assert result["learning"]["structureMet"] is True
+    assert result["teachingNotes"] == []
+
+
+def test_repeat_once_is_not_a_loop_for_the_writing_note(client) -> None:
+    """`重复 1{…}` 只是包了一层：算完成，但写法提示还在。"""
+    body = []
+    for index in range(4):
+        body.append(node(f"m{index}", "motion.move", {}))
+        body.append(node(f"t{index}", "motion.turn_left", {"degrees": 90}))
+    root = node("start", "event.start", {}, nxt=node(
+        "once", "control.repeat", {"times": 1}, body=body,
+    ))
+    result = _run(client, root, "run-square-once")
+    assert result["success"] is True, result["failures"]
+    assert result["learning"]["structureMet"] is False
+    assert result["teachingNotes"], "写法提示不能丢"
+    assert "同一个重复积木" in result["teachingNotes"][0]
 
 
 def test_unverifiable_trace_cannot_pass(settings) -> None:

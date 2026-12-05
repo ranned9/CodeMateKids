@@ -135,7 +135,6 @@
       "successCriteria": [
         {"code": "square_origin_x", "description": "海龟左右回到起点", "check": {"object": "stage", "field": "x", "op": "eq", "value": 0}},
         {"code": "square_origin_y", "description": "海龟上下回到起点", "check": {"object": "stage", "field": "y", "op": "eq", "value": 0}},
-        {"code": "square_heading", "description": "海龟最后朝着开始的方向", "check": {"object": "stage", "field": "heading", "op": "eq", "value": 0}},
         {"code": "square_sides", "description": "海龟用四次前进走完四条边", "check": {"object": "stage", "field": "moves", "op": "eq", "value": 4}}
       ],
       "programCriteria": ["square_single_repeat"],
@@ -290,5 +289,5 @@
     {"themeId": "variable", "title": "变量", "status": "coming_soon"}
   ],
   "reviewStatus": "reviewed",
-  "contentVersion": "1.8.0"
+  "contentVersion": "1.9.0"
 }

@@ -68,7 +68,7 @@
 - 响应中的 `entryTaskId` 指向主任务。任务的 `nextTaskId`、`successCriteria`、`programCriteria`、`structureCriteria`、`executionCriteria` 和 `teaching` 来自课包。总结按任务链接推荐首个可运行且尚未完成的关卡。
 - 执行条件 `{kind:"motion.turn_left", inside:"control.if", atElement:"crossing-main", only:true}` 校验已执行动作属于指定分支，且发生在指定舞台元素所在的格子上；`atKind` 可以换成按标签种类（`路口`/`岔路`/`终点`/`起点`）判定，两者都不写时只核对分支归属。`kind` 取 `motion.turn_left` 或 `motion.turn_right`，两种转向积木的度数都不超过 180 度（`degrees` 记为正数，方向由积木种类决定）。开启 `only` 时整轮只允许该类动作出现一次。后端用完整事件和舞台终态核对，证据不完整时该条件无法通过。
 - 结构条件 `{kind:"motion.move", inside:"control.repeat", only:true}` 只看程序树：必须有一块 `kind` 动作放在 `inside` 容器里；`only` 为真时全树只允许这一块该动作。它不读运行事件，证据不足（画布空、没接到「当开始」）一律判不通过。可选 `pattern` 指定结构没成立时的错因，缺省时由辅导层按步数与结构事实推断。执行条件没满足时，后端按「没做这个动作 / 动作放错容器 / 时机或次数不对」分类，分别对应 `turn_off_marker`、`branch_not_used` 等错因。
-- 命名判据 `programCriteria` 现有两个值：`square_single_repeat`（单一正方形循环）与 `rectangle_two_sides`（长方形：至少两个不同次数的重复、每个循环体只有一块前进、四角各转一个直角、循环外没有前进）。命名判据和结构条件一样只作教学目标，不挡完成。
+- 命名判据 `programCriteria` 现有两个值：`square_single_repeat`（正方形：有一个重复积木，重复次数大于 1，且循环体里前进和转弯都在；角度、尺寸、方向、是否唯一循环都不在这里判）与 `rectangle_two_sides`（长方形：两条边分别用两个不同次数的重复，四角各转一个直角，循环外没有前进）。长方形按执行顺序摊平后判，平铺（四条边各一个重复）与嵌套（`重复 2 次` 包住长边、短边两个重复）都算；详见 [验收第 35 节](acceptance.md#35-长方形接受嵌套写法2026-12-04)。命名判据和结构条件一样只作教学目标，不挡完成。
 - 路线判据 `teaching.pathCriteria: true`（正方形题与所有生成的相似题都打开）：回放拐点必须与 `teaching.stageGoal.route` 逐点一致，不一致记为完成失败（不是教学提示）；轨迹不可核对时按判不过处理。未声明该字段的任务，路线仍只用于展示与偏离提示。
 - 课程加载期对每个任务 `initialProgram` 执行完整程序结构校验：
   - 结构/规模/课程引用错误 → 课程加载失败（既有 `COURSE_VERSION_UNSUPPORTED`，开发者详情含 `task/code/block`）；
@@ -224,6 +224,7 @@
 - 提案顺序：已启用网页模型时先请模型出题，再依次尝试本地生成器的两组参数。每条提案都要通过结构校验、参考解运行、意图一致性、参考解自检与变异体检验。
 - 查重按「学生 + 来源题」记一整条链：服务端记住这道来源题已经出过的每一道题，新题的舞台路线必须与链上每一道都不同；模型提案重复时退回本地生成器换参数。
 - 出题不看孩子当前的积木。画布由前端在切换题目时存成新题的草稿，装载时恢复，因此出新题不会清空积木。
+- 成功写开发日志 `practice_created`：`durationMs` 是端到端耗时（含查重、编译与候选重试），`verifyElapsedMs` 与 `verifyRuns` 单独记录验题耗时和真实 Worker 运行次数，`practiceAttempts` 记录第几次候选提案通过；三项只记数字，不含题目正文、参考解与派生错解。对外响应的 `elapsedMs` 仍是端到端耗时。
 - 失败只写开发日志 `practice_rejected`，`category` 取最后一个失败步骤，`stderrSummary` 记录各步骤代码。
 
 ### 12.2 `GET /api/v1/practices/{practiceId}`
@@ -235,7 +236,7 @@
 ### 12.3 运行与判题的隔离
 
 - 临时练习复用同一套程序校验、Worker 执行与判题路径，并且生成时默认打开路线判据：参考解的拐点在验题期已经与声明路线核对过，孩子运行的拐点也必须一致。它的 `courseRef.taskId` 就是 `practiceId`，`version` 仍是所属课包版本，因此运行、回放与语音朗读都按同一入口解析任务。
-- 判题分两条独立结论：舞台 `x/y/heading/moves/blocked` 由参考解终态反推；动作种类、所在容器与循环轮数由回放比对。命中「路线对、结构错」时给出结构提示（进 `teachingNotes`），不判失败，也不误报成路线错误。
+- 判题分两条独立结论：舞台 `x/y/heading/moves/blocked` 由参考解终态反推；动作种类、所在容器与循环轮数由回放比对。命中「路线对、结构错」时给出结构提示（进 `teachingNotes`），不判失败，也不误报成路线错误。正方形与长方形（`square_turn` / `rectangle_turn`）不反推 `heading` 条件：路线判据已经固定方向，画完再原地转两下不算错；这两类题的写法改由命名判据判，容器比对不再参与。
 - 临时练习不计入课堂总结、学习档案与本机观察，也不写入运行尝试记录。
 - 练习工作区不提供作品保存：保存入口提示「做完点返回原题」，避免产生指向不存在任务的 `courseRef`。
 

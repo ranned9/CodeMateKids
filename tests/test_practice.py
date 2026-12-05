@@ -8,9 +8,11 @@ from dataclasses import replace
 import pytest
 
 from backend.domain.practice import PracticeError, compile_task, public_task, structure_failures
+from backend.infra.logging import tail_logs
 from backend.service.course import load_course
 from backend.service.practice_agent import _crossroad_spec, build_practice, local_spec, practice_theme
 from backend.service.practice_verify import verify
+from backend.session.practice_store import PRACTICE_STORE
 from tests.helpers import drain, node, program, submit
 from tests.test_classroom_chat import _post
 from tests.test_teaching import _browser_headers, _distance_program, _learning_scope
@@ -99,6 +101,22 @@ def test_practice_route_publishes_verified_task(client, app) -> None:
     assert task["practice"]["sourceTaskId"] == "main"
     assert task["initialProgram"]["courseRef"]["taskId"] == created["practiceId"]
     assert "practiceJudge" not in task
+
+
+def test_practice_created_log_splits_verify_timing(client, app, settings) -> None:
+    """出题日志必须把验题耗时与 Worker 运行次数单独记下来。
+
+    端到端 `durationMs` 含查重、编译与候选重试，不能拿来当「单题验题耗时」；
+    正文里写的秒数要能按 `verifyElapsedMs` 复核。
+    """
+    created = _create(client, app)
+    assert created["status"] == "ready"
+    record = next(
+        item for item in tail_logs(settings, 50) if item.get("event") == "practice_created"
+    )
+    assert record["verifyRuns"] >= 1, "参考解至少真跑一次"
+    assert 0 <= record["verifyElapsedMs"] <= record["durationMs"], "验题耗时是端到端耗时的一部分"
+    assert record["practiceAttempts"] >= 1
 
 
 def test_practice_owner_isolation(client, app) -> None:
@@ -278,3 +296,47 @@ def test_crossroad_chain_keeps_total_steps(client, app) -> None:
         totals.append(route[-2][0] + abs(route[-1][1]))
     assert len(set(totals)) == 1, f"总步数应当保持一致，实际 {totals}"
     assert totals[0] == 5, "与来源题「先走 3 步再走 2 步」保持一致"
+
+
+def _square_practice_task(settings, practice_id: str = "practice-sq01"):
+    """一道 1 圈的正方形相似题：换成两个循环也能画出来，用来验写法口径。"""
+    bundle = load_course(settings)
+    source = bundle.tasks["transfer-square"]
+    seed = next(
+        seed for seed in range(300)
+        if local_spec(source, 2, seed)["family"] == "square_turn"
+        and local_spec(source, 2, seed)["referenceRoot"]["next"]["inputs"]["times"] == 4
+    )
+    built = build_practice(
+        bundle=bundle, source_task=source, difficulty=2,
+        practice_id=practice_id, model_deps=None, seed=seed,
+    )
+    return built["task"], local_spec(source, 2, seed)
+
+
+def test_square_practice_drops_heading_and_uses_the_loop_criterion(client, app, settings) -> None:
+    """相似题正方形和课包题一套口径：不看朝向，写法走 square_single_repeat。"""
+    task, spec = _square_practice_task(settings)
+    fields = [item["check"]["field"] for item in task["successCriteria"]]
+    assert "heading" not in fields, "正方形题不再把朝向当完成条件"
+    assert task["programCriteria"] == ["square_single_repeat"]
+
+    PRACTICE_STORE.put(
+        task["taskId"], task=task, owner=None, source_task_id="transfer-square",
+        difficulty=2, family="square_turn", report={"ok": True},
+    )
+    scope = _learning_scope(client, task["taskId"], workspace="ws-square-named")
+    turn = spec["referenceRoot"]["next"]["body"][1]
+    nested = program(node("s", "event.start", {}, nxt=node(
+        "outer", "control.repeat", {"times": 2}, body=[
+            node("inner", "control.repeat", {"times": 2}, body=[
+                node("m", "motion.move", {}),
+                node("t", turn["kind"], {"degrees": turn["inputs"]["degrees"]}),
+            ]),
+        ],
+    )), task["taskId"])
+    result = _run_with_scope(client, scope, nested, "run-square-practice-nested")
+    assert result["status"] == "completed"
+    assert result["success"] is True, result.get("failures")
+    assert result["learning"]["structureMet"] is True
+    assert result["teachingNotes"] == []

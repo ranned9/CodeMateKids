@@ -1,0 +1,112 @@
+{
+  "suite": "same-endpoint-negative-cases",
+  "version": 1,
+  "courseId": "demo-loop",
+  "taskId": "main",
+  "cases": [
+    {
+      "id": "walk-flat-four",
+      "kind": "same_endpoint",
+      "note": "直排四次前进：终点与标准解相同，但前进没放进重复积木",
+      "expectSuccess": true,
+      "expectPattern": "action_outside_loop",
+      "strictPattern": true,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "main"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "m1",
+            "kind": "motion.move",
+            "inputs": {},
+            "body": [],
+            "next": {
+              "blockId": "m2",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": {
+                "blockId": "m3",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": {
+                  "blockId": "m4",
+                  "kind": "motion.move",
+                  "inputs": {},
+                  "body": [],
+                  "next": null
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "walk-repeat-five",
+      "kind": "wrong_route",
+      "note": "重复 5 次：比目标多走一格",
+      "expectSuccess": false,
+      "expectPattern": "loop_count_mismatch",
+      "strictPattern": true,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "main"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "r",
+            "kind": "control.repeat",
+            "inputs": {
+              "times": 5
+            },
+            "body": [
+              {
+                "blockId": "m",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              }
+            ],
+            "next": null
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    }
+  ]
+}

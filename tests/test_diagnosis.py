@@ -65,6 +65,13 @@ def test_not_run_and_incomplete() -> None:
     assert classify(_facts(programValid=False)) == Pattern.PROGRAM_INVALID.value
 
 
+def test_guard_precedence_program_invalid_then_run_status() -> None:
+    """程序不合法优先于运行状态；没有运行结果优先于运行中断（顺序见模块 docstring）。"""
+    assert classify(_facts(programValid=False, runStatus=None)) == Pattern.PROGRAM_INVALID.value
+    assert classify(_facts(programValid=False, runStatus="failed")) == Pattern.PROGRAM_INVALID.value
+    assert classify(_facts(runStatus=None, actualSteps=None, moves=None)) == Pattern.NOT_RUN.value
+
+
 def test_square_structure_pattern() -> None:
     facts = _facts(goalKind="square", actualSteps=8, routeMet=True, structureMet=False)
     assert classify(facts) == Pattern.SQUARE_LOOP_STRUCTURE.value

@@ -1,4 +1,10 @@
-"""正方形结构判定纯函数：只回答"是否用单一循环表达四条边"，不接 success 门控。"""
+"""正方形结构判定纯函数：只回答"有没有用循环表达一条边"，不接 success 门控。
+
+写法门槛只有一条：存在一个重复积木，重复次数大于 1，循环体（含嵌套）里同时有
+前进和转弯。角度、尺寸、方向、顺序、是否唯一循环都由舞台与路线判据负责（见
+docs/acceptance.md 第 36 节）。`single_repeat`、`body_ok` 等字段仍保留，用来描述
+"教科书形状"和给提示定位，不再决定 structure_met。
+"""
 
 from __future__ import annotations
 
@@ -13,6 +19,7 @@ from backend.domain.program import number_input_value as _number
 from backend.runner.runtime_api import turn_heading
 
 HARMLESS_KINDS = {"look.say", "text.print", "event.start"}
+TURN_LIKE = {*TURN_KINDS, FACE_KIND}
 
 
 @dataclass
@@ -20,6 +27,7 @@ class SquareReport:
     structure_met: bool = False
     single_repeat: bool = False
     body_ok: bool = False
+    edge_loop: bool = False
     outside_moves: int = 0
     repeat_times: int | None = None
     steps_per_move: int | None = None
@@ -81,10 +89,6 @@ def inspect(root: dict[str, Any] | list[dict[str, Any]] | None, suggested_steps_
     if not repeats:
         report.reasons.append("no_repeat")
         return report
-    if len(repeats) > 1:
-        report.reasons.append("multiple_repeats")
-    if nested_repeat:
-        report.reasons.append("nested_repeat")
 
     loop = repeats[0]
     report.loop_id = loop.get("blockId") if report.single_repeat else None
@@ -115,17 +119,54 @@ def inspect(root: dict[str, Any] | list[dict[str, Any]] | None, suggested_steps_
         and motion[0] == MOVE_KIND
         and motion[1] in TURN_KINDS
     )
-    if not report.body_ok:
-        report.reasons.append("loop_body_not_square")
 
-    report.structure_met = (
-        report.single_repeat
-        and report.body_ok
-        and report.outside_moves == 0
-    )
-    if report.outside_moves:
-        report.reasons.append("moves_outside_loop")
+    # 写法门槛只看「有没有在重复一条边」：重复次数大于 1，循环体里前进和转弯都有。
+    # 角度、尺寸、顺序、是否嵌套、是否唯一循环都交给舞台与路线判，不在这里拦。
+    report.edge_loop = any(_loop_expresses_edge(item) for item in repeats)
+    report.structure_met = report.edge_loop
+    if not report.edge_loop:
+        report.reasons.append(_edge_loop_reason(repeats))
     return report
+
+
+def _edge_loop_reason(repeats: list[dict[str, Any]]) -> str:
+    """没达标时给一条具体原因：次数没到 2、循环里没有前进、或循环里没有转弯。"""
+    if not any(_repeat_times(loop) > 1 for loop in repeats):
+        return "loop_times_once"
+    if not any(_repeat_times(loop) > 1 and MOVE_KIND in _loop_kinds(loop) for loop in repeats):
+        return "loop_without_move"
+    return "loop_without_turn"
+
+
+def _repeat_times(loop: dict[str, Any]) -> int | float:
+    times = _number((loop.get("inputs") or {}).get("times"))
+    if isinstance(times, bool) or not isinstance(times, (int, float)):
+        return 0
+    return times
+
+
+def _loop_kinds(loop: dict[str, Any]) -> set[str]:
+    kinds: set[str] = set()
+    for child in loop.get("body") or []:
+        kinds |= _body_kinds(child)
+    return kinds
+
+
+def _body_kinds(node: dict[str, Any] | None) -> set[str]:
+    kinds: set[str] = set()
+    for item in _chain(node):
+        kinds.add(str(item.get("kind")))
+        for child in item.get("body") or []:
+            kinds |= _body_kinds(child)
+    return kinds
+
+
+def _loop_expresses_edge(loop: dict[str, Any]) -> bool:
+    """这条重复是否在「重复一条边」：次数大于 1，循环体（含嵌套）里前进和转弯都在。"""
+    if _repeat_times(loop) <= 1:
+        return False
+    kinds = _loop_kinds(loop)
+    return MOVE_KIND in kinds and bool(TURN_LIKE & kinds)
 
 
 def _flat_body(loop: dict[str, Any]) -> list[dict[str, Any]]:

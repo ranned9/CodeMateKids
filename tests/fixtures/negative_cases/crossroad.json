@@ -1,0 +1,357 @@
+{
+  "suite": "same-endpoint-negative-cases",
+  "version": 1,
+  "courseId": "demo-loop",
+  "taskId": "branch-crossroad",
+  "cases": [
+    {
+      "id": "crossroad-flat",
+      "kind": "same_endpoint",
+      "note": "六块直排：前进三次、左转、前进两次，终点与标准解相同，但没有「如果」",
+      "expectSuccess": true,
+      "expectPattern": "branch_not_used",
+      "strictPattern": true,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "branch-crossroad"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "m1",
+            "kind": "motion.move",
+            "inputs": {},
+            "body": [],
+            "next": {
+              "blockId": "m2",
+              "kind": "motion.move",
+              "inputs": {},
+              "body": [],
+              "next": {
+                "blockId": "m3",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": {
+                  "blockId": "t1",
+                  "kind": "motion.turn_left",
+                  "inputs": {
+                    "degrees": 90
+                  },
+                  "body": [],
+                  "next": {
+                    "blockId": "m4",
+                    "kind": "motion.move",
+                    "inputs": {},
+                    "body": [],
+                    "next": {
+                      "blockId": "m5",
+                      "kind": "motion.move",
+                      "inputs": {},
+                      "body": [],
+                      "next": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "crossroad-early-check",
+      "kind": "wrong_route",
+      "note": "条件提前：只走两格就问「在路口吗」，判断发生在到达路口之前",
+      "expectSuccess": false,
+      "expectPattern": "turn_off_marker",
+      "strictPattern": true,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "branch-crossroad"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "r2",
+            "kind": "control.repeat",
+            "inputs": {
+              "times": 2
+            },
+            "body": [
+              {
+                "blockId": "m1",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              }
+            ],
+            "next": {
+              "blockId": "ifb",
+              "kind": "control.if",
+              "inputs": {
+                "condition": {
+                  "blockId": "at",
+                  "kind": "sense.at_label",
+                  "inputs": {
+                    "label": "路口"
+                  },
+                  "body": [],
+                  "next": null
+                }
+              },
+              "body": [
+                {
+                  "blockId": "t1",
+                  "kind": "motion.turn_left",
+                  "inputs": {
+                    "degrees": 90
+                  },
+                  "body": [],
+                  "next": null
+                }
+              ],
+              "next": {
+                "blockId": "r3",
+                "kind": "control.repeat",
+                "inputs": {
+                  "times": 3
+                },
+                "body": [
+                  {
+                    "blockId": "m2",
+                    "kind": "motion.move",
+                    "inputs": {},
+                    "body": [],
+                    "next": null
+                  }
+                ],
+                "next": null
+              }
+            }
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "crossroad-never-taken",
+      "kind": "wrong_route",
+      "note": "条件永不成立：「如果」里标的是「终点」，走到路口时不成立",
+      "expectSuccess": false,
+      "expectPattern": "turn_off_marker",
+      "strictPattern": true,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "branch-crossroad"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "r3",
+            "kind": "control.repeat",
+            "inputs": {
+              "times": 3
+            },
+            "body": [
+              {
+                "blockId": "m1",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              }
+            ],
+            "next": {
+              "blockId": "ifb",
+              "kind": "control.if",
+              "inputs": {
+                "condition": {
+                  "blockId": "at",
+                  "kind": "sense.at_label",
+                  "inputs": {
+                    "label": "终点"
+                  },
+                  "body": [],
+                  "next": null
+                }
+              },
+              "body": [
+                {
+                  "blockId": "t1",
+                  "kind": "motion.turn_left",
+                  "inputs": {
+                    "degrees": 90
+                  },
+                  "body": [],
+                  "next": null
+                }
+              ],
+              "next": {
+                "blockId": "r2",
+                "kind": "control.repeat",
+                "inputs": {
+                  "times": 2
+                },
+                "body": [
+                  {
+                    "blockId": "m2",
+                    "kind": "motion.move",
+                    "inputs": {},
+                    "body": [],
+                    "next": null
+                  }
+                ],
+                "next": null
+              }
+            }
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "crossroad-double-turn",
+      "kind": "wrong_route",
+      "note": "多转一次：在「如果」里连转两个 90 度，掉头",
+      "expectSuccess": false,
+      "expectPattern": "turn_off_marker",
+      "strictPattern": true,
+      "program": {
+        "format": "codematekids.program",
+        "formatVersion": 1,
+        "target": {
+          "language": "python",
+          "version": "3.12"
+        },
+        "courseRef": {
+          "courseId": "demo-loop",
+          "version": 1,
+          "taskId": "branch-crossroad"
+        },
+        "root": {
+          "blockId": "s",
+          "kind": "event.start",
+          "inputs": {},
+          "body": [],
+          "next": {
+            "blockId": "r3",
+            "kind": "control.repeat",
+            "inputs": {
+              "times": 3
+            },
+            "body": [
+              {
+                "blockId": "m1",
+                "kind": "motion.move",
+                "inputs": {},
+                "body": [],
+                "next": null
+              }
+            ],
+            "next": {
+              "blockId": "ifb",
+              "kind": "control.if",
+              "inputs": {
+                "condition": {
+                  "blockId": "at",
+                  "kind": "sense.at_label",
+                  "inputs": {
+                    "label": "路口"
+                  },
+                  "body": [],
+                  "next": null
+                }
+              },
+              "body": [
+                {
+                  "blockId": "t1",
+                  "kind": "motion.turn_left",
+                  "inputs": {
+                    "degrees": 90
+                  },
+                  "body": [],
+                  "next": null
+                },
+                {
+                  "blockId": "t2",
+                  "kind": "motion.turn_left",
+                  "inputs": {
+                    "degrees": 90
+                  },
+                  "body": [],
+                  "next": null
+                }
+              ],
+              "next": {
+                "blockId": "r2",
+                "kind": "control.repeat",
+                "inputs": {
+                  "times": 2
+                },
+                "body": [
+                  {
+                    "blockId": "m2",
+                    "kind": "motion.move",
+                    "inputs": {},
+                    "body": [],
+                    "next": null
+                  }
+                ],
+                "next": null
+              }
+            }
+          }
+        },
+        "metadata": {
+          "createdAt": "2026-11-14T00:00:00Z",
+          "updatedAt": "2026-11-14T00:00:00Z"
+        }
+      }
+    }
+  ]
+}

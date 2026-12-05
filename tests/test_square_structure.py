@@ -29,17 +29,18 @@ def test_correct_loop_structure_met() -> None:
     assert report.outside_moves == 0
 
 
-@pytest.mark.parametrize(("kind", "degrees", "normalized", "met"), [
-    ("motion.turn_left", 90, 90, True),
-    ("motion.turn_right", 90, 270, True),
-    ("motion.turn_left", 180, 180, False),
-    ("motion.turn_left", 90.5, 90.5, False),
-    ("motion.turn_right", 90.5, 269.5, False),
+@pytest.mark.parametrize(("kind", "degrees", "normalized"), [
+    ("motion.turn_left", 90, 90),
+    ("motion.turn_right", 90, 270),
+    ("motion.turn_left", 180, 180),
+    ("motion.turn_left", 90.5, 90.5),
+    ("motion.turn_right", 90.5, 269.5),
 ])
-def test_turn_structure_uses_the_same_angle_as_the_stage(kind, degrees, normalized, met) -> None:
+def test_turn_structure_uses_the_same_angle_as_the_stage(kind, degrees, normalized) -> None:
+    """角度只记录，不再挡写法：转错了画不出正方形，路线判据会判红。"""
     report = inspect(_square(kind=kind, degrees=degrees))
     assert report.turn_degrees == normalized
-    assert report.structure_met is met
+    assert report.structure_met is True
 
 
 def test_removing_turn_breaks_structure() -> None:
@@ -51,7 +52,7 @@ def test_removing_turn_breaks_structure() -> None:
     )
     report = inspect(root)
     assert report.structure_met is False
-    assert "loop_body_not_square" in report.reasons
+    assert "loop_without_turn" in report.reasons
 
 
 def test_four_handwritten_moves_are_not_structure_met() -> None:
@@ -109,16 +110,64 @@ def test_harmless_outside_actions_do_not_break_structure() -> None:
     assert report.structure_met is True
 
 
-def test_move_outside_loop_breaks_structure() -> None:
+def test_move_outside_loop_does_not_take_the_loop_credit_away() -> None:
+    """循环里确实是"一条边"就算用了循环；循环外多走一步会让路线错，由路线判据判红。"""
     root = _square()
     root["next"]["next"] = node("b-extra", "motion.move", {"steps": 2})
     report = inspect(root)
     assert report.outside_moves == 1
+    assert report.structure_met is True
+
+
+def test_loop_without_turn_is_not_structure_met() -> None:
+    """重复体里只有前进、转弯在外面：画不出四点闭合，写法也不算用了循环。"""
+    root = node(
+        "b-start",
+        "event.start",
+        {},
+        nxt=node(
+            "b-repeat",
+            "control.repeat",
+            {"times": 2},
+            body=[node("b-move", "motion.move", {"steps": 1})],
+        ),
+    )
+    root["next"]["next"] = node("b-turn", "motion.turn_left", {"degrees": 90})
+    report = inspect(root)
     assert report.structure_met is False
-    assert "moves_outside_loop" in report.reasons
+    assert "loop_without_turn" in report.reasons
 
 
-def test_multiple_repeats_and_nesting_are_rejected() -> None:
+def test_repeat_once_is_not_used_as_a_decoration() -> None:
+    """`重复 1{…}` 只是把动作包了一层：次数不到 2，不算真的用了循环。"""
+    body = []
+    for index in range(4):
+        body.append(node(f"b-move-{index}", "motion.move", {"steps": 1}))
+        body.append(node(f"b-turn-{index}", "motion.turn_left", {"degrees": 90}))
+    root = node(
+        "b-start", "event.start", {},
+        nxt=node("b-repeat", "control.repeat", {"times": 1}, body=body),
+    )
+    report = inspect(root)
+    assert report.structure_met is False
+    assert "loop_times_once" in report.reasons
+
+
+def test_nested_loops_count_as_used_loop() -> None:
+    """嵌套写法不再扣分：内层重复一条边、外层再重复一遍，算用了循环。"""
+    inner = node(
+        "b-inner", "control.repeat", {"times": 2},
+        body=[node("b-move", "motion.move", {"steps": 2}), node("b-turn", "motion.turn_left", {"degrees": 90})],
+    )
+    root = node(
+        "b-start", "event.start", {},
+        nxt=node("b-outer", "control.repeat", {"times": 2}, body=[inner]),
+    )
+    report = inspect(root)
+    assert report.structure_met is True
+
+
+def test_extra_repeat_does_not_block_the_edge_loop() -> None:
     root = _square()
     root["next"]["next"] = node(
         "b-repeat-2",
@@ -127,29 +176,8 @@ def test_multiple_repeats_and_nesting_are_rejected() -> None:
         body=[node("b-move-2", "motion.move", {"steps": 1})],
     )
     report = inspect(root)
-    assert report.structure_met is False
-    assert "multiple_repeats" in report.reasons
-
-    nested = node(
-        "b-start",
-        "event.start",
-        {},
-        nxt=node(
-            "b-repeat",
-            "control.repeat",
-            {"times": 4},
-            body=[
-                node(
-                    "b-inner",
-                    "control.repeat",
-                    {"times": 2},
-                    body=[node("b-move", "motion.move", {"steps": 1})],
-                )
-            ],
-        ),
-    )
-    assert inspect(nested).structure_met is False
-    assert "nested_repeat" in inspect(nested).reasons
+    assert report.structure_met is True
+    assert report.single_repeat is False
 
 
 def test_empty_program_is_not_structure_met() -> None:

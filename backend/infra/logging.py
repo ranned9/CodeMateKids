@@ -34,6 +34,9 @@ ALLOWED_FIELDS: tuple[str, ...] = (
     "safetyLabels",
     "safetyDegraded",
     "wordLibVersion",
+    "verifyElapsedMs",
+    "verifyRuns",
+    "practiceAttempts",
 )
 
 _WRITE_LOCK = threading.Lock()

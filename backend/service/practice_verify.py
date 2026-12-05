@@ -183,7 +183,8 @@ def verify(
 
     stage = stage_snapshot(reference_run)
     route = (task.get("teaching") or {}).get("stageGoal", {}).get("route")
-    criteria = derive_criteria(task["taskId"], stage or {}, route)
+    family = (task.get("practice") or {}).get("family")
+    criteria = derive_criteria(task["taskId"], stage or {}, route, family)
     if not criteria:
         steps.append({"name": "反推判题", "ok": False, "detail": "没有读到舞台终态"})
         return fail("stage_missing")
